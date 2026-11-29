@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { BoardEditHistory } from "../shared/board-entry";
+import { MAX_GAME_TAGS, updateGameTag } from "../shared/game-tags";
 import {
   correctSuperLexulousCenter,
   correctTrackedMove,
@@ -48,6 +49,7 @@ import {
   exchangeCount,
   exchangeSlots,
   gameSchema,
+  gameTagSchema,
   nameSchema,
   premiums,
   rack,
@@ -80,6 +82,8 @@ const action = z.discriminatedUnion("action", [
     ...details,
     dictionaryId: id.optional(),
   }),
+  z.strictObject({ action: z.literal("add-tag"), tag: gameTagSchema }),
+  z.strictObject({ action: z.literal("remove-tag"), tag: gameTagSchema }),
   z.strictObject({
     action: z.literal("rack"),
     rack,
@@ -214,6 +218,13 @@ function applyAction(game: Game, command: z.infer<typeof action>): Game {
         ...fields,
         ...("platform" in fields && { platform: fields.platform || undefined }),
       };
+    }
+    case "add-tag":
+    case "remove-tag": {
+      const next = updateGameTag(game, command.tag, command.action);
+      if ((next.tags?.length ?? 0) > MAX_GAME_TAGS)
+        throw new ApiError(422, `A game can have at most ${MAX_GAME_TAGS} tags.`);
+      return next;
     }
     case "rack":
       return {
@@ -547,7 +558,8 @@ export function createGameCommands(store: Store) {
       !store.dictionaries().some(({ id }) => id === next.dictionaryId)
     )
       throw new ApiError(422, "Select an installed word list.");
-    if (game.archived && !game.archivedBoard && next.archived) {
+    if (game.archived && !game.archivedBoard && next.archived &&
+        request.command.action !== "add-tag" && request.command.action !== "remove-tag") {
       const baseline = archiveGame(game);
       next = {
         ...next,

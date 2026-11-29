@@ -1,11 +1,17 @@
 import { z } from "zod";
 import { validateCrop } from "../shared/screenshot";
+import { gameTagKey, MAX_GAME_TAG_LENGTH, MAX_GAME_TAGS } from "../shared/game-tags";
 import { MAX_TILE_COUNT, TILE_SYMBOLS } from "../shared/tile-pool";
 import { MAX_GAME_NOTES, RULE_NAMES } from "../shared/model";
 import { PLAYER_PROFILES } from "../shared/player-profiles";
 import { SIMULATED_STYLES } from "../shared/simulated-styles";
 import { sameStylePlacement, STYLE_FACTORS } from "../shared/style-explanation";
 export const nameSchema = z.string().trim().min(1).max(80);
+export const gameTagSchema = z.string().trim().min(1).max(MAX_GAME_TAG_LENGTH);
+const gameTagsSchema = z.array(gameTagSchema).max(MAX_GAME_TAGS).refine(
+  (tags) => new Set(tags.map(gameTagKey)).size === tags.length,
+  "Tags must be unique regardless of case.",
+);
 export const cell = z.string().regex(/^[a-zA-Z]?$/);
 const premium = z.enum(["", "DL", "TL", "QL", "DW", "TW", "QW"]);
 export const premiums = z.array(premium).max(625);
@@ -295,6 +301,7 @@ export const gameSchema = gameProgress
     startedOn: z.iso.date().optional(),
     startedAt: z.iso.datetime().optional(),
     notes: z.string().trim().max(MAX_GAME_NOTES).optional(),
+    tags: gameTagsSchema.optional(),
     template: templateSchema,
     originalPremiums: premiums.optional(),
     dictionaryId: z.string().max(100),

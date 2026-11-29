@@ -56,7 +56,7 @@ are additionally checked at runtime.
 
 | Request | Purpose |
 | --- | --- |
-| `GET /state/index` | Get profiles, templates, word lists, and compact active and archived game summaries. |
+| `GET /state/index` | Get profiles, templates, word lists, and compact active and archived game summaries, including any tags. |
 | `GET /state` | Get the workspace with every full game. Prefer the index for polling. |
 | `GET /games/:id` | Read a full game, including its current revision, position and history. |
 | `POST /games/new` | Create a game with `profileId`, `templateId`, and `name`. Optional fields include `dictionaryId`, `language`, `solo`, `trackScores`, `platform`, `startedOn`, and `notes`. |
@@ -113,12 +113,19 @@ server returns the updated game. A `409` returns the current game in the
 | `record-pass` | Give the active `player`, either `you` or `opponent`. Adds a turn worth zero points. |
 | `record-exchange` | For `player: "you"`, send the occupied rack `slots` to return. The server removes those tiles and compacts the remaining rack in order. For `player: "opponent"`, send `count` or omit it when unknown. |
 | `edit-details` | Change any of `name`, `platform`, `startedOn`, `notes`, and `dictionaryId`. |
+| `add-tag` · `remove-tag` | Supply a `tag` string to add it to or remove it from a live or archived game. |
 | `import-board` | Supply a corrected `board` and optionally `premiums`. Use `layoutOnly: true` to import only the supplied layout and start with an empty board. |
 | `clear-board` · `restore-premiums` | Clear board and rack, or restore the template's original premium squares. |
 | `score-tracking` · `correct-score` | Set `enabled`, or correct a scored turn using `index`, `player`, `word`, and `score`. Set `insert: true` to add a missed turn. |
 | `end` | End a game, optionally setting `scores` with `you` and `opponent`, a head-to-head `outcome`, and `archive`. |
 | `archive` · `unarchive` · `restore-archived-position` | Archive the current snapshot, move it back to My games, or restore the originally archived position. |
 | `undo` · `redo` | Step through the saved board history. |
+
+Tags are game metadata. Full saves take an optional `tags` array. Untagged
+games may omit it. A game can have up to 32 tags of 1–64 characters each.
+Tags are trimmed and compared without regard to case. Adding an existing tag
+or removing a missing one leaves the revision unchanged when the supplied
+revision is current.
 
 Board and rack indices are zero-based. For a board of size `N`, an index is
 `row × N + column`. Uppercase letters are natural tiles and lowercase board

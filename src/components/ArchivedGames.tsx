@@ -1,9 +1,11 @@
 import type { ReactNode, Ref } from "react";
 import { ArrowLeft, ArrowRight, Pencil } from "lucide-react";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
+import { gameTagsMatch } from "../../shared/game-tags";
 import type { Dictionary } from "../../shared/model";
 import { IncompleteMoveHistoryIcon, GameMetadata } from "./GameDetails";
 import GameScoreBadge, { describeGameScore } from "./GameScoreBadge";
+import GameTagInput from "./GameTagInput";
 import LayoutThumbnail from "./LayoutThumbnail";
 
 export type ArchiveSort = "date" | "opponent";
@@ -19,6 +21,8 @@ export default function ArchivedGames({
   filterRef,
   query,
   onQueryChange,
+  tagQuery,
+  onTagQueryChange,
   sort,
   onSort,
   onOpen,
@@ -31,6 +35,8 @@ export default function ArchivedGames({
   filterRef?: Ref<HTMLInputElement>;
   query: string;
   onQueryChange: (query: string) => void;
+  tagQuery: string;
+  onTagQueryChange: (query: string) => void;
   sort: ArchiveSort;
   onSort: (sort: ArchiveSort) => void;
   onOpen: (id: string) => void;
@@ -40,7 +46,7 @@ export default function ArchivedGames({
   const dictionaryNames = new Map(dictionaries.map(({ id, name }) => [id, name]));
   const filterLabel = games.some((game) => game.solo) ? "Filter by name" : "Filter by opponent";
   const results = games
-    .filter((game) => opponentNameMatches(game.name, query))
+    .filter((game) => opponentNameMatches(game.name, query) && gameTagsMatch(game.tags, tagQuery))
     .sort((a, b) => {
       const byDate = (b.endedOn ?? b.startedOn ?? "").localeCompare(
         a.endedOn ?? a.startedOn ?? "",
@@ -52,7 +58,7 @@ export default function ArchivedGames({
       return sort === "date" ? byFinish || byOpponent : byOpponent || byFinish;
     });
   const total = games.length.toLocaleString();
-  const count = query.trim()
+  const count = query.trim() || tagQuery.trim()
     ? `${results.length.toLocaleString()} / ${total}`
     : total;
 
@@ -87,6 +93,15 @@ export default function ArchivedGames({
                 placeholder={filterLabel}
                 value={query}
                 onChange={(event) => onQueryChange(event.currentTarget.value)}
+              />
+              <GameTagInput
+                games={games}
+                className="archive-filter"
+                type="search"
+                aria-label="Filter by tag"
+                placeholder="Filter by tag"
+                value={tagQuery}
+                onValueChange={onTagQueryChange}
               />
               <label className="archive-sort">
                 Sort by
@@ -131,6 +146,7 @@ export default function ArchivedGames({
                               : undefined}
                           />
                         </small>
+                        {!!game.tags?.length && <small className="game-tag-preview" title={game.tags.join(", ")}>{game.tags.join(", ")}</small>}
                       </span>
                       {game.score && <GameScoreBadge score={game.score} />}
                       <ArrowRight className="archive-arrow" size={16} />

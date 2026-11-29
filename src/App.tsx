@@ -715,6 +715,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       gameId: next === "games" ? activeId : undefined,
       sort: next === "archive" ? archiveSort : undefined,
       archiveQuery: next === "archive" ? route.archiveQuery : undefined,
+      archiveTag: next === "archive" ? route.archiveTag : undefined,
       stats: next === "stats" ? route.stats : undefined,
     };
   }
@@ -726,7 +727,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     showWorkspace("games");
   }
   function selectProfile(id: string) {
-    navigate({ workspace, profileId: id, archiveQuery: route.archiveQuery });
+    navigate({ workspace, profileId: id, archiveQuery: route.archiveQuery, archiveTag: route.archiveTag });
   }
   function toolRoute(tool: WorkspaceTool) {
     return { ...route, profileId, tool };
@@ -1427,6 +1428,8 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
             dictionaries={data.dictionaries}
             query={route.archiveQuery ?? ""}
             onQueryChange={(archiveQuery) => navigate({ ...route, profileId, archiveQuery }, true)}
+            tagQuery={route.archiveTag ?? ""}
+            onTagQueryChange={(archiveTag) => navigate({ ...route, profileId, archiveTag }, true)}
             sort={route.sort ?? "date"}
             onSort={(sort) => navigate({ ...route, profileId, sort: sort === "date" ? undefined : sort })}
             onOpen={chooseGame}
@@ -2320,6 +2323,8 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           dictionaries={data.dictionaries}
           online={state.online}
           boardLocked={!!gameFinish.current}
+          profileGames={profileGames}
+          onUpdateTags={(next) => store.update(next)}
           onUpdate={(next) => {
             replay?.close();
             updateSavedGame(next);

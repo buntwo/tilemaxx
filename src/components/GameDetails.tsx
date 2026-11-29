@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { History, Info } from "lucide-react";
 import { opponentNameMatches } from "../../shared/game-index";
 import { localDate, MAX_GAME_NOTES, type Dictionary, type Game, type GameScoring } from "../../shared/model";
 import { gamePlatforms } from "../premium-palettes";
+import SuggestionInput from "./SuggestionInput";
 
 export function IncompleteMoveHistoryIcon() {
   return (
@@ -139,115 +140,21 @@ function OpponentField({
   suggestions: readonly string[];
   initialFocus?: boolean;
 }) {
-  const field = useRef<HTMLDivElement>(null);
-  const listId = useId();
   const [name, setName] = useState("");
-  const [open, setOpen] = useState(false);
-  const [highlight, setHighlight] = useState(-1);
-  const matches = suggestions.filter((option) => opponentNameMatches(option, name));
-  const expanded = open && matches.length > 0;
-  const active = expanded ? matches[highlight] : undefined;
-  const activeId = active ? `${listId}-${highlight}` : undefined;
-
-  useEffect(() => {
-    if (activeId)
-      document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
-  }, [activeId]);
-
-  const dismiss = useCallback(() => {
-    setOpen(false);
-    setHighlight(-1);
-  }, []);
-
-  useEffect(() => {
-    if (!expanded) return;
-    // A tap can blur the input before the suggestion receives its click.
-    const dismissOutside = (event: Event) => {
-      if (!field.current?.contains(event.target as Node)) dismiss();
-    };
-    document.addEventListener("pointerdown", dismissOutside);
-    document.addEventListener("focusin", dismissOutside);
-    return () => {
-      document.removeEventListener("pointerdown", dismissOutside);
-      document.removeEventListener("focusin", dismissOutside);
-    };
-  }, [dismiss, expanded]);
-
-  function choose(option: string) {
-    setName(option);
-    dismiss();
-  }
-
   return (
-    <div ref={field} className="opponent-field">
-      <label>
-        Opponent
-        <input
-          name="opponent"
-          autoFocus
-          data-initial-focus={initialFocus || undefined}
-          maxLength={80}
-          value={name}
-          placeholder="Opponent name"
-          autoComplete="off"
-          role="combobox"
-          aria-autocomplete="list"
-          aria-expanded={expanded}
-          aria-controls={expanded ? listId : undefined}
-          aria-activedescendant={activeId}
-          onChange={(event) => {
-            setName(event.currentTarget.value);
-            setHighlight(-1);
-            setOpen(true);
-          }}
-          onClick={() => setOpen(true)}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            if (event.key === "Escape" && expanded) {
-              event.preventDefault();
-              dismiss();
-            } else if (event.key === "Enter" && active) {
-              event.preventDefault();
-              choose(active);
-            } else if (
-              matches.length &&
-              (event.key === "ArrowDown" || event.key === "ArrowUp")
-            ) {
-              event.preventDefault();
-              setOpen(true);
-              setHighlight(
-                event.key === "ArrowDown"
-                  ? (highlight + 1) % matches.length
-                  : (highlight > 0 ? highlight : matches.length) - 1,
-              );
-            }
-          }}
-        />
-      </label>
-      {expanded && (
-        <div
-          className="opponent-suggestions"
-          id={listId}
-          role="listbox"
-          aria-label="Recent opponents"
-        >
-          {matches.map((option, index) => (
-            <button
-              key={option}
-              id={`${listId}-${index}`}
-              type="button"
-              tabIndex={-1}
-              role="option"
-              aria-selected={index === highlight}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => choose(option)}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <SuggestionInput
+      className="opponent-field"
+      label="Opponent"
+      name="opponent"
+      autoFocus
+      data-initial-focus={initialFocus || undefined}
+      maxLength={80}
+      value={name}
+      placeholder="Opponent name"
+      suggestions={suggestions.filter((option) => opponentNameMatches(option, name))}
+      suggestionsLabel="Recent opponents"
+      onValueChange={setName}
+    />
   );
 }
 

@@ -42,6 +42,7 @@ export type GameSummary = Pick<
   | "id"
   | "profileId"
   | "name"
+  | "tags"
   | "solo"
   | "platform"
   | "startedOn"
@@ -182,6 +183,7 @@ export function summarizeGame(game: Game): GameSummary {
     dictionaryId,
     ...(game.solo && { solo: game.solo }),
     ...(platform !== undefined && { platform }),
+    ...(game.tags?.length && { tags: game.tags }),
     ...(startedOn !== undefined && { startedOn }),
     ...(endedOn !== undefined && { endedOn }),
     archived,

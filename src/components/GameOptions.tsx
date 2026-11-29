@@ -14,8 +14,10 @@ import {
   Play,
   Trash2,
   Undo2,
+  X,
 } from "lucide-react";
 import { archiveForReview } from "../../shared/archive-history";
+import { MAX_GAME_TAGS, updateGameTag } from "../../shared/game-tags";
 import {
   emptyBoard,
   localDate,
@@ -30,6 +32,7 @@ import { CLEARED_BOARD } from "../../shared/score-recovery";
 import { downloadGame } from "../game-export";
 import { store } from "../store";
 import { GameOptionDetails } from "./GameDetails";
+import GameTagInput from "./GameTagInput";
 import Modal from "./Modal";
 
 type GameOptionDialog =
@@ -48,6 +51,8 @@ export default function GameOptions({
   online,
   boardLocked,
   onUpdate,
+  profileGames,
+  onUpdateTags,
   onChooseGame,
   onResume,
   onArchived,
@@ -62,6 +67,8 @@ export default function GameOptions({
   online: boolean;
   boardLocked: boolean;
   onUpdate: (game: Game) => void;
+  profileGames: readonly Pick<Game, "tags">[];
+  onUpdateTags: (game: Game) => void;
   onChooseGame: (id: string) => void;
   onResume: () => void;
   onArchived: () => void;
@@ -72,6 +79,8 @@ export default function GameOptions({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [tag, setTag] = useState("");
+  const atTagLimit = (game.tags?.length ?? 0) >= MAX_GAME_TAGS;
   const connectionRequired = online ? undefined : "A server connection is required";
   const position = game.archived && game.archivedBoard ? game.archivedState ?? game : game;
 
@@ -199,6 +208,49 @@ export default function GameOptions({
             </button>
           </section>
         </div>
+        <section className="game-option-tags" aria-labelledby="game-option-tags">
+          <h3 id="game-option-tags">Tags</h3>
+          {!!game.tags?.length && (
+            <ul className="game-tag-list">
+              {game.tags.map((tag) => (
+                <li key={tag}>
+                  <span>{tag}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove tag ${tag}`}
+                    disabled={busy}
+                    onClick={() => onUpdateTags(updateGameTag(game, tag, "remove-tag"))}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form
+            className="game-tag-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy || atTagLimit) return;
+              const next = updateGameTag(game, tag, "add-tag");
+              if (next !== game) onUpdateTags(next);
+              setTag("");
+            }}
+          >
+            <GameTagInput
+              games={profileGames}
+              aria-label="New tag"
+              placeholder="New tag"
+              value={tag}
+              disabled={busy || atTagLimit}
+              onValueChange={setTag}
+            />
+            <button type="submit" className="button secondary" disabled={busy || atTagLimit || !tag.trim()}>
+              Add tag
+            </button>
+          </form>
+          {atTagLimit && <p className="muted">This game has the maximum of {MAX_GAME_TAGS} tags.</p>}
+        </section>
         <details className="game-option-manage">
           <summary>
             Manage game

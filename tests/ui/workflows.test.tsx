@@ -5516,6 +5516,66 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   expect(navLink("My games").getAttribute("aria-current")).toBe("page");
 });
 
+test("game tags can be edited and filtered in the active and archived game lists", async () => {
+  const user = await start();
+  remote.games.push(
+    { ...game(), id: "active-untagged", name: "Other live game" },
+    { ...game(), id: "archive-tagged", name: "Club game", archived: true, tags: ["Club Night"] },
+    { ...game(), id: "archive-untagged", name: "Other archived game", archived: true },
+  );
+  await act(() => store.refresh());
+  const options = await openGameOptions(user);
+  const newTag = options.getByLabelText("New tag");
+  await user.type(newTag, "Club Night{Enter}");
+  await user.type(newTag, "Practice");
+  await user.click(options.getByRole("button", { name: "Add tag" }));
+  await user.type(newTag, "club night{Enter}");
+  expect(current().tags).toEqual(["Club Night", "Practice"]);
+  await user.click(options.getByRole("button", { name: "Close dialog" }));
+  await act(() => store.flush());
+  expect(remote.games.find(({ id }) => id === "g")?.tags).toEqual(["Club Night", "Practice"]);
+
+  await user.click(cell("Switch game"));
+  const activeFilter = screen.getByRole("combobox", { name: "Filter by tag" });
+  await user.click(activeFilter);
+  const suggestions = within(screen.getByRole("listbox", { name: "Game tags" }));
+  expect(suggestions.getAllByRole("option").map((option) => option.textContent)).toEqual(["Club Night", "Practice"]);
+  await user.type(activeFilter, "prac");
+  const activeGames = within(screen.getByRole("menu", { name: "Active games" }));
+  expect(activeGames.getByRole("menuitemradio", { name: /First game/ })).toBeTruthy();
+  expect(activeGames.queryByRole("menuitemradio", { name: /Other live game/ })).toBeNull();
+  expect(activeGames.queryByRole("menuitem", { name: /Reorder/ })).toBeNull();
+  await user.keyboard("{ArrowDown}{Enter}");
+  expect(activeFilter).toHaveProperty("value", "Practice");
+  expect(screen.queryByRole("listbox", { name: "Game tags" })).toBeNull();
+
+  await user.click(navLink("Archived games"));
+  const archive = within(screen.getByRole("region", { name: "Archived games" }));
+  expect(archive.getAllByRole("listitem")).toHaveLength(2);
+  await user.type(archive.getByLabelText("Filter by tag"), "club");
+  expect(archive.getAllByRole("listitem")).toHaveLength(1);
+  expect(new URLSearchParams(location.search).get("tag")).toBe("club");
+  await user.click(archive.getByRole("option", { name: "Club Night" }));
+  expect(new URLSearchParams(location.search).get("tag")).toBe("Club Night");
+  await user.click(archive.getByRole("button", { name: /^Club game/ }));
+  await screen.findByRole("heading", { name: "Club game" });
+  const archivedOptions = await openGameOptions(user);
+  await user.click(archivedOptions.getByRole("button", { name: "Remove tag Club Night" }));
+  await user.type(archivedOptions.getByLabelText("New tag"), "Review later{Enter}");
+  await user.click(archivedOptions.getByRole("button", { name: "Close dialog" }));
+  await act(() => store.flush());
+  expect(remote.games.find(({ id }) => id === "archive-tagged")).toMatchObject({
+    archived: true,
+    tags: ["Review later"],
+  });
+  window.history.back();
+  const archiveFilter = await screen.findByLabelText("Filter by tag");
+  expect(archiveFilter).toHaveProperty("value", "Club Night");
+  expect(screen.getByText("No matching games.")).toBeTruthy();
+  await user.clear(archiveFilter);
+  expect(within(screen.getByRole("region", { name: "Archived games" })).getAllByRole("listitem")).toHaveLength(2);
+});
+
 test("the game header, picker, and archive mark incomplete move histories", async () => {
   const user = await start();
   const icon = { name: "Incomplete move history" };

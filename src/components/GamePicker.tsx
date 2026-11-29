@@ -11,9 +11,11 @@ import {
 import { createPortal } from "react-dom";
 import { Check, ChevronRight, GripVertical } from "lucide-react";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
+import { gameTagsMatch } from "../../shared/game-tags";
 
 import { IncompleteMoveHistoryIcon, GameMetadata } from "./GameDetails";
 import { describeGameScore } from "./GameScoreBadge";
+import GameTagInput from "./GameTagInput";
 import LayoutThumbnail from "./LayoutThumbnail";
 
 function GamePickerLabel({
@@ -46,6 +48,7 @@ function GamePickerLabel({
         <small>
           <GameMetadata game={game} />
         </small>
+        {!!game.tags?.length && <small className="game-tag-preview" title={game.tags.join(", ")}>{game.tags.join(", ")}</small>}
       </span>
       {selected && <Check size={16} aria-hidden="true" />}
     </>
@@ -71,18 +74,20 @@ export default function GamePicker({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [tagQuery, setTagQuery] = useState("");
   const filterLabel = games.some((game) => game.solo) ? "Filter by name" : "Filter by opponent";
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const focusHeadingOnClose = useRef(false);
   const search = useRef<HTMLInputElement>(null);
+  const tagSearch = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const focusOnOpen = useRef<"search" | "option">(undefined);
   const id = useId();
   const visibleGames = games
     .map((option, index) => ({ option, index }))
-    .filter(({ option }) => opponentNameMatches(option.name, query));
+    .filter(({ option }) => opponentNameMatches(option.name, query) && gameTagsMatch(option.tags, tagQuery));
   const drag = useRef<{
     pointer: number;
     from: number;
@@ -117,6 +122,7 @@ export default function GamePicker({
   function closePicker() {
     setOpen(false);
     setQuery("");
+    setTagQuery("");
   }
 
   function updateQuery(value: string) {
@@ -289,6 +295,9 @@ export default function GamePicker({
       event.metaKey
     )
       return;
+    if ((event.target === tagSearch.current ||
+        (event.target as HTMLElement).closest('.game-picker-tag-filter [role="option"]')) &&
+        event.key !== "Escape") return;
     const inSearch = event.target === search.current;
     const options = [
       ...(list.current?.querySelectorAll<HTMLButtonElement>(
@@ -414,6 +423,20 @@ export default function GamePicker({
             value={query}
             onChange={(event) => updateQuery(event.currentTarget.value)}
           />
+          <GameTagInput
+            ref={tagSearch}
+            games={games}
+            className="game-picker-tag-filter"
+            type="search"
+            aria-label="Filter by tag"
+            placeholder="Filter by tag"
+            value={tagQuery}
+            onValueChange={(value) => {
+              cancelDrag();
+              if (list.current) list.current.scrollTop = 0;
+              setTagQuery(value);
+            }}
+          />
           <div
             className="game-picker-results"
             role="menu"
@@ -450,7 +473,7 @@ export default function GamePicker({
                     selected={option.id === game?.id}
                   />
                 </button>
-                {!query.trim() && games.length > 1 && (
+                {!query.trim() && !tagQuery.trim() && games.length > 1 && (
                   <button
                     type="button"
                     role="menuitem"

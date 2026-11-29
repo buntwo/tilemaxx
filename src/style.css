@@ -1185,13 +1185,18 @@ label + label {
   background: var(--surface);
   box-shadow: 0 8px 22px #0003;
 }
-.game-picker-search {
+.game-picker-search,
+.game-picker-tag-filter {
   flex: none;
   margin-bottom: 5px;
+}
+.game-picker-search,
+.game-picker-tag-filter input {
   padding: 7px 8px;
   font-size: 16px;
 }
-.game-picker-search:focus-visible {
+.game-picker-search:focus-visible,
+.game-picker-tag-filter input:focus-visible {
   outline-offset: -2px;
 }
 .game-picker-results {
@@ -1348,6 +1353,11 @@ label + label {
 .game-picker-label small {
   color: var(--muted);
   font-size: 12px;
+}
+.game-tag-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .score-panel {
   margin-top: 12px;
@@ -3307,13 +3317,14 @@ label + label {
   .modal.word-list-checker input:not([type="file"]),
   .modal.word-list-checker select { font-size: 16px; }
 }
-.opponent-field {
+.suggestion-field {
   position: relative;
 }
+.suggestion-field > input { width: 100%; }
 .opponent-field + label {
   margin-top: 18px;
 }
-.opponent-suggestions {
+.suggestion-results {
   position: absolute;
   z-index: 1;
   top: calc(100% + 4px);
@@ -3325,7 +3336,7 @@ label + label {
   background: var(--surface);
   box-shadow: 0 8px 25px #0002;
 }
-.opponent-suggestions [role="option"] {
+.suggestion-results [role="option"] {
   display: block;
   width: 100%;
   border: 0;
@@ -3335,8 +3346,8 @@ label + label {
   text-align: start;
   overflow-wrap: anywhere;
 }
-.opponent-suggestions [role="option"]:hover,
-.opponent-suggestions [aria-selected="true"] {
+.suggestion-results [role="option"]:hover,
+.suggestion-results [aria-selected="true"] {
   background: var(--soft);
 }
 .modal-footer {
@@ -3766,7 +3777,8 @@ label + label {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
-.game-option-groups h3 {
+.game-option-groups h3,
+.game-option-tags h3 {
   margin: 0 0 6px;
   padding-inline: 6px;
   color: var(--muted);
@@ -3777,6 +3789,49 @@ label + label {
   border-inline-start: 1px solid var(--line);
   padding-inline-start: 14px;
 }
+.game-option-tags {
+  margin-top: 12px;
+  padding: 10px 6px 0;
+  border-top: 1px solid var(--line);
+}
+.game-option-tags h3 { padding-inline: 0; }
+.game-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  margin: 0 0 8px;
+  list-style: none;
+}
+.game-tag-list li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  padding-inline-start: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--soft);
+  font-size: 13px;
+}
+.game-tag-list span { overflow-wrap: anywhere; }
+.game-tag-list button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+}
+.game-tag-list button:hover { color: var(--text); }
+.game-tag-form { display: flex; gap: 8px; }
+.game-tag-form .suggestion-field { flex: 1; min-width: 0; }
+.game-tag-form .suggestion-results { top: auto; bottom: calc(100% + 4px); }
+.game-tag-form input { font-size: 16px; }
+.game-tag-form button { flex: none; }
+.game-option-tags > p { margin-bottom: 0; }
 .game-option-details {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -3906,6 +3961,8 @@ label + label {
     padding: 10px 0 0;
   }
   .game-options-modal .icon-button { width: 44px; height: 44px; }
+  .game-tag-list button { min-width: 44px; min-height: 44px; }
+  .game-tag-form :is(input, button) { min-height: 44px; }
   .game-options-modal :is(.game-option-list > button, .game-option-edit, .game-option-manage > summary, .game-word-list select) {
     min-height: 44px;
   }
@@ -3944,9 +4001,11 @@ label + label {
   margin-bottom: 12px;
 }
 .archive-filter {
-  flex: 1 1 200px;
+  flex: 1 1 145px;
+  min-width: 0;
   font-size: 16px;
 }
+.archive-filter input { font-size: 16px; }
 .archive-sort {
   flex: 0 1 230px;
 }
@@ -4039,6 +4098,10 @@ label + label {
   grid-column: 2;
   grid-row: 2;
 }
+.phone-layout .archive-open .game-picker-label > .game-tag-preview {
+  grid-column: 2 / -1;
+  grid-row: 3;
+}
 .phone-layout .archive-open .game-title-score {
   grid-column: 3;
   grid-row: 2;
@@ -4049,6 +4112,9 @@ label + label {
 @media (max-width: 350px) {
   .phone-layout .archive-open .game-picker-label > small {
     grid-column: 2 / -1;
+  }
+  .phone-layout .archive-open .game-picker-label > .game-tag-preview {
+    grid-row: 4;
   }
   .phone-layout .archive-open .game-title-score {
     grid-column: 2 / -1;

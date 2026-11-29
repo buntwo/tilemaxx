@@ -160,6 +160,7 @@ export interface Game extends Position {
   startedOn?: string;
   startedAt?: string;
   notes?: string;
+  tags?: string[];
   trackScores?: boolean;
   scoring?: GameScoring;
   template: BoardTemplate;

@@ -205,6 +205,48 @@ test("profile analysis explanations persist through play, undo, redo and archive
   assert.equal(unarchived.replayRecovery?.[0]?.correctionAfter, true);
 });
 
+test("game tag commands update live and archived summaries with revision checking", async (t) => {
+  const { endpoint, store } = await fixture(t);
+  const [original] = store.index().games;
+  const game = store.getGame(original.id)!;
+  const version = store.db.prepare("PRAGMA user_version").get();
+  assert.equal(original.tags, undefined);
+  assert.equal(game.tags, undefined);
+
+  const send = (revision: number, command: object) =>
+    endpoint(`/games/${game.id}/actions`, { revision, command });
+  async function apply(game: Game, command: object): Promise<Game> {
+    const response = await send(game.revision, command);
+    const body = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(body));
+    return body;
+  }
+
+  const tagged = await apply(game, { action: "add-tag", tag: "  Club Night  " });
+  assert.deepEqual(tagged.tags, ["Club Night"]);
+  assert.deepEqual(store.index().games[0].tags, tagged.tags);
+  assert.equal((await apply(tagged, { action: "add-tag", tag: "club night" })).revision, tagged.revision);
+
+  const conflict = await send(game.revision, { action: "add-tag", tag: "Practice" });
+  assert.equal(conflict.status, 409);
+  assert.equal((await conflict.json()).game.revision, tagged.revision);
+  assert.equal((await send(tagged.revision, { action: "add-tag", tag: "   " })).status, 400);
+
+  const archived = await apply(tagged, { action: "archive" });
+  const updated = await apply(archived, { action: "add-tag", tag: "Practice" });
+  assert.deepEqual(updated.tags, ["Club Night", "Practice"]);
+  assert.deepEqual(updated.archivedState, archived.archivedState);
+  const removed = await apply(updated, { action: "remove-tag", tag: "club night" });
+  assert.deepEqual(store.index().games[0].tags, ["Practice"]);
+  assert.deepEqual(store.debugIndex().games[0].tags, ["Practice"]);
+  const cleared = await apply(removed, { action: "remove-tag", tag: "Practice" });
+  assert.equal(cleared.archived, true);
+  assert.equal(cleared.tags, undefined);
+  assert.equal(store.index().games[0].tags, undefined);
+  assert.equal((await apply(cleared, { action: "remove-tag", tag: "Practice" })).revision, cleared.revision);
+  assert.deepEqual(store.db.prepare("PRAGMA user_version").get(), version);
+});
+
 test("the API records passes and exchanges and undoes them with the original rack", async (t) => {
   const { endpoint, store } = await fixture(t);
   const profile = store.createProfile("Turn recording test");
