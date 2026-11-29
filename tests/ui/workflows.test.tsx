@@ -3414,6 +3414,7 @@ test("click and Alt+B share direction detection within the physical rack size", 
   expect(current().rack).toBe("D.?");
   await user.click(cell("I5: empty"));
   expect(direction()).toBe("Across"); // The empty rack slot does not count.
+  await user.keyboard("{Escape}");
   await user.click(cell("I6: empty"));
   expect(direction()).toBe("Down"); // The blank counts; G6 to the left does not.
   await user.click(cell("I6: empty"));
@@ -3423,6 +3424,7 @@ test("click and Alt+B share direction detection within the physical rack size", 
   await user.keyboard("AR");
   expect([83, 98, 113].map((index) => current().board[index])).toEqual(["A", "R", "T"]);
 
+  await user.keyboard("{Escape}");
   await user.click(cell("H6: empty"));
   expect(direction()).toBe("Across"); // Both the row and column have tiles.
   await user.click(cell("I5: empty"));
@@ -3432,6 +3434,7 @@ test("click and Alt+B share direction detection within the physical rack size", 
   expect(direction()).toBe("Across");
   await user.click(cell("A1: TW"));
   expect(direction()).toBe("Across"); // Neither path connects.
+  await user.keyboard("{Escape}");
   await user.click(cell("I4: empty"));
   expect(direction()).toBe("Down");
 
@@ -3441,6 +3444,43 @@ test("click and Alt+B share direction detection within the physical rack size", 
   await user.keyboard("{Alt>}b{/Alt}4iN");
   expect(current().board[53]).toBe("N");
   expect(selectedCell()).toBe("68");
+});
+
+test.each(["mouse", "touch"])("the last column starts down and moving the entry cursor keeps its direction (%s)", async (pointerType) => {
+  const board = emptyBoard(15);
+  board[7 * 15 + 12] = "A";
+  board[7 * 15 + 13] = "T";
+  remote.games[0] = { ...game(), board, rack: "S" };
+  const user = await start(pointerType === "touch" ? 390 : 1200);
+  const select = async (coordinate: string) => {
+    const square = screen.getByRole("button", { name: new RegExp(`^${coordinate}:`) });
+    if (pointerType === "mouse") {
+      await user.click(square);
+    } else {
+      touch(square, "pointerdown");
+      touch(square, "pointerup");
+      // Touch browsers can blur the input before dispatching the click.
+      act(() => entry().blur());
+      fireEvent.click(square);
+    }
+  };
+
+  await select("O8");
+  expect(boardDirection()).toBe("Down");
+  await user.keyboard("S");
+  expect(current().board[7 * 15 + 14]).toBe("S");
+  expect(selectedCell()).toBe(String(8 * 15 + 14));
+
+  await select("L8");
+  expect(boardDirection()).toBe("Down");
+  await user.keyboard("{Escape}");
+  expect(selectedCell()).toBeUndefined();
+  await select("L8");
+  expect(boardDirection()).toBe("Across");
+  await select("O7");
+  expect(boardDirection()).toBe("Across");
+  await select("O7");
+  expect(boardDirection()).toBe("Down");
 });
 
 test("right/down switch direction first, then advance; left/up always move without turning", async () => {
@@ -3541,7 +3581,7 @@ test("skipping a played run down to the edge stops pasted entry in that column",
   await user.click(screen.getByRole("button", { name: /^H14:/ }));
   await user.keyboard("{ArrowDown}AT");
   await user.click(screen.getByRole("button", { name: /^H13:/ }));
-  await user.keyboard("{ArrowDown}");
+  expect(boardDirection()).toBe("Down");
   await user.paste("CATS");
   expect([187, 202, 217].map((square) => current().board[square])).toEqual([
     "C", "A", "T",

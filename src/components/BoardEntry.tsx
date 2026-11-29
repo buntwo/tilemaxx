@@ -414,6 +414,8 @@ export function BoardInput({
     : "";
   const toggleMark = readOnly ? undefined : moveFilter?.onToggle;
   const locating = coordinateQuery !== null && !readOnly && !toggleMark;
+  const boardSelection =
+    !readOnly && !preview && !toggleMark && !locating && !defining ? selected : null;
   const lookupLanguage = readOnly || toggleMark || locating ? undefined : definitionLanguage;
   const definitionBoard = useMemo(() => {
     if (!definePreview || !preview) return board;
@@ -515,7 +517,7 @@ export function BoardInput({
 
   function chooseCoordinate(match: typeof target) {
     if (!match || match.row === null || match.column === null) return false;
-    select(match.row * n + match.column, false);
+    select(match.row * n + match.column, null);
     return true;
   }
 
@@ -586,12 +588,13 @@ export function BoardInput({
     focusing.current = false;
     input.current?.setSelectionRange(SENTINEL.length, SENTINEL.length);
   }
-  function select(i: number, repeatTap?: boolean) {
+  function select(i: number, selectionBeforeTap = focused ? boardSelection : null) {
     resetHistory();
     setCoordinateQuery(null);
-    if (!locating && (repeatTap ?? (focused && i === selected))) toggleDirection();
+    if (!locating && i === selectionBeforeTap) toggleDirection();
     else {
-      setDirection(directionForSquare?.(i) ?? direction);
+      if (selectionBeforeTap === null && directionForSquare)
+        setDirection(directionForSquare(i));
       setSelected(i);
       setPendingBlank(false);
       setAtEnd(false);
@@ -737,11 +740,7 @@ export function BoardInput({
         preview={preview}
         previewPlayer={previewPlayer}
         disabled={readOnly}
-        selected={
-          !readOnly && (focused || onCursorChange) && !preview && !toggleMark && !locating && !defining
-            ? selected
-            : null
-        }
+        selected={focused || onCursorChange ? boardSelection : null}
         markedSquares={moveFilter?.marks}
         selectingSquares={!!toggleMark}
         onSelect={toggleMark ?? select}

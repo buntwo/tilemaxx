@@ -65,7 +65,7 @@ export default function Board({
   markedSquares?: ReadonlySet<number>;
   selectingSquares?: boolean;
   disabled?: boolean;
-  onSelect?: (index: number, repeatTap?: boolean) => void;
+  onSelect?: (index: number, selectionBeforeTap?: number | null) => void;
   onTileHold?: (index: number) => void;
   paint?: boolean;
   compact?: boolean;
@@ -89,7 +89,7 @@ export default function Board({
     pointerId: number;
     x: number;
     y: number;
-    repeat?: boolean;
+    selectionBeforeTap?: number | null;
   } | null>(null);
   const canceledTap = useRef(false);
   const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -211,7 +211,7 @@ export default function Board({
                         pointerId: e.pointerId,
                         x: e.clientX,
                         y: e.clientY,
-                        repeat: touch ? selected === i : undefined,
+                        selectionBeforeTap: touch ? selected ?? null : undefined,
                       };
                     }
                     if (holdTile) {
@@ -269,7 +269,7 @@ export default function Board({
                     }
                     // Do not focus on pointerup: Safari may move focus again
                     // before click. Remember the pre-blur selection instead.
-                    onSelect?.(i, tap?.index === i ? tap.repeat : undefined);
+                    onSelect?.(i, tap?.index === i ? tap.selectionBeforeTap : undefined);
                   }}
                   onPointerEnter={(e) => {
                     if (paint && e.buttons === 1) onSelect?.(i);

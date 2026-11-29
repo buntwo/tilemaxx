@@ -48,7 +48,9 @@ test("board entry stays on the selected row or column at the edges", () => {
   edge[14] = "Y";
   assert.equal(inferBoardEntryDirection(edge, 4, layout, 2), "down");
   edge[3] = "B"; // An across extension still fits in the last column.
-  assert.equal(inferBoardEntryDirection(edge, 4, layout, 2), "across");
+  assert.equal(inferBoardEntryDirection(edge, 4, layout, 2), "down");
+  assert.equal(inferBoardEntryDirection(edge, 4, layout, 0), "down");
+  assert.equal(inferBoardEntryDirection(edge, 24, layout, 1), "down");
 
   const left = emptyBoard(5);
   left[4] = "X"; // Previous row, outside the leftward prefix.
@@ -80,7 +82,7 @@ test("played tiles extend the word without using rack tiles", () => {
   assert.equal(inferBoardEntryDirection(board, 12, layout, 1), "down");
   board[14] = "";
   assert.equal(inferBoardEntryDirection(board, 12, layout, 1), "across");
-  assert.equal(inferBoardEntryDirection(board, 14, layout, 1), "across");
+  assert.equal(inferBoardEntryDirection(board, 14, layout, 1), "down");
 });
 
 test("only a reachable opening square or an orthogonal connection counts", () => {

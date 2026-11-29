@@ -21,9 +21,10 @@ export function inferBoardEntryDirection(
   { size, start }: Pick<BoardTemplate, "size" | "start">,
   rackTiles: number,
 ): "across" | "down" {
+  const column = index % size;
+  if (column === size - 1) return "down";
   if (rackTiles === 0) return "across";
   const row = Math.floor(index / size);
-  const column = index % size;
   const opening = !board.some(Boolean);
 
   function canPlay(across: boolean) {
