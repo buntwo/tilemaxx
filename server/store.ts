@@ -187,6 +187,8 @@ export function createStore(directory: string, root: string) {
       OR json_type(summaries.data, '$.score') IS NULL
       OR json_type(summaries.data, '$.dictionaryId') IS NULL
       OR json_type(summaries.data, '$.language') IS NULL
+      OR (json_extract(summaries.data, '$.archived') = 0
+          AND json_type(summaries.data, '$.turnStatus') IS NULL)
       OR (json_extract(summaries.data, '$.archived') = 1
           AND (json_type(summaries.data, '$.archiveStats') IS NULL
             OR json_type(summaries.data, '$.endedAt') IS NULL

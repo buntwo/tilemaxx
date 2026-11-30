@@ -17,6 +17,7 @@ import {
   Home,
   Info,
   Keyboard,
+  List,
   ListChecks,
   LoaderCircle,
   Map,
@@ -91,7 +92,7 @@ import {
   IncompleteMoveHistoryIcon,
   readGameDetails,
 } from "./components/GameDetails";
-import ArchivedGames from "./components/ArchivedGames";
+import GameList from "./components/GameList";
 import ArchiveStats from "./components/ArchiveStats";
 import SyncConflictMenu from "./components/SyncConflictMenu";
 import GameScoreBadge from "./components/GameScoreBadge";
@@ -156,7 +157,6 @@ type Dialog =
   | null;
 
 const workspaceLinks = [
-  ["games", "My games", Home],
   ["archive", "Archived games", Archive],
   ["stats", "Stats", ChartNoAxesCombined],
   ["studio", "Board studio", Grid2X2],
@@ -274,7 +274,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const rackEntry = useRef<RackEntryHandle>(null);
   const boardEntry = useRef<BoardEntryHandle>(null);
   const gamePicker = useRef<GamePickerHandle>(null);
-  const archiveFilter = useRef<HTMLInputElement>(null);
+  const gameListFilter = useRef<HTMLInputElement>(null);
   const pendingGameSearch = useRef<Workspace>(undefined);
   const [flight, setFlight] = useState<TileFlight>();
   const rackRefill = useRef<{ position: string; from: Element | null } | null>(null);
@@ -318,18 +318,22 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     gameReplay.pause();
   });
   const { workspace } = route;
+  const viewingGameList = workspace === "active" || workspace === "archive";
   const dialog = route.tool ?? localDialog;
+  const [activeFilters, setActiveFilters] = useState({ query: "", tag: "" });
+  const lastActiveSort = useRef(route.activeSort);
   const lastArchiveSort = useRef(route.sort);
   useEffect(() => {
     if (workspace === "archive") lastArchiveSort.current = route.sort;
-  }, [route.sort, workspace]);
+    if (workspace === "active") lastActiveSort.current = route.activeSort;
+  }, [route.activeSort, route.sort, workspace]);
   useLayoutEffect(() => {
     if (pendingGameSearch.current !== workspace) return;
     pendingGameSearch.current = undefined;
-    if (workspace === "archive") archiveFilter.current?.focus();
+    if (viewingGameList) gameListFilter.current?.focus();
     else gamePicker.current?.focusSearch();
-  }, [workspace]);
-  const [archiveEditId, setArchiveEditId] = useState<string>();
+  }, [viewingGameList, workspace]);
+  const [listEditId, setListEditId] = useState<string>();
   const importBase = useRef<Game | null>(null);
   const linkedGame = route.gameId ? data?.games.find((game) => game.id === route.gameId) : undefined;
   const profile = data?.profiles.find((p) => p.id === (linkedGame?.profileId ?? route.profileId ?? preferredProfile))
@@ -367,17 +371,17 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const game = gameReplay.position ?? savedGame;
   const squareFilter = useMoveSquareFilter(workspace === "games" ? game : undefined);
   const editProfile = data?.profiles.find((p) => p.id === editProfileId);
-  const editingArchive =
-    dialog === "rename" && archiveEditId
+  const editingListGame =
+    dialog === "rename" && listEditId
       ? data?.games.find(
-          (g) => g.id === archiveEditId && g.profileId === profileId,
+          (g) => g.id === listEditId && g.profileId === profileId,
         )
       : undefined;
-  const editGame = archiveEditId
-    ? editingArchive && state.games[editingArchive.id]
+  const editGame = listEditId
+    ? editingListGame && state.games[editingListGame.id]
     : savedGame;
   const openId = workspace === "games" ? selectedGame?.id : undefined;
-  const editId = editingArchive?.id;
+  const editId = editingListGame?.id;
   useEffect(() => {
     store.watchGames(openId, editId);
   }, [openId, editId]);
@@ -473,9 +477,9 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     },
     searchGames() {
       setSidebarDrawerOpen(false);
-      if (workspace === "archive") {
-        archiveFilter.current?.focus();
-        return !!archiveFilter.current;
+      if (viewingGameList) {
+        gameListFilter.current?.focus();
+        return !!gameListFilter.current;
       }
       if (workspace === "games" && !selectedGame?.archived)
         return gamePicker.current?.focusSearch() ?? false;
@@ -484,7 +488,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
         showWorkspace("archive");
       } else {
         pendingGameSearch.current = "games";
-        openMyGames();
+        openActiveGame();
       }
       return true;
     },
@@ -714,6 +718,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       profileId,
       gameId: next === "games" ? activeId : undefined,
       sort: next === "archive" ? archiveSort : undefined,
+      activeSort: next === "active" ? (workspace === "active" ? route.activeSort : lastActiveSort.current) : undefined,
       archiveQuery: next === "archive" ? route.archiveQuery : undefined,
       archiveTag: next === "archive" ? route.archiveTag : undefined,
       stats: next === "stats" ? route.stats : undefined,
@@ -723,11 +728,11 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     navigate({ workspace: "games", gameId: id || undefined, profileId: id ? undefined : profileId });
     setSidebarDrawerOpen(false);
   }
-  function openMyGames() {
+  function openActiveGame() {
     showWorkspace("games");
   }
   function selectProfile(id: string) {
-    navigate({ workspace, profileId: id, archiveQuery: route.archiveQuery, archiveTag: route.archiveTag });
+    navigate({ workspace, profileId: id, activeSort: route.activeSort, archiveQuery: route.archiveQuery, archiveTag: route.archiveTag });
   }
   function toolRoute(tool: WorkspaceTool) {
     return { ...route, profileId, tool };
@@ -753,7 +758,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     setSidebarDrawerOpen(false);
     if (next === "manage") gameReplay.pause();
     if (next === "screenshot") importBase.current = savedGame ?? null;
-    if (next === "rename") setArchiveEditId(undefined);
+    if (next === "rename") setListEditId(undefined);
     if (next === "profile") setFormName("");
     if (next === "rename-profile" && profile) {
       setEditProfileId(profile.id);
@@ -1183,6 +1188,27 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           {profile ? "New game" : "New profile"}
         </button>
         <div className="sidebar-divider" />
+        <div className="active-games-nav">
+          <a
+            href={routeHref(workspaceRoute("games"))}
+            className="nav-link"
+            aria-current={workspace === "games" && !viewingArchivedGame ? "page" : undefined}
+            onClick={(event) => followRoute(event, openActiveGame)}
+          >
+            <Home size={18} aria-hidden="true" />
+            Active games
+          </a>
+          <a
+            href={routeHref(workspaceRoute("active"))}
+            className="nav-link active-games-list-link"
+            aria-label="Active games list"
+            title="Active games list"
+            aria-current={workspace === "active" ? "page" : undefined}
+            onClick={(event) => followRoute(event, () => showWorkspace("active"))}
+          >
+            <List size={18} aria-hidden="true" />
+          </a>
+        </div>
         {workspaceLinks.map(([section, label, Icon]) => (
           <a
             key={section}
@@ -1409,7 +1435,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
               );
             }}
             templates={data.templates}
-            onBack={openMyGames}
+            onBack={openActiveGame}
             onSave={async (template, editing) => {
               if (editing) await store.updateTemplate(template);
               else await store.saveTemplate(template);
@@ -1420,24 +1446,35 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
               );
             }}
           />
-        ) : workspace === "archive" ? (
-          <ArchivedGames
-            filterRef={archiveFilter}
+        ) : viewingGameList ? (
+          <GameList
+            key={workspace}
+            archived={workspace === "archive"}
+            filterRef={gameListFilter}
             headerControl={sidebarButton}
-            games={archivedGames}
+            games={workspace === "archive" ? archivedGames : activeGames}
             dictionaries={data.dictionaries}
-            query={route.archiveQuery ?? ""}
-            onQueryChange={(archiveQuery) => navigate({ ...route, profileId, archiveQuery }, true)}
-            tagQuery={route.archiveTag ?? ""}
-            onTagQueryChange={(archiveTag) => navigate({ ...route, profileId, archiveTag }, true)}
-            sort={route.sort ?? "date"}
-            onSort={(sort) => navigate({ ...route, profileId, sort: sort === "date" ? undefined : sort })}
+            query={workspace === "archive" ? route.archiveQuery ?? "" : activeFilters.query}
+            onQueryChange={(query) => {
+              if (workspace === "archive") navigate({ ...route, profileId, archiveQuery: query }, true);
+              else setActiveFilters((filters) => ({ ...filters, query }));
+            }}
+            tagQuery={workspace === "archive" ? route.archiveTag ?? "" : activeFilters.tag}
+            onTagQueryChange={(tag) => {
+              if (workspace === "archive") navigate({ ...route, profileId, archiveTag: tag }, true);
+              else setActiveFilters((filters) => ({ ...filters, tag }));
+            }}
+            sort={workspace === "archive" ? route.sort ?? "date" : route.activeSort ?? "order"}
+            onSort={(sort) => {
+              if (workspace === "archive") navigate({ ...route, profileId, sort: sort === "opponent" ? sort : undefined });
+              else navigate({ ...route, profileId, activeSort: sort === "order" ? undefined : sort });
+            }}
             onOpen={chooseGame}
             onEdit={(id) => {
-              setArchiveEditId(id);
+              setListEditId(id);
               setDialog("rename");
             }}
-            onBack={openMyGames}
+            onBack={openActiveGame}
           />
         ) : workspace === "stats" ? (
           <ArchiveStats
@@ -1446,7 +1483,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
             games={archivedGames}
             view={route.stats}
             onChangeView={(stats) => navigate({ ...route, profileId, stats })}
-            onBack={openMyGames}
+            onBack={openActiveGame}
           />
         ) : game ? (
           <GameWorkspace
@@ -1799,7 +1836,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
         ) : route.gameId ? (
           <section className="welcome-panel panel" aria-label="Game board">
             <p role="status">This game is unavailable.</p>
-            <button className="button secondary" onClick={openMyGames}>Back to games</button>
+            <button className="button secondary" onClick={openActiveGame}>Back to games</button>
           </section>
         ) : (
           <div className="welcome-panel panel">
@@ -2029,7 +2066,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           </form>
         </Modal>
       )}
-      {dialog === "rename" && (editGame || editingArchive) && (
+      {dialog === "rename" && (editGame || editingListGame) && (
         <Modal title="Edit game details" onClose={() => setDialog(null)}>
           {editGame ? (
             <form
@@ -2045,10 +2082,10 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
               </footer>
             </form>
           ) : (
-            editingArchive && (
+            editingListGame && (
               <GameLoadStatus
-                id={editingArchive.id}
-                error={state.loadErrors[editingArchive.id]}
+                id={editingListGame.id}
+                error={state.loadErrors[editingListGame.id]}
               />
             )
           )}

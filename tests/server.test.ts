@@ -1028,6 +1028,14 @@ test("the game index backfills old SQLite saves and leaves full history on the d
     const restored = (await getIndex()).games[0];
     assert.equal(restored.dictionaryId, game.dictionaryId);
     assert.equal(restored.revision, game.revision);
+    store.db.prepare(
+      "UPDATE game_summaries SET data=json_remove(data, '$.turnStatus') WHERE id=?",
+    ).run(game.id);
+    assert.equal(store.debugIndex().games[0].turnStatus, "unknown");
+    const staleTurn = store.db.prepare("SELECT json_type(data, '$.turnStatus') AS type FROM game_summaries WHERE id=?");
+    assert.equal(staleTurn.get(game.id)?.type, null);
+    assert.equal((await getIndex()).games[0].turnStatus, "unknown");
+    assert.equal(staleTurn.get(game.id)?.type, "text");
     assert.equal(
       (await (await fetch(base + "/games/old")).json()).past.length,
       1,

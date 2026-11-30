@@ -4739,11 +4739,11 @@ test("game options archive the current game and open a blank game with today's d
   );
   await user.click(archive.getByRole("button", { name: /^First game/ }));
   options = await openGameManagement(user);
-  expect(options.getByRole("button", { name: "Move to My games" })).toBeTruthy();
+  expect(options.getByRole("button", { name: "Move to Active games" })).toBeTruthy();
   expect(options.queryByRole("button", { name: "Archive & start new game" })).toBeNull();
 });
 
-test("starting a new game from My games keeps the current game and copies its settings", async () => {
+test("starting a new game from Active games keeps the current game and copies its settings", async () => {
   const original = {
     ...game(),
     revision: 1,
@@ -5018,7 +5018,7 @@ test("starting another game from an archive copies settings onto a fresh board",
   await screen.findByText("New game started.");
   const fresh = remote.games[2];
   expect(localStorage.getItem("tilewise:game")).toBe(fresh.id);
-  expect(navLink("My games").getAttribute("aria-current")).toBe("page");
+  expect(navLink("Active games").getAttribute("aria-current")).toBe("page");
   expect(document.querySelector(".board-entry .square.occupied")).toBeNull();
   expect(fresh).toMatchObject({
     name: original.name,
@@ -5505,7 +5505,7 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   expect(screen.queryByRole("button", { name: "Switch game" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Back to archived games" })).toBeNull();
   expect(navLink("Archived games").getAttribute("aria-current")).toBe("page");
-  expect(navLink("My games").getAttribute("aria-current")).toBeNull();
+  expect(navLink("Active games").getAttribute("aria-current")).toBeNull();
   expect(rackTile(1).getAttribute("aria-label")).toBe("Rack tile 1: D");
   const details = await openGameOptions(user);
   expect(details.getByText("Review the endgame.")).toBeTruthy();
@@ -5545,10 +5545,10 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   expect(location.pathname).toBe("/archived-games");
   expect(names()[0]).toBe("SamClub night · Test words · Jun 1, 2026");
   expect(screen.queryByRole("heading", { name: "Sam" })).toBeNull();
-  await user.click(navLink("My games"));
+  await user.click(navLink("Active games"));
   expect(screen.getByRole("heading", { name: "First game" })).toBeTruthy();
   expect(cell("Switch game")).toBeTruthy();
-  expect(navLink("My games").getAttribute("aria-current")).toBe("page");
+  expect(navLink("Active games").getAttribute("aria-current")).toBe("page");
 });
 
 test("game tags can be edited and filtered in the active and archived game lists", async () => {
@@ -5577,7 +5577,9 @@ test("game tags can be edited and filtered in the active and archived game lists
   expect(suggestions.getAllByRole("option").map((option) => option.textContent)).toEqual(["Club Night", "Practice"]);
   await user.type(activeFilter, "prac");
   const activeGames = within(screen.getByRole("menu", { name: "Active games" }));
-  expect(activeGames.getByRole("menuitemradio", { name: /First game/ })).toBeTruthy();
+  const activeGame = activeGames.getByRole("menuitemradio", { name: /First game/ });
+  expect([...activeGame.querySelectorAll(".game-tags-compact > .game-tag")].map((badge) => badge.textContent))
+    .toEqual(["Club Night", "Practice"]);
   expect(activeGames.queryByRole("menuitemradio", { name: /Other live game/ })).toBeNull();
   expect(activeGames.queryByRole("menuitem", { name: /Reorder/ })).toBeNull();
   await user.keyboard("{ArrowDown}{Enter}");
@@ -5588,9 +5590,9 @@ test("game tags can be edited and filtered in the active and archived game lists
   const archive = within(screen.getByRole("region", { name: "Archived games" }));
   expect(archive.getAllByRole("listitem")).toHaveLength(2);
   const taggedGame = archive.getByRole("button", { name: /^Club game/ });
-  expect([...taggedGame.querySelectorAll(".archive-game-tag")].map((badge) => badge.textContent))
+  expect([...taggedGame.querySelectorAll(".game-tag")].map((badge) => badge.textContent))
     .toEqual(["Club Night", "series-H"]);
-  expect(archive.getByRole("button", { name: /^Other archived game/ }).querySelector(".archive-game-tag"))
+  expect(archive.getByRole("button", { name: /^Other archived game/ }).querySelector(".game-tag"))
     .toBeNull();
   await user.type(archive.getByLabelText("Filter by tag"), "club");
   expect(archive.getAllByRole("listitem")).toHaveLength(1);
@@ -5614,6 +5616,56 @@ test("game tags can be edited and filtered in the active and archived game lists
   expect(screen.getByText("No matching games.")).toBeTruthy();
   await user.clear(archiveFilter);
   expect(within(screen.getByRole("region", { name: "Archived games" })).getAllByRole("listitem")).toHaveLength(2);
+});
+
+test("the Active games sidebar links open the board and the active list separately", async () => {
+  Object.assign(remote.games[0], { firstPlayer: "opponent", tags: ["Club Night"] });
+  remote.games.push(
+    { ...game(), id: "your-turn", name: "Pat", firstPlayer: "you", tags: ["Club Night", "Practice"] },
+    { ...game(), id: "solo", name: "Solo practice", solo: true },
+    {
+      ...game(), id: "finished", name: "Finished match",
+      scoring: { ...emptyScoring(), end: { manual: true, endedOn: "2026-11-29" } },
+    },
+    { ...game(), id: "archived", name: "Archived match", archived: true },
+  );
+  const user = await start();
+  const boardLink = navLink("Active games");
+  const listLink = navLink("Active games list");
+  expect(boardLink.getAttribute("aria-current")).toBe("page");
+  expect(new URL(listLink.getAttribute("href")!, location.origin).pathname).toBe("/active-games");
+  await user.click(listLink);
+  const list = () => within(screen.getByRole("region", { name: "Active games" }));
+  expect(listLink.getAttribute("aria-current")).toBe("page");
+  expect(boardLink.getAttribute("aria-current")).toBeNull();
+  expect(list().getByLabelText("Active game count").textContent).toBe("4");
+  expect(list().getByText("Opponent’s turn")).toBeTruthy();
+  expect(list().getByText("Solo game", { exact: true })).toBeTruthy();
+  expect(list().getByText("Finished", { exact: true })).toBeTruthy();
+  expect(list().queryByRole("button", { name: /^Archived match/ })).toBeNull();
+  await user.selectOptions(list().getByLabelText("Sort by"), "turn");
+  expect(new URLSearchParams(location.search).get("sort")).toBe("turn");
+  expect(within(list().getAllByRole("listitem")[0]).getByText("Your turn")).toBeTruthy();
+  await user.keyboard("{Alt>}f{/Alt}");
+  expect(document.activeElement).toBe(list().getByLabelText("Filter by name"));
+  await user.type(list().getByLabelText("Filter by tag"), "prac");
+  expect(list().getByLabelText("Active game count").textContent).toBe("1 / 4");
+  expect(new URLSearchParams(location.search).get("tag")).toBeNull();
+
+  await user.click(list().getByRole("button", { name: "Edit game with Pat" }));
+  const options = within(await screen.findByRole("dialog", { name: "Edit game details" }));
+  const opponent = await options.findByLabelText("Opponent");
+  await user.clear(opponent);
+  await user.type(opponent, "Pat Lee");
+  await user.click(options.getByRole("button", { name: "Save details" }));
+  expect(list().getByText("Your turn")).toBeTruthy();
+  await user.click(list().getByRole("button", { name: /^Pat Lee/ }));
+  await screen.findByRole("heading", { name: "Pat Lee" });
+  window.history.back();
+  await screen.findByRole("region", { name: "Active games" });
+  expect(list().getByLabelText("Filter by tag")).toHaveProperty("value", "prac");
+  await user.click(list().getByRole("button", { name: "Back to board" }));
+  expect(screen.getByRole("heading", { name: "Pat Lee" })).toBeTruthy();
 });
 
 test("the game header, picker, and archive mark incomplete move histories", async () => {
@@ -6034,7 +6086,7 @@ test("the phone layout keeps settings, the build version, board help and move fi
   expect(document.documentElement.dataset.theme).toBe("dark");
   await user.click(settings.getByRole("button", { name: "Close dialog" }));
   await user.click(main.getByRole("button", { name: "Open sidebar" }));
-  await user.click(sidebar.getByRole("link", { name: "My games" }));
+  await user.click(sidebar.getByRole("link", { name: "Active games" }));
 
   const score = main.getByRole("group", { name: "Tracked score" });
   expect(score.closest(".game-heading")).toBeTruthy();

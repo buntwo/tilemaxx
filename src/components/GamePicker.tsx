@@ -16,6 +16,7 @@ import { gameTagsMatch } from "../../shared/game-tags";
 import { IncompleteMoveHistoryIcon, GameMetadata } from "./GameDetails";
 import { describeGameScore } from "./GameScoreBadge";
 import GameTagInput from "./GameTagInput";
+import GameTagBadges from "./GameTagBadges";
 import LayoutThumbnail from "./LayoutThumbnail";
 
 function GamePickerLabel({
@@ -48,7 +49,7 @@ function GamePickerLabel({
         <small>
           <GameMetadata game={game} />
         </small>
-        {!!game.tags?.length && <small className="game-tag-preview" title={game.tags.join(", ")}>{game.tags.join(", ")}</small>}
+        <GameTagBadges tags={game.tags} compact />
       </span>
       {selected && <Check size={16} aria-hidden="true" />}
     </>

@@ -56,7 +56,7 @@ are additionally checked at runtime.
 
 | Request | Purpose |
 | --- | --- |
-| `GET /state/index` | Get profiles, templates, word lists, and compact active and archived game summaries, including any tags. |
+| `GET /state/index` | Get profiles, templates, word lists, and compact game summaries, including game tags and active-game turn status. |
 | `GET /state` | Get the workspace with every full game. Prefer the index for polling. |
 | `GET /games/:id` | Read a full game, including its current revision, position and history. |
 | `POST /games/new` | Create a game with `profileId`, `templateId`, and `name`. Optional fields include `dictionaryId`, `language`, `solo`, `trackScores`, `platform`, `startedOn`, `notes`, and `firstPlayer` (`you` or `opponent`). |
@@ -118,7 +118,7 @@ server returns the updated game. A `409` returns the current game in the
 | `clear-board` · `restore-premiums` | Clear board and rack, or restore the template's original premium squares. |
 | `score-tracking` · `correct-score` | Set `enabled`, or correct a scored turn using `index`, `player`, `word`, and `score`. Set `insert: true` to add a missed turn. |
 | `end` | End a game, optionally setting `scores` with `you` and `opponent`, a head-to-head `outcome`, and `archive`. |
-| `archive` · `unarchive` · `restore-archived-position` | Archive the current snapshot, move it back to My games, or restore the originally archived position. |
+| `archive` · `unarchive` · `restore-archived-position` | Archive the current snapshot, move it back to Active games, or restore the originally archived position. |
 | `undo` · `redo` | Step through the saved board history. |
 
 Tags are game metadata. Full saves take an optional `tags` array. Untagged

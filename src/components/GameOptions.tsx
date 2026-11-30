@@ -122,7 +122,7 @@ export default function GameOptions({
     );
     if (!game.archived) onArchived();
     onClose();
-    notify(game.archived ? "Game moved to My games." : "Game archived.");
+    notify(game.archived ? "Game moved to Active games." : "Game archived.");
   }
 
   function exportGame() {
@@ -291,7 +291,7 @@ export default function GameOptions({
           <div className="game-option-list game-option-split" role="group" aria-label="Archive actions">
             <button disabled={busy} onClick={toggleArchive}>
               <Archive size={17} aria-hidden="true" />
-              {game.archived ? "Move to My games" : "Archive game"}
+              {game.archived ? "Move to Active games" : "Archive game"}
             </button>
             {!game.archived && (
               <button

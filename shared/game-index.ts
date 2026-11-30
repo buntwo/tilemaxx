@@ -11,6 +11,7 @@ import {
 import {
   currentScoreStart,
   displayedGameScoring,
+  nextPlayerToMove,
   summarizeGameScore,
   tracksScores,
   type GameScoreSummary,
@@ -58,6 +59,7 @@ export type GameSummary = Pick<
   thumbnail: GameThumbnail;
   fullMoveHistory: boolean;
   score: GameScoreSummary | null;
+  turnStatus?: "you" | "opponent" | "finished" | "solo" | "unknown";
 };
 
 export type GameIndex = Omit<AppState, "games"> & { games: GameSummary[] };
@@ -193,6 +195,9 @@ export function summarizeGame(game: Game): GameSummary {
       endedAt: end?.endedAt ?? null,
       archiveSortTime: Number.isFinite(archiveSortTime) ? archiveSortTime : null,
       archiveStats: summarizeArchivedStats(archivePosition, fullMoveHistory),
+    }),
+    ...(!archived && {
+      turnStatus: end ? "finished" : game.solo ? "solo" : nextPlayerToMove(game) ?? "unknown",
     }),
     fullMoveHistory,
     score: !archived || scoring ? summarizeGameScore(game, scoring) : null,

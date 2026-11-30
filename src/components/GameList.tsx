@@ -5,16 +5,26 @@ import { gameTagsMatch } from "../../shared/game-tags";
 import type { Dictionary } from "../../shared/model";
 import { IncompleteMoveHistoryIcon, GameMetadata } from "./GameDetails";
 import GameScoreBadge, { describeGameScore } from "./GameScoreBadge";
+import GameTagBadges from "./GameTagBadges";
 import GameTagInput from "./GameTagInput";
 import LayoutThumbnail from "./LayoutThumbnail";
 
-export type ArchiveSort = "date" | "opponent";
+export type GameListSort = "order" | "date" | "opponent" | "turn";
 const opponentOrder = new Intl.Collator(undefined, {
   sensitivity: "base",
   numeric: true,
 });
 
-export default function ArchivedGames({
+const turnLabels: Record<NonNullable<GameSummary["turnStatus"]>, string> = {
+  you: "Your turn",
+  opponent: "Opponent’s turn",
+  finished: "Finished",
+  solo: "Solo game",
+  unknown: "Turn unknown",
+};
+
+export default function GameList({
+  archived,
   games,
   dictionaries,
   headerControl,
@@ -29,6 +39,7 @@ export default function ArchivedGames({
   onEdit,
   onBack,
 }: {
+  archived: boolean;
   games: GameSummary[];
   dictionaries: readonly Dictionary[];
   headerControl?: ReactNode;
@@ -37,56 +48,59 @@ export default function ArchivedGames({
   onQueryChange: (query: string) => void;
   tagQuery: string;
   onTagQueryChange: (query: string) => void;
-  sort: ArchiveSort;
-  onSort: (sort: ArchiveSort) => void;
+  sort: GameListSort;
+  onSort: (sort: GameListSort) => void;
   onOpen: (id: string) => void;
   onEdit: (id: string) => void;
   onBack: () => void;
 }) {
   const dictionaryNames = new Map(dictionaries.map(({ id, name }) => [id, name]));
+  const title = archived ? "Archived games" : "Active games";
+  const backLabel = archived ? "Back to games" : "Back to board";
   const filterLabel = games.some((game) => game.solo) ? "Filter by name" : "Filter by opponent";
-  const results = games
-    .filter((game) => opponentNameMatches(game.name, query) && gameTagsMatch(game.tags, tagQuery))
-    .sort((a, b) => {
-      const byDate = (b.endedOn ?? b.startedOn ?? "").localeCompare(
-        a.endedOn ?? a.startedOn ?? "",
-      );
+  const results = games.filter((game) => opponentNameMatches(game.name, query) && gameTagsMatch(game.tags, tagQuery));
+  if (sort !== "order") {
+    results.sort((a, b) => {
+      if (sort === "turn") return Number(b.turnStatus === "you") - Number(a.turnStatus === "you");
+      const date = (game: GameSummary) => (archived ? game.endedOn ?? game.startedOn : game.startedOn) ?? "";
+      const byDate = date(b).localeCompare(date(a));
       const byTime = (b.archiveSortTime ?? Number.MIN_SAFE_INTEGER) -
         (a.archiveSortTime ?? Number.MIN_SAFE_INTEGER);
       const byFinish = byDate || byTime;
       const byOpponent = opponentOrder.compare(a.name, b.name);
       return sort === "date" ? byFinish || byOpponent : byOpponent || byFinish;
     });
+  }
   const total = games.length.toLocaleString();
   const count = query.trim() || tagQuery.trim()
     ? `${results.length.toLocaleString()} / ${total}`
     : total;
 
   return (
-    <section className="archive-view" aria-labelledby="archive-heading">
+    <section className="game-list-view" aria-labelledby="game-list-heading">
       <div className="workspace-heading">
-        <div className="archive-title">
+        <div className="game-list-title">
           {headerControl}
-          <h1 id="archive-heading">Archived games</h1>
+          <h1 id="game-list-heading">{title}</h1>
           <output
-            className="count-badge archive-count"
-            aria-label="Archived game count"
+            className="count-badge game-list-count"
+            aria-label={archived ? "Archived game count" : "Active game count"}
           >
             {count}
           </output>
         </div>
-        <button className="button secondary archive-back" aria-label="Back to games" title="Back to games" onClick={onBack}>
+        <button className="button secondary game-list-back" aria-label={backLabel} title={backLabel} onClick={onBack}>
           <ArrowLeft size={16} aria-hidden="true" />
-          <span>Back to games</span>
+          <span>{backLabel}</span>
         </button>
       </div>
-      <div className="panel archive-panel">
+      <div className="panel game-list-panel">
         {games.length ? (
           <>
-            <div className="archive-controls">
+            <div className="game-list-controls">
               <input
                 ref={filterRef}
-                className="archive-filter"
+                className="game-list-filter"
                 type="search"
                 aria-label={filterLabel}
                 aria-keyshortcuts="Alt+F"
@@ -96,32 +110,32 @@ export default function ArchivedGames({
               />
               <GameTagInput
                 games={games}
-                className="archive-filter"
+                className="game-list-filter"
                 type="search"
                 aria-label="Filter by tag"
                 placeholder="Filter by tag"
                 value={tagQuery}
                 onValueChange={onTagQueryChange}
               />
-              <label className="archive-sort">
+              <label className="game-list-sort">
                 Sort by
                 <select
                   value={sort}
-                  onChange={(e) =>
-                    onSort(e.target.value === "opponent" ? "opponent" : "date")
-                  }
+                  onChange={(event) => onSort(event.currentTarget.value as GameListSort)}
                 >
-                  <option value="date">Date (newest first)</option>
+                  {!archived && <option value="order">Game order</option>}
+                  <option value="date">{archived ? "Date (newest first)" : "Start date (newest first)"}</option>
                   <option value="opponent">{filterLabel === "Filter by name" ? "Name" : "Opponent"} (A–Z)</option>
+                  {!archived && <option value="turn">Your turn first</option>}
                 </select>
               </label>
             </div>
             {results.length ? (
-              <ul className="archive-games">
+              <ul className="game-list-rows">
                 {results.map((game) => (
                   <li key={game.id}>
                     <button
-                      className="archive-open"
+                      className="game-list-open"
                       aria-description={
                         game.score ? describeGameScore(game.score) : undefined
                       }
@@ -137,6 +151,14 @@ export default function ArchivedGames({
                           {!game.fullMoveHistory && <IncompleteMoveHistoryIcon />}
                         </strong>
                         <small>
+                          {!archived && (
+                            <>
+                              <span className="game-list-turn" data-turn={game.turnStatus}>
+                                {turnLabels[game.turnStatus ?? (game.solo ? "solo" : "unknown")]}
+                              </span>
+                              {" · "}
+                            </>
+                          )}
                           <GameMetadata
                             game={game}
                             endedOn={game.endedOn}
@@ -146,16 +168,10 @@ export default function ArchivedGames({
                               : undefined}
                           />
                         </small>
-                        {!!game.tags?.length && (
-                          <span className="archive-game-tags">
-                            {game.tags.map((tag) => (
-                              <span className="archive-game-tag" key={tag}>{tag}</span>
-                            ))}
-                          </span>
-                        )}
+                        <GameTagBadges tags={game.tags} />
                       </span>
                       {game.score && <GameScoreBadge score={game.score} />}
-                      <ArrowRight className="archive-arrow" size={16} />
+                      <ArrowRight className="game-list-arrow" size={16} />
                     </button>
                     <button
                       className="icon-button"
@@ -175,7 +191,7 @@ export default function ArchivedGames({
             )}
           </>
         ) : (
-          <p className="muted">No archived games.</p>
+          <p className="muted">{archived ? "No archived games." : "No active games."}</p>
         )}
       </div>
     </section>

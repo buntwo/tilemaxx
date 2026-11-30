@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useState, type MouseEvent } fro
 
 const workspacePaths = {
   games: "/games",
+  active: "/active-games",
   archive: "/archived-games",
   stats: "/stats",
   studio: "/board-studio",
@@ -26,6 +27,7 @@ type Route = {
   move?: number;
   review?: number | null;
   sort?: "opponent";
+  activeSort?: "opponent" | "date" | "turn";
   archiveQuery?: string;
   archiveTag?: string;
   stats?: StatsView;
@@ -61,13 +63,15 @@ function readRoute(): Route {
   const tool = (Object.keys(toolNames) as WorkspaceTool[]).find(
     (key) => toolNames[key] === params.get("tool"),
   );
+  const sort = params.get("sort");
   return {
     workspace,
     gameId,
     profileId: params.get("profile") || undefined,
     move,
     review: gameId && move === undefined ? review : undefined,
-    sort: workspace === "archive" && params.get("sort") === "opponent" ? "opponent" : undefined,
+    sort: workspace === "archive" && sort === "opponent" ? sort : undefined,
+    activeSort: workspace === "active" && (sort === "opponent" || sort === "date" || sort === "turn") ? sort : undefined,
     archiveQuery: workspace === "archive" ? params.get("q") || undefined : undefined,
     archiveTag: workspace === "archive" ? params.get("tag") || undefined : undefined,
     stats: workspace === "stats" ? {
@@ -83,12 +87,13 @@ function readRoute(): Route {
   };
 }
 
-export function routeHref({ workspace, gameId, profileId, move, review, sort, archiveQuery, archiveTag, stats, template, tool, guide, wordList }: Route) {
+export function routeHref({ workspace, gameId, profileId, move, review, sort, activeSort, archiveQuery, archiveTag, stats, template, tool, guide, wordList }: Route) {
   const params = new URLSearchParams();
   if (gameId && move !== undefined) params.set("move", String(move));
   else if (gameId && review !== undefined) params.set("review", review === null ? "game" : String(review));
   if (!gameId && profileId) params.set("profile", profileId);
   if (sort) params.set("sort", sort);
+  if (workspace === "active" && activeSort) params.set("sort", activeSort);
   if (workspace === "archive" && archiveQuery) params.set("q", archiveQuery);
   if (workspace === "archive" && archiveTag) params.set("tag", archiveTag);
   if (stats?.platform) params.set("platform", stats.platform);

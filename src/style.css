@@ -643,6 +643,19 @@ label + label {
   color: var(--primary);
   background: var(--soft);
 }
+.active-games-nav {
+  --active-games-nav-size: 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--active-games-nav-size);
+  gap: 3px;
+}
+.sidebar-overlay .active-games-nav { --active-games-nav-size: 44px; }
+.active-games-nav > .nav-link { min-height: var(--active-games-nav-size); }
+.active-games-list-link {
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--line);
+}
 .sidebar-divider {
   border-top: 1px solid var(--line);
   margin: 20px 8px 12px;
@@ -1335,7 +1348,7 @@ label + label {
 .incomplete-move-history svg { color: inherit; }
 .game-picker-menu .game-picker-label,
 .game-picker-drag-label .game-picker-label,
-.archive-open .game-picker-label {
+.game-list-open .game-picker-label {
   flex: 1;
   min-width: 0;
 }
@@ -1353,11 +1366,6 @@ label + label {
 .game-picker-label small {
   color: var(--muted);
   font-size: 12px;
-}
-.game-tag-preview {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .score-panel {
   margin-top: 12px;
@@ -3998,54 +4006,55 @@ label + label {
   color: var(--text);
   font-size: 11px;
 }
-.archive-controls {
+.game-list-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: 8px 14px;
   margin-bottom: 12px;
 }
-.archive-filter {
+.game-list-filter {
   flex: 1 1 145px;
   min-width: 0;
   font-size: 16px;
 }
-.archive-filter input { font-size: 16px; }
-.archive-sort {
+.game-list-filter input { font-size: 16px; }
+.game-list-sort {
   flex: 0 1 230px;
 }
-.archive-view {
+.archive-view,
+.game-list-view {
   max-width: 760px;
   margin-inline: auto;
 }
-.archive-title {
+.game-list-title {
   display: flex;
   align-items: center;
   gap: 9px;
 }
-.archive-count {
+.game-list-count {
   flex-shrink: 0;
   white-space: nowrap;
 }
-.archive-panel {
+.game-list-panel {
   padding: clamp(14px, 3vw, 24px);
 }
-.archive-back {
+.game-list-back {
   flex-shrink: 0;
   font-size: 11px;
 }
-.archive-games {
+.game-list-rows {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.archive-games li {
+.game-list-rows li {
   display: flex;
   align-items: center;
   gap: 6px;
   border-bottom: 1px solid var(--line);
 }
-.archive-open {
+.game-list-open {
   display: flex;
   flex: 1;
   min-width: 0;
@@ -4059,15 +4068,15 @@ label + label {
   color: inherit;
   text-align: left;
 }
-.archive-open:hover {
+.game-list-open:hover {
   background: var(--soft);
 }
-.archive-game-tags {
+.game-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
-.archive-game-tag {
+.game-tag {
   min-width: 0;
   max-width: 100%;
   padding: 1px 6px;
@@ -4078,71 +4087,97 @@ label + label {
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.phone-layout .archive-open:has(.game-title-score) .archive-arrow {
+.game-tags-compact {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  flex-wrap: nowrap;
+}
+.game-tag-measure {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: max-content;
+  flex-wrap: nowrap;
+  visibility: hidden;
+  pointer-events: none;
+}
+.game-tags-compact .game-tag {
+  flex: none;
+  max-width: none;
+  border-color: color-mix(in srgb, var(--muted) 42%, var(--line));
+  white-space: nowrap;
+}
+.game-picker-option[data-selected] .game-tag { background: var(--surface); }
+.game-tag-overflow { font-variant-numeric: tabular-nums; }
+.game-list-turn { font-weight: 650; }
+.game-list-turn[data-turn="you"] { color: var(--value-good); }
+.game-list-turn[data-turn="opponent"] { color: var(--value-bad); }
+.phone-layout .game-list-open:has(.game-title-score) .game-list-arrow {
   display: none;
 }
-.phone-layout .archive-view > .workspace-heading {
+.phone-layout :is(.archive-view, .game-list-view) > .workspace-heading {
   gap: 6px;
 }
-.phone-layout .archive-title {
+.phone-layout .game-list-title {
   min-width: 0;
   gap: 6px;
 }
-.phone-layout .archive-title h1 {
+.phone-layout .game-list-title h1 {
   font-size: clamp(20px, 6vw, 24px);
 }
-.phone-layout .archive-view .archive-back {
+.phone-layout .game-list-sort { flex-grow: 1; }
+.phone-layout .game-list-view .game-list-back {
   width: 44px;
   min-height: 44px;
   padding: 0;
 }
-.phone-layout .archive-view .archive-back > span {
+.phone-layout .game-list-view .game-list-back > span {
   display: none;
 }
-.phone-layout .archive-open {
+.phone-layout .game-list-open {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) auto;
   gap: 5px 8px;
 }
-.phone-layout .archive-open .board-thumbnail {
+.phone-layout .game-list-open .board-thumbnail {
   grid-column: 1;
   grid-row: 1 / span 2;
 }
-.phone-layout .archive-open .game-picker-label {
+.phone-layout .game-list-open .game-picker-label {
   display: contents;
 }
-.phone-layout .archive-open .game-picker-label > strong {
+.phone-layout .game-list-open .game-picker-label > strong {
   grid-column: 2 / -1;
   grid-row: 1;
 }
-.phone-layout .archive-open .game-picker-label > small {
+.phone-layout .game-list-open .game-picker-label > small {
   grid-column: 2;
   grid-row: 2;
 }
-.phone-layout .archive-game-tags {
+.phone-layout .game-list-open .game-tags {
   grid-column: 2 / -1;
   grid-row: 3;
 }
-.phone-layout .archive-open .game-title-score {
+.phone-layout .game-list-open .game-title-score {
   grid-column: 3;
   grid-row: 2;
 }
-.phone-layout .archive-open .archive-arrow {
+.phone-layout .game-list-open .game-list-arrow {
   display: none;
 }
 @media (max-width: 350px) {
-  .phone-layout .archive-open .game-picker-label > small {
+  .phone-layout .game-list-open .game-picker-label > small {
     grid-column: 2 / -1;
   }
-  .phone-layout .archive-game-tags {
+  .phone-layout .game-list-open .game-tags {
     grid-row: 4;
   }
-  .phone-layout .archive-open .game-title-score {
+  .phone-layout .game-list-open .game-title-score {
     grid-column: 2 / -1;
     grid-row: 3;
     justify-self: start;
   }
-  .phone-layout .archive-open .board-thumbnail {
+  .phone-layout .game-list-open .board-thumbnail {
     grid-row: 1 / span 3;
   }
 }
@@ -6242,7 +6277,7 @@ label + label {
 .phone-layout .game-heading .incomplete-move-history { margin-inline-start: 0; }
 .phone-layout .game-heading .incomplete-move-history svg { width: 12px; height: 12px; }
 .phone-layout .game-picker-chevron { width: 12px; height: 12px; }
-.phone-layout .game-picker-menu { width: min(340px, calc(100vw - 76px)); }
+.phone-layout .game-picker-menu { width: min(340px, calc(100vw - 64px)); }
 .phone-layout .game-heading .game-title-score {
   align-self: stretch;
   justify-content: center;
