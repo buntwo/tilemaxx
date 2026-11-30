@@ -707,6 +707,7 @@ test("reply rows resolve individually and compare against the highest score afte
 
   const pointsMenu = () => screen.getByLabelText("Sort by points or reply-adjusted points");
   expect(pointsMenu().textContent).toBe("ADJ. PTS");
+  expect(pointsMenu().getAttribute("data-sort-direction")).toBe("descending");
   const chevron = () => pointsMenu().querySelector("svg");
   expect(chevron()?.classList.contains("lucide-chevron-down")).toBe(true);
   const details = () => pointsMenu().closest("details")!;
@@ -750,6 +751,7 @@ test("reply rows resolve individually and compare against the highest score afte
   expect(document.activeElement).toBe(pointsMenu());
 
   await selectWordSort(user, "word");
+  expect(pointsMenu().hasAttribute("data-sort-direction")).toBe(false);
   const row = rows().find((element) =>
     element.getAttribute("aria-label")?.startsWith("CAT,"),
   )!;
@@ -1339,11 +1341,14 @@ test("rack odds sort every move and board odds rank checked moves separately", a
   expect(rows()[0].getAttribute("aria-label")).toContain(
     "bingo draw 5%, bingo after your play ≈80%",
   );
+  const leaveHeading = () => screen.getByLabelText("Sort by leave or bingo odds");
   const chooseLeaveSort = async (name: string) => {
-    await user.click(screen.getByLabelText("Sort by leave or bingo odds"));
+    await user.click(leaveHeading());
     await user.click(screen.getByRole("button", { name }));
   };
+  expect(leaveHeading().hasAttribute("data-sort-direction")).toBe(false);
   await chooseLeaveSort("Sort by bingo draw odds");
+  expect(leaveHeading().getAttribute("data-sort-direction")).toBe("descending");
   expect(
     rows().map((row) => row.getAttribute("aria-label")?.split(",")[0]),
   ).toEqual(["CAT", "AT", "CATS"]);
@@ -1355,6 +1360,9 @@ test("rack odds sort every move and board odds rank checked moves separately", a
   expect(
     rows().map((row) => row.getAttribute("aria-label")?.split(",")[0]),
   ).toEqual(["AT", "CATS", "CAT"]);
+  expect(leaveHeading().getAttribute("data-sort-direction")).toBe("ascending");
+  expect(leaveHeading().getAttribute("aria-description")).toBe("Sorted ascending");
+  expect(leaveHeading().querySelector(".lucide-chevron-up")).toBeTruthy();
 });
 test("column headings sort moves and filters preserve the original results", async () => {
   const { user } = setup();
@@ -1395,11 +1403,16 @@ test.each([false, true])("word length and tiles used sort separately and break t
   });
   const order = () => rows().map((row) => row.getAttribute("aria-label")?.split(",")[0]);
   const heading = () => screen.getByLabelText("Word sort options");
+  const points = () => screen.getByRole("button", { name: "Sort by points" });
 
   expect(order()).toEqual(["HEATS", "CATS", "CAST", "SEATS"]);
+  expect(points().getAttribute("data-sort-direction")).toBe("descending");
+  expect(heading().hasAttribute("data-sort-direction")).toBe(false);
   await selectWordSort(user, "word length");
   expect(order()).toEqual(["HEATS", "SEATS", "CATS", "CAST"]);
   expect(heading().textContent).toBe("LENGTH");
+  expect(heading().getAttribute("data-sort-direction")).toBe("descending");
+  expect(points().hasAttribute("data-sort-direction")).toBe(false);
   expect(heading().getAttribute("aria-description")).toBe("Sorted descending");
 
   await selectWordSort(user, "word length");

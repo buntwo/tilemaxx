@@ -202,6 +202,7 @@ function ResultSortMenu({
         className="result-column-sort"
         aria-label={accessibleLabel}
         aria-description={sortDirection && `Sorted ${sortDirection}`}
+        data-sort-direction={sortDirection}
       >
         {label}
         {sortDirection === "ascending" ? (
@@ -643,6 +644,7 @@ export default function Results({
   const sortDirection = defaultSortDescending(sort) !== reversed ? "descending" : "ascending";
   const wordSorted = sort === "word" || sort === "length" || sort === "tiles";
   const pointsSorted = sort === "score" || sort === "reply-adjusted" || sort === "playing-style";
+  const leaveSorted = sort === "leave" || sort === "bingo-draw" || sort === "board-bingo";
   function setSort(sort: MoveSort, reversed = false, target = view) {
     setOrdering((current) => ({
       searchId,
@@ -992,7 +994,6 @@ export default function Results({
     disabled = false,
   ) {
     const active = sort === value;
-    const descending = defaultSortDescending(value) !== reversed;
     return (
       <button
         className="result-column-sort"
@@ -1000,16 +1001,13 @@ export default function Results({
         onClick={() => setSort(value, active && !reversed)}
         aria-label={`Sort by ${title}`}
         aria-pressed={active}
-        title={
-          active
-            ? `${title} (${descending ? "descending" : "ascending"})`
-            : title
-        }
+        data-sort-direction={active ? sortDirection : undefined}
+        title={active ? `${title} (${sortDirection})` : title}
         disabled={disabled}
       >
         {label}
         {active &&
-          (descending ? (
+          (sortDirection === "descending" ? (
             <ChevronDown size={9} aria-hidden="true" />
           ) : (
             <ChevronUp size={9} aria-hidden="true" />
@@ -1685,6 +1683,7 @@ export default function Results({
                         : "LEAVE"
                   }
                   accessibleLabel="Sort by leave or bingo odds"
+                  sortDirection={leaveSorted ? sortDirection : undefined}
                 >
                   {column("Rack leave", "leave", "rack leave")}
                   {column(

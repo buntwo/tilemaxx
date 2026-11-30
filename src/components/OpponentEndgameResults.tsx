@@ -75,6 +75,7 @@ export default function OpponentEndgameResults({
   const complete = result.checked === result.total;
   const yourTurn = firstPlayer === "you";
   const title = yourTurn ? "Your endgame" : "Opponent endgame";
+  const sortDirection = yourTurn ? "descending" : "ascending";
   return (
     <section
       className="results-panel panel with-reply-column with-endgame-estimates opponent-endgame"
@@ -115,7 +116,7 @@ export default function OpponentEndgameResults({
           <div className="result-columns" aria-hidden="true">
             <span className="result-word-heading">WORD</span>
             <span className="result-points-heading">PTS</span>
-            <span className="result-reply-heading opponent-swing-heading">
+            <span className="result-reply-heading opponent-swing-heading" data-sort-direction={sortDirection}>
               SWING {yourTurn ? <ChevronDown size={10} /> : <ChevronUp size={10} />}
             </span>
             <span className="result-leave-heading">LEAVE</span>
@@ -123,7 +124,7 @@ export default function OpponentEndgameResults({
           </div>
           <ol
             className="opponent-endgame-moves"
-            aria-label={yourTurn ? "Your moves sorted by swing for you, descending" : "Opponent moves sorted by swing for you, ascending"}
+            aria-label={`${yourTurn ? "Your moves" : "Opponent moves"} sorted by swing for you, ${sortDirection}`}
           >
             {result.lines.map((line, index) => {
               const move = line.line[0];

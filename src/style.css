@@ -6158,8 +6158,11 @@ label + label {
   line-height: 1;
   text-align: left;
 }
-.result-column-sort:not(:disabled):hover,
+.result-columns [data-sort-direction],
 .result-column-sort[aria-pressed="true"] { color: var(--primary); }
+@media (hover: hover) {
+  .result-column-sort:not(:disabled):hover { color: var(--primary); }
+}
 .result-sort-menu { position: relative; width: max-content; }
 .result-points-heading .result-sort-menu { margin-left: auto; }
 .result-sort-menu > summary {

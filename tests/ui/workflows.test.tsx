@@ -340,7 +340,8 @@ test("All moves and Shortlist share the selected playing style as their return v
   await user.selectOptions(picker, "learner");
   await waitFor(() => expect(all()).toHaveLength(1));
   expect(requested).toContain("learner");
-  expect(screen.getByLabelText("Sort by playing style or points")).toBeTruthy();
+  expect(screen.getByLabelText("Sort by playing style or points").getAttribute("data-sort-direction"))
+    .toBe("descending");
   expect(within(all()[0] as HTMLElement).getByText("#1")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: /^Style breakdown for/ }));
   const tooltip = within(screen.getByRole("tooltip"));
@@ -9142,6 +9143,7 @@ test.each(["click", "tap again", "board play"] as const)("Solve previews and pla
   expect(requests[0]).toMatchObject({ rack: "DSD", opponentRack: "AOT", firstPlayer: "you" });
   const panel = within(await screen.findByRole("region", { name: "Your endgame" }));
   expect(panel.getByText("You play next")).toBeTruthy();
+  expect(panel.getByText("SWING").getAttribute("data-sort-direction")).toBe("descending");
   const list = within(panel.getByRole("list", { name: /Your moves sorted by swing for you, descending/ }));
   const row = list.getAllByRole("button")[0];
   const tap = (target: HTMLElement) => user.pointer([{ keys: "[TouchA]", target }, { keys: "[/TouchA]" }]);
@@ -9318,6 +9320,7 @@ test.each([false, true])("after the last draw, Solve endgame previews opponent l
 
   const result = within(await screen.findByRole("region", { name: "Opponent endgame" }));
   expect(result.queryByRole("button", { name: /^Play / })).toBeNull();
+  expect(result.getByText("SWING").getAttribute("data-sort-direction")).toBe("ascending");
   expect(result.getByRole("heading", { name: "Opponent endgame" }).previousElementSibling
     ?.querySelector(".lucide-swords")).toBeTruthy();
   const list = result.getByRole("list", { name: /sorted by swing for you/ });
