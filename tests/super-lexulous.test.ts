@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PRESETS } from "../shared/presets";
+import { PRESETS, templateForLanguage } from "../shared/presets";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -103,6 +103,23 @@ test("Super Lexulous full bag and scores include the eight grey rack tiles", () 
   assert.equal(pool.totals.vowel, 64);
   assert.equal(Math.round((pool.totals.vowel / pool.total) * 100), 38);
   assert.deepEqual(pool.excess, []);
+});
+
+test("Super Lexulous uses its English bag and shares the localized Lexulous tile sets", () => {
+  const classic = PRESETS.find(({ id }) => id === "lexulous")!;
+  for (const language of ["en-US", "en-GB"] as const) {
+    assert.equal(templateForLanguage(template, language), template);
+  }
+  for (const language of ["fr", "it"] as const) {
+    const localized = templateForLanguage(template, language);
+    const classicLocalized = templateForLanguage(classic, language);
+    assert.deepEqual(localized, {
+      ...template,
+      rules: classicLocalized.rules,
+      tileCounts: classicLocalized.tileCounts,
+    });
+    assert.deepEqual(templateForLanguage(localized, "en-US"), template);
+  }
 });
 
 test("Super Lexulous scoring uses its double-word center, quadruples and Lexulous bonuses", () => {

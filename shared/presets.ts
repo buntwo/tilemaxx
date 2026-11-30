@@ -9,17 +9,17 @@ import { getTileCounts } from "./tile-pool";
 export type GameLanguage = "en" | "en-US" | "en-GB" | "fr" | "it";
 type LanguageOption = { id: GameLanguage; label: string; rules: Rules };
 
+const lexulousLanguages: readonly LanguageOption[] = [
+  { id: "en-US", label: "US English", rules: "lexulous" },
+  { id: "en-GB", label: "UK English", rules: "lexulous" },
+  { id: "fr", label: "French", rules: "lexulous-fr" },
+  { id: "it", label: "Italian", rules: "lexulous-it" },
+];
+
 export const boardLanguages: ReadonlyMap<string, readonly LanguageOption[]> =
   new Map([
-    [
-      "lexulous",
-      [
-        { id: "en-US", label: "US English", rules: "lexulous" },
-        { id: "en-GB", label: "UK English", rules: "lexulous" },
-        { id: "fr", label: "French", rules: "lexulous-fr" },
-        { id: "it", label: "Italian", rules: "lexulous-it" },
-      ],
-    ],
+    ["lexulous", lexulousLanguages],
+    ["super-lexulous", lexulousLanguages],
     [
       "wordfeud",
       [

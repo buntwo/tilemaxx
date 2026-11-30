@@ -71,9 +71,7 @@ test("saved French Scrabble boards still resolve French tile counts and values",
 
 test("Classic Lexulous combines one board with language-specific bags and values", () => {
   const classic = PRESETS.find(({ id }) => id === "lexulous")!;
-  const superLexulous = PRESETS.find(({ id }) => id === "super-lexulous")!;
   assert.equal(templateForLanguage(classic, "en-GB"), classic);
-  assert.equal(templateForLanguage(superLexulous, "it"), superLexulous);
 
   const french = templateForLanguage(classic, "fr");
   assert.deepEqual(french.premiums, classic.premiums);

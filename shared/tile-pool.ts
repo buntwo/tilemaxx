@@ -58,8 +58,11 @@ const distributions = {
 export function getTileCounts(
   { id, rules, tileCounts }: Pick<BoardTemplate, "id" | "rules" | "tileCounts">,
 ) {
-  const counts =
-    distributions[id === "super" || id === "super-lexulous" ? id : rules];
+  const distribution =
+    id === "super" || (id === "super-lexulous" && rules === "lexulous")
+      ? id
+      : rules;
+  const counts = distributions[distribution];
   if (tileCounts) {
     // Older French Lexulous presets saved eight As with either five or six Ns.
     const legacyFrenchBag =

@@ -1453,40 +1453,44 @@ test("a custom board using French Scrabble scoring still prompts for a French wo
   expect(create.disabled).toBe(false);
 });
 
-test("Classic Lexulous offers its own language choices and saves the selected tile set", async () => {
-  remote.dictionaries.push(
-    { id: "csw", name: "CSW24", count: 8, builtin: false, description: "" },
-    { id: "grammalecte", name: "Grammalecte 7.7", count: 8, builtin: false, description: "" },
-    { id: "morph-it", name: "italian_it_it_morphit", count: 8, builtin: false, description: "" },
-  );
-  const user = await start();
-  await user.click(screen.getByRole("button", { name: "New game" }));
-  const dialog = within(screen.getByRole("dialog", { name: "New game" }));
-  const layout = dialog.getByRole<HTMLSelectElement>("combobox", { name: "Board layout" });
-  const dictionary = dialog.getByRole<HTMLSelectElement>("combobox", { name: "Word list" });
-  const language = { name: "Language" };
-  expect(dialog.queryByRole("combobox", language)).toBeNull();
-  await user.selectOptions(layout, "super-lexulous");
-  expect(dialog.queryByRole("combobox", language)).toBeNull();
-  await user.selectOptions(layout, "lexulous");
-  const picker = dialog.getByRole<HTMLSelectElement>("combobox", language);
-  expect(picker.value).toBe("en-US");
-  expect(dictionary.value).toBe("test");
-  await user.selectOptions(picker, "en-GB");
-  expect(dictionary.value).toBe("csw");
-  await user.selectOptions(picker, "fr");
-  expect(dictionary.value).toBe("grammalecte");
-  await user.selectOptions(picker, "it");
-  expect(dictionary.value).toBe("morph-it");
+test.each(["lexulous", "super-lexulous"])(
+  "%s offers the Lexulous language choices and saves the selected tile set",
+  async (boardId) => {
+    remote.dictionaries.push(
+      { id: "csw", name: "CSW24", count: 8, builtin: false, description: "" },
+      { id: "grammalecte", name: "Grammalecte 7.7", count: 8, builtin: false, description: "" },
+      { id: "morph-it", name: "italian_it_it_morphit", count: 8, builtin: false, description: "" },
+    );
+    const user = await start();
+    await user.click(screen.getByRole("button", { name: "New game" }));
+    const dialog = within(screen.getByRole("dialog", { name: "New game" }));
+    const layout = dialog.getByRole<HTMLSelectElement>("combobox", { name: "Board layout" });
+    const dictionary = dialog.getByRole<HTMLSelectElement>("combobox", { name: "Word list" });
+    const language = { name: "Language" };
+    expect(dialog.queryByRole("combobox", language)).toBeNull();
+    await user.selectOptions(layout, boardId);
+    const picker = dialog.getByRole<HTMLSelectElement>("combobox", language);
+    expect(Array.from(picker.options, ({ text }) => text)).toEqual([
+      "US English", "UK English", "French", "Italian",
+    ]);
+    expect(picker.value).toBe("en-US");
+    expect(dictionary.value).toBe("test");
+    await user.selectOptions(picker, "en-GB");
+    expect(dictionary.value).toBe("csw");
+    await user.selectOptions(picker, "fr");
+    expect(dictionary.value).toBe("grammalecte");
+    await user.selectOptions(picker, "it");
+    expect(dictionary.value).toBe("morph-it");
 
-  await user.click(dialog.getByRole("button", { name: "Create game" }));
-  await waitFor(() => expect(remote.games).toHaveLength(2));
-  const saved = remote.games[1];
-  expect(saved.dictionaryId).toBe("morph-it");
-  expect(saved.template.id).toBe("lexulous");
-  expect(saved.template.rules).toBe("lexulous-it");
-  expect(saved.template.tileCounts?.O).toBe(15);
-});
+    await user.click(dialog.getByRole("button", { name: "Create game" }));
+    await waitFor(() => expect(remote.games).toHaveLength(2));
+    const saved = remote.games[1];
+    expect(saved.dictionaryId).toBe("morph-it");
+    expect(saved.template.id).toBe(boardId);
+    expect(saved.template.rules).toBe("lexulous-it");
+    expect(saved.template.tileCounts?.O).toBe(15);
+  },
+);
 
 test("Wordfeud chooses a French list for its own tile set and allows an override", async () => {
   const imported = (id: string, name: string) => ({
