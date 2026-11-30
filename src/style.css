@@ -4218,7 +4218,6 @@ label + label {
     grid-column: 3;
     justify-self: stretch;
   }
-  .phone-layout .game-list-rows[data-active] .game-list-move { align-self: flex-start; }
 }
 .sidebar-overlay .sidebar {
   width: min(230px, 100%);
