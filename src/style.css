@@ -4057,6 +4057,22 @@ label + label {
 .archive-open:hover {
   background: var(--soft);
 }
+.archive-game-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.archive-game-tag {
+  min-width: 0;
+  max-width: 100%;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 .phone-layout .archive-open:has(.game-title-score) .archive-arrow {
   display: none;
 }
@@ -4098,7 +4114,7 @@ label + label {
   grid-column: 2;
   grid-row: 2;
 }
-.phone-layout .archive-open .game-picker-label > .game-tag-preview {
+.phone-layout .archive-game-tags {
   grid-column: 2 / -1;
   grid-row: 3;
 }
@@ -4113,7 +4129,7 @@ label + label {
   .phone-layout .archive-open .game-picker-label > small {
     grid-column: 2 / -1;
   }
-  .phone-layout .archive-open .game-picker-label > .game-tag-preview {
+  .phone-layout .archive-game-tags {
     grid-row: 4;
   }
   .phone-layout .archive-open .game-title-score {

@@ -5520,7 +5520,7 @@ test("game tags can be edited and filtered in the active and archived game lists
   const user = await start();
   remote.games.push(
     { ...game(), id: "active-untagged", name: "Other live game" },
-    { ...game(), id: "archive-tagged", name: "Club game", archived: true, tags: ["Club Night"] },
+    { ...game(), id: "archive-tagged", name: "Club game", archived: true, tags: ["Club Night", "series-H"] },
     { ...game(), id: "archive-untagged", name: "Other archived game", archived: true },
   );
   await act(() => store.refresh());
@@ -5552,6 +5552,11 @@ test("game tags can be edited and filtered in the active and archived game lists
   await user.click(navLink("Archived games"));
   const archive = within(screen.getByRole("region", { name: "Archived games" }));
   expect(archive.getAllByRole("listitem")).toHaveLength(2);
+  const taggedGame = archive.getByRole("button", { name: /^Club game/ });
+  expect([...taggedGame.querySelectorAll(".archive-game-tag")].map((badge) => badge.textContent))
+    .toEqual(["Club Night", "series-H"]);
+  expect(archive.getByRole("button", { name: /^Other archived game/ }).querySelector(".archive-game-tag"))
+    .toBeNull();
   await user.type(archive.getByLabelText("Filter by tag"), "club");
   expect(archive.getAllByRole("listitem")).toHaveLength(1);
   expect(new URLSearchParams(location.search).get("tag")).toBe("club");
@@ -5566,7 +5571,7 @@ test("game tags can be edited and filtered in the active and archived game lists
   await act(() => store.flush());
   expect(remote.games.find(({ id }) => id === "archive-tagged")).toMatchObject({
     archived: true,
-    tags: ["Review later"],
+    tags: ["series-H", "Review later"],
   });
   window.history.back();
   const archiveFilter = await screen.findByLabelText("Filter by tag");

@@ -146,7 +146,13 @@ export default function ArchivedGames({
                               : undefined}
                           />
                         </small>
-                        {!!game.tags?.length && <small className="game-tag-preview" title={game.tags.join(", ")}>{game.tags.join(", ")}</small>}
+                        {!!game.tags?.length && (
+                          <span className="archive-game-tags">
+                            {game.tags.map((tag) => (
+                              <span className="archive-game-tag" key={tag}>{tag}</span>
+                            ))}
+                          </span>
+                        )}
                       </span>
                       {game.score && <GameScoreBadge score={game.score} />}
                       <ArrowRight className="archive-arrow" size={16} />
