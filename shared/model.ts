@@ -156,6 +156,7 @@ export interface Game extends Position {
   profileId: string;
   name: string;
   solo?: true;
+  firstPlayer?: Player;
   platform?: string;
   startedOn?: string;
   startedAt?: string;
@@ -231,6 +232,7 @@ export function newGameFromSettings(
     profileId: game.profileId,
     name: game.name,
     ...(game.solo && { solo: game.solo }),
+    firstPlayer: game.firstPlayer,
     platform: game.platform,
     startedOn,
     trackScores: game.trackScores,

@@ -59,7 +59,7 @@ are additionally checked at runtime.
 | `GET /state/index` | Get profiles, templates, word lists, and compact active and archived game summaries, including any tags. |
 | `GET /state` | Get the workspace with every full game. Prefer the index for polling. |
 | `GET /games/:id` | Read a full game, including its current revision, position and history. |
-| `POST /games/new` | Create a game with `profileId`, `templateId`, and `name`. Optional fields include `dictionaryId`, `language`, `solo`, `trackScores`, `platform`, `startedOn`, and `notes`. |
+| `POST /games/new` | Create a game with `profileId`, `templateId`, and `name`. Optional fields include `dictionaryId`, `language`, `solo`, `trackScores`, `platform`, `startedOn`, `notes`, and `firstPlayer` (`you` or `opponent`). |
 | `POST /games` | Create from a full game snapshot. The server assigns its ID and revision. |
 | `PUT /games/:id` | Replace a full game with the current revision. The game ID, owner profile and solo setting are fixed. |
 | `POST /games/:id/actions` | Apply a game command with revision checking. |
@@ -112,7 +112,7 @@ server returns the updated game. A `409` returns the current game in the
 | `record-opponent` · `reopen-opponent` · `keep-board-correction` | Record the pending play, reopen the last play recorded by search, or keep edits as a correction. Use `forSearch: true` with `record-opponent` to match what the web app does before finding moves. |
 | `record-pass` | Give the active `player`, either `you` or `opponent`. Adds a turn worth zero points. |
 | `record-exchange` | For `player: "you"`, send the occupied rack `slots` to return. The server removes those tiles and compacts the remaining rack in order. For `player: "opponent"`, send `count` or omit it when unknown. |
-| `edit-details` | Change any of `name`, `platform`, `startedOn`, `notes`, and `dictionaryId`. |
+| `edit-details` | Change any of `name`, `platform`, `startedOn`, `notes`, `dictionaryId`, and `firstPlayer`. Send `null` to clear the first-player choice. |
 | `add-tag` · `remove-tag` | Supply a `tag` string to add it to or remove it from a live or archived game. |
 | `import-board` | Supply a corrected `board` and optionally `premiums`. Use `layoutOnly: true` to import only the supplied layout and start with an empty board. |
 | `clear-board` · `restore-premiums` | Clear board and rack, or restore the template's original premium squares. |

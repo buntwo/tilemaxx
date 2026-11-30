@@ -4619,6 +4619,40 @@ test("Game options labels imported premiums and follows undo and redo", async ()
   await expectLayout("Wordfeud (custom)");
 });
 
+test("the opening player can be set when creating a game and changed in Game options", async () => {
+  const user = await start();
+  await user.click(cell("New game"));
+  const setup = within(screen.getByRole("dialog", { name: "New game" }));
+  expect(setup.getByLabelText("Goes first")).toHaveProperty("value", "");
+  await user.selectOptions(setup.getByLabelText("Players"), "1");
+  expect(setup.queryByLabelText("Goes first")).toBeNull();
+  await user.selectOptions(setup.getByLabelText("Players"), "2");
+  await user.type(setup.getByLabelText("Opponent"), "Opening fixture");
+  await user.selectOptions(setup.getByLabelText("Goes first"), "opponent");
+  await user.click(setup.getByRole("button", { name: "Create game" }));
+  await screen.findByRole("heading", { name: "Opening fixture" });
+  const created = remote.games.find(({ name }) => name === "Opening fixture")!;
+  expect(created.firstPlayer).toBe("opponent");
+  expect(trackedScore().getAttribute("data-turn")).toBe("opponent");
+  expect(screen.getByRole("group", { name: "Record turn · Opponent’s turn" })).toBeTruthy();
+
+  const options = await openGameOptions(user);
+  const firstPlayer = options.getByRole("combobox", { name: "Goes first" });
+  expect(firstPlayer).toHaveProperty("value", "opponent");
+  await user.selectOptions(firstPlayer, "you");
+  await user.click(options.getByRole("button", { name: "Close dialog" }));
+  expect(trackedScore().getAttribute("data-turn")).toBe("you");
+  await user.click(cell("Pass"));
+  expect(store.getSnapshot().games[created.id].trackedMoves).toMatchObject([
+    { player: "you", action: { kind: "pass" } },
+  ]);
+  expect(trackedScore().getAttribute("data-turn")).toBe("opponent");
+  await user.click(cell("Undo"));
+  expect(trackedScore().getAttribute("data-turn")).toBe("you");
+  await act(() => store.flush());
+  expect(remote.games.find(({ id }) => id === created.id)?.firstPlayer).toBe("you");
+});
+
 test("new games start with score tracking on even after an earlier opt-out", async () => {
   const user = await start();
   async function createGame(name: string, trackScores: boolean) {

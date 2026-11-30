@@ -2324,7 +2324,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           online={state.online}
           boardLocked={!!gameFinish.current}
           profileGames={profileGames}
-          onUpdateTags={(next) => store.update(next)}
+          onUpdateMetadata={(next) => store.update(next)}
           onUpdate={(next) => {
             replay?.close();
             updateSavedGame(next);

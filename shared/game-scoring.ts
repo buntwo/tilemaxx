@@ -64,18 +64,19 @@ export function tracksScores(game: Game): boolean {
 
 export function nextPlayerToMove(game: Game): Player | undefined {
   const { scoring } = game;
-  if (
-    !scoring ||
-    game.solo ||
-    scoring.end ||
-    game.archived ||
-    !tracksScores(game) ||
-    !(scoring.you.moves || scoring.opponent.moves)
-  )
+  if (game.solo || scoring?.end || game.archived || !tracksScores(game)) return;
+  if (scoring && (scoring.you.moves || scoring.opponent.moves)) {
+    const last = trackedMoveHistory(game).at(-1);
+    if (last && (!scoring.incomplete || last.action))
+      return last.player === "you" ? "opponent" : "you";
     return;
-  const last = trackedMoveHistory(game).at(-1);
-  if (last && (!scoring.incomplete || last.action))
-    return last.player === "you" ? "opponent" : "you";
+  }
+  if (
+    game.firstPlayer &&
+    !scoring?.incomplete &&
+    !(scoring?.pendingBase ?? game.board).some(Boolean) &&
+    !trackedMoveHistory(game).length
+  ) return game.firstPlayer;
 }
 
 export function gameScoreTotals(scoring: GameScoring | undefined) {

@@ -51,6 +51,7 @@ import {
   gameSchema,
   gameTagSchema,
   nameSchema,
+  playerSchema,
   premiums,
   rack,
   rackSlots,
@@ -81,6 +82,7 @@ const action = z.discriminatedUnion("action", [
     action: z.literal("edit-details"),
     ...details,
     dictionaryId: id.optional(),
+    firstPlayer: playerSchema.nullable().optional(),
   }),
   z.strictObject({ action: z.literal("add-tag"), tag: gameTagSchema }),
   z.strictObject({ action: z.literal("remove-tag"), tag: gameTagSchema }),
@@ -173,6 +175,7 @@ export const newGameRequest = z.strictObject({
   dictionaryId: id.optional(),
   language: z.enum(["en", "en-US", "en-GB", "fr", "it"]).optional(),
   solo: z.boolean().default(false),
+  firstPlayer: playerSchema.optional(),
   trackScores: z.boolean().default(true),
   creationToken,
 });
@@ -212,11 +215,12 @@ function editedBoard(
 function applyAction(game: Game, command: z.infer<typeof action>): Game {
   switch (command.action) {
     case "edit-details": {
-      const { action: _action, ...fields } = command;
+      const { action: _action, firstPlayer, ...fields } = command;
       return {
         ...game,
         ...fields,
         ...("platform" in fields && { platform: fields.platform || undefined }),
+        ...("firstPlayer" in command && { firstPlayer: game.solo ? undefined : firstPlayer ?? undefined }),
       };
     }
     case "add-tag":
@@ -452,6 +456,7 @@ export function createGameCommands(store: Store) {
       notes,
       language,
       solo,
+      firstPlayer,
       trackScores,
     } = request;
     const { templates, dictionaries } = store.index();
@@ -486,6 +491,7 @@ export function createGameCommands(store: Store) {
         startedOn,
         notes,
         trackScores,
+        firstPlayer: solo ? undefined : firstPlayer,
         ...(solo && { solo: true }),
         template,
         dictionaryId,

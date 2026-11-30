@@ -135,6 +135,31 @@ test("passes and both kinds of exchange survive validation, undo, and redo", () 
   assert.throws(() => recordBoardlessTurn(exchanged, "opponent", { kind: "exchange", count: 8 }), /valid exchange/);
 });
 
+test("a saved opening player applies before the first turn and after undoing it", () => {
+  const game = gameSchema.parse({ ...fixture(), firstPlayer: "opponent" });
+  assert.equal(nextPlayerToMove(game), "opponent");
+  assert.equal(nextPlayerToMove({ ...game, firstPlayer: "you" }), "you");
+  assert.equal(nextPlayerToMove({ ...game, firstPlayer: undefined }), undefined);
+  assert.equal(nextPlayerToMove({ ...game, trackScores: false }), undefined);
+  assert.equal(nextPlayerToMove({ ...game, solo: true }), undefined);
+  assert.equal(nextPlayerToMove(archiveGame(game)), undefined);
+
+  const board = [...game.board];
+  board.splice(game.template.start, 3, ..."CAT");
+  assert.equal(nextPlayerToMove({ ...game, board }), undefined);
+  const pending = new BoardEditHistory().apply(game, board, "enter");
+  assert.equal(nextPlayerToMove(pending), "opponent");
+  assert.equal(boardActionPlayer(pending), "you");
+  assert.equal(nextPlayerToMove(recordOpponentPlay(pending)), "you");
+
+  const pass = recordBoardlessTurn(game, "opponent", { kind: "pass" });
+  assert.equal(nextPlayerToMove(pass), "you");
+  assert.equal(nextPlayerToMove({ ...pass, firstPlayer: "you" }), "you");
+  assert.equal(nextPlayerToMove(undo(pass)), "opponent");
+  assert.equal(nextPlayerToMove(redo(undo(pass))), "you");
+  assert.equal(newGameFromSettings(pass, "2026-11-29").firstPlayer, "opponent");
+});
+
 test("a pass after a typed opponent word records two separately undoable turns", () => {
   const game = { ...fixture(), rack: "SATEINR" };
   const board = [...game.board];

@@ -7,6 +7,7 @@ import { PLAYER_PROFILES } from "../shared/player-profiles";
 import { SIMULATED_STYLES } from "../shared/simulated-styles";
 import { sameStylePlacement, STYLE_FACTORS } from "../shared/style-explanation";
 export const nameSchema = z.string().trim().min(1).max(80);
+export const playerSchema = z.enum(["you", "opponent"]);
 export const gameTagSchema = z.string().trim().min(1).max(MAX_GAME_TAG_LENGTH);
 const gameTagsSchema = z.array(gameTagSchema).max(MAX_GAME_TAGS).refine(
   (tags) => new Set(tags.map(gameTagKey)).size === tags.length,
@@ -297,6 +298,7 @@ export const gameSchema = gameProgress
     profileId: z.string().max(100),
     name: nameSchema,
     solo: z.literal(true).optional(),
+    firstPlayer: playerSchema.optional(),
     platform: nameSchema.optional(),
     startedOn: z.iso.date().optional(),
     startedAt: z.iso.datetime().optional(),

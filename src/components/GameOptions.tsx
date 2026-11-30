@@ -52,7 +52,7 @@ export default function GameOptions({
   boardLocked,
   onUpdate,
   profileGames,
-  onUpdateTags,
+  onUpdateMetadata,
   onChooseGame,
   onResume,
   onArchived,
@@ -68,7 +68,7 @@ export default function GameOptions({
   boardLocked: boolean;
   onUpdate: (game: Game) => void;
   profileGames: readonly Pick<Game, "tags">[];
-  onUpdateTags: (game: Game) => void;
+  onUpdateMetadata: (game: Game) => void;
   onChooseGame: (id: string) => void;
   onResume: () => void;
   onArchived: () => void;
@@ -197,6 +197,9 @@ export default function GameOptions({
               onChooseDictionary={(dictionaryId) =>
                 onUpdate({ ...game, dictionaryId })
               }
+              onChooseFirstPlayer={(firstPlayer) =>
+                onUpdateMetadata({ ...game, firstPlayer })
+              }
               onAboutWordLists={() => onOpen("dictionaries")}
             />
             <button
@@ -219,7 +222,7 @@ export default function GameOptions({
                     type="button"
                     aria-label={`Remove tag ${tag}`}
                     disabled={busy}
-                    onClick={() => onUpdateTags(updateGameTag(game, tag, "remove-tag"))}
+                    onClick={() => onUpdateMetadata(updateGameTag(game, tag, "remove-tag"))}
                   >
                     <X size={14} aria-hidden="true" />
                   </button>
@@ -233,7 +236,7 @@ export default function GameOptions({
               event.preventDefault();
               if (busy || atTagLimit) return;
               const next = updateGameTag(game, tag, "add-tag");
-              if (next !== game) onUpdateTags(next);
+              if (next !== game) onUpdateMetadata(next);
               setTag("");
             }}
           >

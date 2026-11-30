@@ -254,9 +254,11 @@ test("the API records passes and exchanges and undoes them with the original rac
     profileId: profile.id,
     templateId: "scrabble",
     name: "Turn recording test",
+    firstPlayer: "opponent",
   });
   assert.equal(created.status, 201);
   const game: Game = await created.json();
+  assert.equal(store.getGame(game.id)?.firstPlayer, "opponent");
   const path = `/games/${game.id}/actions`;
   const request = (position: Game, command: object) =>
     endpoint(path, { revision: position.revision, command });
@@ -274,6 +276,7 @@ test("the API records passes and exchanges and undoes them with the original rac
     requiredRackSlots: [3],
   });
   const pass = { action: "record-pass", player: "opponent" };
+  assert.equal((await request(rack, { ...pass, player: "you" })).status, 422);
   const passed = await apply(rack, pass);
   assert.equal(passed.trackedMoves?.at(-1)?.serverVersion, version);
   assert.deepEqual(passed.trackedMoves?.map(({ player, action, score }) =>
@@ -316,6 +319,11 @@ test("the API records passes and exchanges and undoes them with the original rac
   const undoPass = await apply(undoOwn, { action: "undo" });
   assert.equal(undoPass.trackedMoves?.length, 0);
   assert.deepEqual(undoPass.board, game.board);
+  const corrected = await apply(undoPass, { action: "edit-details", firstPlayer: "you" });
+  assert.equal(corrected.firstPlayer, "you");
+  assert.equal((await request(corrected, pass)).status, 422);
+  const cleared = await apply(corrected, { action: "edit-details", firstPlayer: null });
+  assert.equal(store.getGame(cleared.id)?.firstPlayer, undefined);
 
   const schemas = await (await endpoint("/schema")).json();
   const actionSchema = JSON.stringify(schemas["POST /games/:id/actions"]);

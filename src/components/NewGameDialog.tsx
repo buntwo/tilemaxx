@@ -6,6 +6,7 @@ import {
   type BoardTemplate,
   type Dictionary,
   type Game,
+  type Player,
 } from "../../shared/model";
 import {
   boardLanguages,
@@ -13,7 +14,7 @@ import {
   type GameLanguage,
 } from "../../shared/presets";
 import { defaultPlatformBoard } from "../premium-palettes";
-import { GameDetailFields, readGameDetails } from "./GameDetails";
+import { FirstPlayerSelect, GameDetailFields, readGameDetails } from "./GameDetails";
 import Modal from "./Modal";
 
 const wordListsByLanguage: Record<GameLanguage, string> = {
@@ -57,6 +58,7 @@ export default function NewGameDialog({
     Partial<Record<string, string>>
   >({});
   const [solo, setSolo] = useState(false);
+  const [firstPlayer, setFirstPlayer] = useState<Player>();
   const [trackScores, setTrackScores] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -119,6 +121,7 @@ export default function NewGameDialog({
               profileId,
               ...details,
               ...(solo && { solo: true }),
+              firstPlayer: solo ? undefined : firstPlayer,
               template,
               dictionaryId,
               board: emptyBoard(template.size),
@@ -162,6 +165,12 @@ export default function NewGameDialog({
                 setTemplateId(board);
             }}
           >
+            {!solo && (
+              <label>
+                Goes first
+                <FirstPlayerSelect value={firstPlayer} onChange={setFirstPlayer} />
+              </label>
+            )}
             <label>
               <span id={layoutLabelId}>Board layout</span>
               <small id={layoutHelpId} className="muted">

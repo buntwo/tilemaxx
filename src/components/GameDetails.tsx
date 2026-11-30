@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { History, Info } from "lucide-react";
 import { opponentNameMatches } from "../../shared/game-index";
-import { localDate, MAX_GAME_NOTES, type Dictionary, type Game, type GameScoring } from "../../shared/model";
+import { localDate, MAX_GAME_NOTES, type Dictionary, type Game, type GameScoring, type Player } from "../../shared/model";
 import { gamePlatforms } from "../premium-palettes";
 import SuggestionInput from "./SuggestionInput";
 
@@ -66,6 +66,27 @@ export function GameMetadata({
   );
 }
 
+export function FirstPlayerSelect({ id, value, disabled, onChange }: {
+  id?: string;
+  value?: Player;
+  disabled?: boolean;
+  onChange: (player: Player | undefined) => void;
+}) {
+  return (
+    <select
+      id={id}
+      value={value ?? ""}
+      disabled={disabled}
+      onChange={({ currentTarget: { value } }) =>
+        onChange(value === "you" || value === "opponent" ? value : undefined)}
+    >
+      <option value="">Not set</option>
+      <option value="you">You</option>
+      <option value="opponent">Opponent</option>
+    </select>
+  );
+}
+
 export function GameOptionDetails({
   game,
   end,
@@ -73,17 +94,20 @@ export function GameOptionDetails({
   dictionaries,
   disabled,
   onChooseDictionary,
+  onChooseFirstPlayer,
   onAboutWordLists,
 }: {
-  game: Pick<Game, "archived" | "startedOn" | "startedAt" | "dictionaryId" | "notes">;
+  game: Pick<Game, "archived" | "startedOn" | "startedAt" | "dictionaryId" | "notes" | "solo" | "firstPlayer">;
   end?: GameScoring["end"];
   board: string;
   dictionaries: readonly Dictionary[];
   disabled: boolean;
   onChooseDictionary: (id: string) => void;
+  onChooseFirstPlayer: (player: Player | undefined) => void;
   onAboutWordLists: () => void;
 }) {
   const { startedOn, startedAt } = game;
+  const firstPlayerId = useId();
   // A game entered later can have a play date before its creation timestamp.
   const startTime = startedAt && localDate(new Date(startedAt)) === startedOn
     ? startedAt
@@ -102,6 +126,19 @@ export function GameOptionDetails({
         )}
         <dt>Board</dt>
         <dd>{board}</dd>
+        {!game.solo && (
+          <>
+            <dt><label htmlFor={firstPlayerId}>Goes first</label></dt>
+            <dd className="game-option-first-player">
+              <FirstPlayerSelect
+                id={firstPlayerId}
+                value={game.firstPlayer}
+                disabled={disabled}
+                onChange={onChooseFirstPlayer}
+              />
+            </dd>
+          </>
+        )}
         {game.notes && <><dt>Notes</dt><dd className="game-option-notes">{game.notes}</dd></>}
       </dl>
       <div className="game-word-list">
