@@ -24,6 +24,7 @@ import {
   Menu,
   Monitor,
   MoreHorizontal,
+  Play as PlayIcon,
   Plus,
   Redo2,
   Save,
@@ -508,7 +509,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const boardTurns = useBoardTurnActions(
     workspace === "games" && game && !game.archived && !gameOver && !historical &&
       tracksScores(game) ? game : undefined,
-    canEnterOwnPlay && !enteringOwnPlay && (!moveReview.showing || !preview) && !squareFilter.selecting,
+    canEnterOwnPlay && !enteringOwnPlay && !squareFilter.selecting,
     editPosition,
     commitBoardTurn,
   );
@@ -847,8 +848,13 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     options: SolvedMoveOptions = {},
   ) {
     if (enteringOwnPlay) return;
-    if (move) gameReplay.hideRecorded();
-    if (move && narrowLayout && player === "you") moveReview.open();
+    if (move) {
+      gameReplay.hideRecorded();
+      if (narrowLayout) {
+        boardTurns.dismiss?.();
+        if (player === "you") moveReview.open();
+      }
+    }
     setPreview(move ? {
       move, analysis, player, ...options, explanation: explanation && { value: explanation, position: signature },
     } : null);
@@ -1594,22 +1600,24 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                           "Choose a move to preview"
                         ))}
                       </span>
-                      {boardTurns.controls}
                       <div className="board-mode-history">
+                        {!movePreview?.analysis && (
+                          <button
+                            className="button primary board-review-play"
+                            data-move-preview-action
+                            type="button"
+                            aria-label="Play"
+                            disabled={boardLocked || !preview || !!activeFlight}
+                            onClick={() => movePreview && play(movePreview.move, movePreview)}
+                          >
+                            <span className="board-review-play-label">Play</span>
+                            <PlayIcon className="board-review-play-icon" size={14} aria-hidden="true" />
+                          </button>
+                        )}
+                        {boardTurns.controls}
                         {defineButton}
                         {boardHistoryControls}
                       </div>
-                      {!movePreview?.analysis && (
-                        <button
-                          className="board-review-play"
-                          data-move-preview-action
-                          type="button"
-                          disabled={boardLocked || !preview || !!activeFlight}
-                          onClick={() => movePreview && play(movePreview.move, movePreview)}
-                        >
-                          <span className="button primary">Play</span>
-                        </button>
-                      )}
                     </div>
                   ) : undefined}
                   turnActions={moveReview.showing ? undefined : boardTurns.controls}

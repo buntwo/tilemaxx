@@ -6639,14 +6639,17 @@ test.each([
   const row = (await screen.findAllByRole("button", { name: /^CATS, / }))[0];
   expect(reviewing()).toBe(true);
   expect(ghosts()).toHaveLength(0);
+  const boardControls = within(screen.getByRole("region", { name: "Game board" }));
+  const turnActions = boardControls.getByRole("button", { name: "Turn actions" });
 
   await user.click(row);
   expect(ghosts()).toHaveLength(4);
   expectFixedLayout();
   expect(document.querySelectorAll(".board-grid")).toHaveLength(1);
-  expect(
-    screen.getByRole("button", { name: "Play" }).hasAttribute("disabled"),
-  ).toBe(false);
+  const play = boardControls.getByRole("button", { name: "Play" });
+  expect(play).toHaveProperty("disabled", false);
+  expect(boardControls.getByRole("button", { name: "Turn actions" })).toBe(turnActions);
+  expect(play.compareDocumentPosition(turnActions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(current().board.some(Boolean)).toBe(false);
 
   const outside = screen.getByRole("heading", { name: "Possible moves" });
