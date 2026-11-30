@@ -10,7 +10,9 @@ import { createApp } from "../server/app";
 import { archiveForReview } from "../shared/archive-history";
 import { gameReplayTimeline } from "../shared/game-replay";
 import { BoardEditHistory } from "../shared/board-entry";
-import { archiveGame, emptyBoard, redo, remember, undo, type AppState, type Game } from "../shared/model";
+import { archiveGame, emptyBoard, newGameFromSettings, redo, remember, undo, type AppState, type Game } from "../shared/model";
+import { CUSTOM_PREMIUMS_TAG, MAX_GAME_TAGS, updateGameTag } from "../shared/game-tags";
+import { importBoard } from "../shared/screenshot";
 import { correctTrackedMove, emptyScoring, gameScoreTotals, playTrackedMove, setScoreTracking } from "../shared/game-scoring";
 import { Lexicon } from "../shared/lexicon";
 import { solve } from "../shared/solver";
@@ -852,7 +854,7 @@ test("archived undo migration rolls back on error, preserves replay, and runs on
     }
 
     store = createStore(dir, process.cwd());
-    assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 8);
+    assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 9);
     const persisted = (game: Game) => JSON.parse(JSON.stringify(game));
     assert.deepEqual(store.getGame(active.id), persisted(active));
     assert.deepEqual(store.getGame(alreadyCompact.id), persisted(alreadyCompact));
@@ -874,6 +876,70 @@ test("archived undo migration rolls back on error, preserves replay, and runs on
     store = undefined;
     store = createStore(dir, process.cwd());
     assert.deepEqual(store.db.prepare(gameRows).all(), saved);
+  } finally {
+    store?.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("custom premiums are tagged once across legacy live and archived games", () => {
+  const dir = mkdtempSync(join(tmpdir(), "tilemaxx-custom-premiums-"));
+  let store: ReturnType<typeof createStore> | undefined = createStore(dir, process.cwd());
+  try {
+    const [initial] = store.state().games;
+    const premiums = [...initial.template.premiums];
+    premiums[0] = "QL";
+    const custom = importBoard(initial, initial.board, premiums);
+    const active = {
+      ...custom,
+      tags: Array.from({ length: MAX_GAME_TAGS }, (_, index) => `Tag ${index}`),
+      originalPremiums: undefined,
+      past: [],
+    };
+    const frozen = archiveGame(custom);
+    const archived = {
+      ...frozen,
+      id: "archived-layout",
+      archivedState: { ...frozen.archivedState!, past: [] },
+      template: initial.template,
+      past: [],
+      tags: ["Club"],
+    };
+    const undone = { ...undo(custom), id: "undone-import", tags: undefined };
+    const stock = { ...importBoard(initial, initial.board, initial.template.premiums), id: "unchanged-import" };
+    const alreadyTagged = { ...custom, id: "already-tagged", tags: ["Custom-Premiums"] };
+    const addLegacy = store.db.prepare("INSERT OR REPLACE INTO games VALUES (?, ?, ?)");
+    for (const game of [active, archived, undone, stock, alreadyTagged]) {
+      addLegacy.run(game.id, game.revision, JSON.stringify(game));
+    }
+    const persisted = (game: Game): Game => JSON.parse(JSON.stringify(game));
+    store.db.exec("PRAGMA user_version=8");
+    store.db.close();
+    store = undefined;
+
+    store = createStore(dir, process.cwd());
+    assert.equal(store.db.prepare("PRAGMA user_version").get()?.user_version, 9);
+    for (const game of [active, archived, undone]) {
+      const expectedTags = [...(game.tags ?? []), CUSTOM_PREMIUMS_TAG];
+      assert.deepEqual(store.getGame(game.id), {
+        ...persisted(game),
+        revision: game.revision + 1,
+        tags: expectedTags,
+      });
+      assert.deepEqual(store.index().games.find(({ id }) => id === game.id)?.tags, expectedTags);
+    }
+    assert.deepEqual(store.getGame(stock.id), persisted(stock));
+    assert.deepEqual(store.getGame(alreadyTagged.id), persisted(alreadyTagged));
+
+    const rematch = store.createGame(newGameFromSettings(store.getGame(active.id)!, "2026-11-29"));
+    assert.deepEqual(rematch.tags, [CUSTOM_PREMIUMS_TAG]);
+    const removed = store.saveGame(updateGameTag(store.getGame(archived.id)!, CUSTOM_PREMIUMS_TAG, "remove-tag"))!;
+    const saved = store.state().games;
+    store.db.close();
+    store = undefined;
+    store = createStore(dir, process.cwd());
+    assert.deepEqual(store.state().games, saved);
+    assert.deepEqual(store.getGame(removed.id)?.tags, ["Club"]);
   } finally {
     store?.db.close();
     rmSync(dir, { recursive: true, force: true });

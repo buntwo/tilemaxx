@@ -2,10 +2,12 @@ import {
   type Board,
   type Game,
   type Premium,
+  type HistoryEntry,
   emptyBoard,
   remember,
 } from "./model";
 import { resetGameScoring } from "./game-scoring";
+import { CUSTOM_PREMIUMS_TAG, updateGameTag } from "./game-tags";
 import { IMPORTED_LAYOUT, IMPORTED_SCREENSHOT } from "./score-recovery";
 import { PRESETS } from "./presets";
 import type { ReadPremiums } from "./screenshot-premiums";
@@ -193,11 +195,28 @@ export function basePremiums(game: Game) {
   );
 }
 
-export function hasCustomPremiums(game: Game): boolean {
+export function hasCustomPremiums(game: Game, premiums = game.template.premiums): boolean {
   const original = basePremiums(game);
-  return game.template.premiums.some(
+  return premiums.some(
     (premium, index) => premium !== original[index],
   );
+}
+
+function importedPremiums(step: HistoryEntry): boolean {
+  return !!step.premiums && (step.label === IMPORTED_LAYOUT || step.label === IMPORTED_SCREENSHOT);
+}
+
+export function tagCustomPremiums(game: Game): Game {
+  const archived = game.archivedState;
+  const history = [game.past, game.future, archived?.past, archived?.future];
+  if (
+    hasCustomPremiums(game) ||
+    (archived?.premiums && hasCustomPremiums(game, archived.premiums)) ||
+    history.some((steps) => steps?.some(importedPremiums))
+  ) {
+    return updateGameTag(game, CUSTOM_PREMIUMS_TAG, "add-tag");
+  }
+  return game;
 }
 
 export function importBoard(
@@ -241,7 +260,7 @@ export function importBoard(
         : move,
     );
   }
-  return {
+  const imported: Game = {
     ...game,
     ...history,
     ...(changed && { originalPremiums: [...basePremiums(game)] }),
@@ -252,4 +271,7 @@ export function importBoard(
     ...(layoutOnly && { trackScores: true }),
     scoring: resetGameScoring(game, layoutOnly ? undefined : board),
   };
+  return changed && hasCustomPremiums(imported)
+    ? updateGameTag(imported, CUSTOM_PREMIUMS_TAG, "add-tag")
+    : imported;
 }

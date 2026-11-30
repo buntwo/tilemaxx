@@ -9,6 +9,7 @@ import { createApp } from "../server/app";
 import { CandidateWorker, limitedCandidateWorker } from "../server/api-worker-adapter";
 import { createStore } from "../server/store";
 import { emptyBoard, remember, type BoardTemplate, type Game } from "../shared/model";
+import { CUSTOM_PREMIUMS_TAG, MAX_GAME_TAGS } from "../shared/game-tags";
 import { emptyScoring } from "../shared/game-scoring";
 import { Lexicon, parseWords } from "../shared/lexicon";
 import { PRESETS } from "../shared/presets";
@@ -245,6 +246,30 @@ test("game tag commands update live and archived summaries with revision checkin
   assert.equal(store.index().games[0].tags, undefined);
   assert.equal((await apply(cleared, { action: "remove-tag", tag: "Practice" })).revision, cleared.revision);
   assert.deepEqual(store.db.prepare("PRAGMA user_version").get(), version);
+});
+
+test("an API layout import adds custom-premiums even when the other tag slots are full", async (t) => {
+  const { endpoint, store } = await fixture(t);
+  const [initial] = store.state().games;
+  const tags = Array.from({ length: MAX_GAME_TAGS }, (_, index) => `Tag ${index}`);
+  const game = store.saveGame({ ...initial, tags })!;
+  const premiums = [...game.template.premiums];
+  premiums[0] = "QL";
+
+  const response = await endpoint(`/games/${game.id}/actions`, {
+    revision: game.revision,
+    command: { action: "import-board", board: game.board, premiums, layoutOnly: true },
+  });
+  const tagged = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(tagged));
+  assert.deepEqual(tagged.tags, [...tags, CUSTOM_PREMIUMS_TAG]);
+  assert.deepEqual(store.index().games[0].tags, tagged.tags);
+
+  const rejected = await endpoint(`/games/${game.id}/actions`, {
+    revision: tagged.revision,
+    command: { action: "add-tag", tag: "One too many" },
+  });
+  assert.equal(rejected.status, 422);
 });
 
 test("the API records passes and exchanges and undoes them with the original rack", async (t) => {

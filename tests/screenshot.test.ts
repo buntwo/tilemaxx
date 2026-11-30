@@ -72,6 +72,11 @@ test("screenshot replacement keeps rack and blank identities, supports undo/redo
   premiums[4] = "TL";
   const withLayout = importBoard(game, board, premiums);
   assert.equal(withLayout.template.premiums[4], "TL");
+  assert.deepEqual(withLayout.tags, ["custom-premiums"]);
+  assert.deepEqual(importBoard(game, board, premiums, true).tags, ["custom-premiums"]);
+  assert.equal(imported.tags, undefined);
+  assert.equal(importBoard(game, board, game.template.premiums).tags, undefined);
+  assert.deepEqual(undo(withLayout).tags, withLayout.tags);
   assert.equal(hasCustomPremiums(imported), false);
   assert.equal(
     hasCustomPremiums(importBoard(game, board, game.template.premiums)),

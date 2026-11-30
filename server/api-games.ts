@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { BoardEditHistory } from "../shared/board-entry";
-import { MAX_GAME_TAGS, updateGameTag } from "../shared/game-tags";
+import { countOtherGameTags, MAX_GAME_TAGS, updateGameTag } from "../shared/game-tags";
 import {
   correctSuperLexulousCenter,
   correctTrackedMove,
@@ -226,8 +226,8 @@ function applyAction(game: Game, command: z.infer<typeof action>): Game {
     case "add-tag":
     case "remove-tag": {
       const next = updateGameTag(game, command.tag, command.action);
-      if ((next.tags?.length ?? 0) > MAX_GAME_TAGS)
-        throw new ApiError(422, `A game can have at most ${MAX_GAME_TAGS} tags.`);
+      if (countOtherGameTags(next.tags) > MAX_GAME_TAGS)
+        throw new ApiError(422, `A game can have at most ${MAX_GAME_TAGS} other tags.`);
       return next;
     }
     case "rack":

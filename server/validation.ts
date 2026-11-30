@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { validateCrop } from "../shared/screenshot";
-import { gameTagKey, MAX_GAME_TAG_LENGTH, MAX_GAME_TAGS } from "../shared/game-tags";
+import { countOtherGameTags, gameTagKey, MAX_GAME_TAG_LENGTH, MAX_GAME_TAGS } from "../shared/game-tags";
 import { MAX_TILE_COUNT, TILE_SYMBOLS } from "../shared/tile-pool";
 import { MAX_GAME_NOTES, RULE_NAMES } from "../shared/model";
 import { PLAYER_PROFILES } from "../shared/player-profiles";
@@ -9,10 +9,9 @@ import { sameStylePlacement, STYLE_FACTORS } from "../shared/style-explanation";
 export const nameSchema = z.string().trim().min(1).max(80);
 export const playerSchema = z.enum(["you", "opponent"]);
 export const gameTagSchema = z.string().trim().min(1).max(MAX_GAME_TAG_LENGTH);
-const gameTagsSchema = z.array(gameTagSchema).max(MAX_GAME_TAGS).refine(
-  (tags) => new Set(tags.map(gameTagKey)).size === tags.length,
-  "Tags must be unique regardless of case.",
-);
+const gameTagsSchema = z.array(gameTagSchema).max(MAX_GAME_TAGS + 1)
+  .refine((tags) => countOtherGameTags(tags) <= MAX_GAME_TAGS, `A game can have at most ${MAX_GAME_TAGS} other tags.`)
+  .refine((tags) => new Set(tags.map(gameTagKey)).size === tags.length, "Tags must be unique regardless of case.");
 export const cell = z.string().regex(/^[a-zA-Z]?$/);
 const premium = z.enum(["", "DL", "TL", "QL", "DW", "TW", "QW"]);
 export const premiums = z.array(premium).max(625);

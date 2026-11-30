@@ -39,6 +39,7 @@ import {
   correctSuperLexulousCenter,
 } from "../shared/game-scoring";
 import { PRESETS } from "../shared/presets";
+import { tagCustomPremiums } from "../shared/screenshot";
 import { parseWords } from "../shared/lexicon";
 import {
   defaultDictionary,
@@ -277,7 +278,7 @@ export function createStore(directory: string, root: string) {
   ): Game {
     const now = new Date();
     const timestamp = now.toISOString();
-    const game = correctSuperLexulousCenter(
+    const normalized = correctSuperLexulousCenter(
       prepareNewArchive({
         ...input,
         startedOn: input.startedOn ?? localDate(now),
@@ -288,6 +289,7 @@ export function createStore(directory: string, root: string) {
         updatedAt: timestamp,
       }),
     );
+    const game = tagCustomPremiums(normalized);
     db.prepare("INSERT INTO games VALUES (?,?,?)").run(
       game.id,
       game.revision,
@@ -431,6 +433,24 @@ export function createStore(directory: string, root: string) {
       db.exec(`DELETE FROM game_summaries WHERE json_extract(data, '$.archived') = 1;
         PRAGMA user_version=8;`);
     });
+  }
+  if (db.prepare("PRAGMA user_version").get()?.user_version === 8) {
+    try {
+      transaction(() => {
+        if (db.prepare("PRAGMA user_version").get()?.user_version !== 8) return;
+        for (const { id } of db.prepare("SELECT id FROM games").all()) {
+          const game = getGame(id as string)!;
+          const tagged = tagCustomPremiums(game);
+          if (tagged !== game && !writeGame(tagged, { updatedAt: game.updatedAt })) {
+            throw new Error("Could not backfill the custom-premiums tag.");
+          }
+        }
+        db.exec("PRAGMA user_version=9");
+      });
+    } catch (error) {
+      db.close();
+      throw error;
+    }
   }
   return {
     db,

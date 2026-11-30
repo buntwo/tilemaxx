@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { archiveForReview } from "../../shared/archive-history";
-import { MAX_GAME_TAGS, updateGameTag } from "../../shared/game-tags";
+import { countOtherGameTags, CUSTOM_PREMIUMS_TAG, gameTagKey, MAX_GAME_TAGS, updateGameTag } from "../../shared/game-tags";
 import {
   emptyBoard,
   localDate,
@@ -80,7 +80,8 @@ export default function GameOptions({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [tag, setTag] = useState("");
-  const atTagLimit = (game.tags?.length ?? 0) >= MAX_GAME_TAGS;
+  const atTagLimit = countOtherGameTags(game.tags) >= MAX_GAME_TAGS;
+  const cannotAddTag = atTagLimit && gameTagKey(tag) !== CUSTOM_PREMIUMS_TAG;
   const connectionRequired = online ? undefined : "A server connection is required";
   const position = game.archived && game.archivedBoard ? game.archivedState ?? game : game;
 
@@ -234,7 +235,7 @@ export default function GameOptions({
             className="game-tag-form"
             onSubmit={(event) => {
               event.preventDefault();
-              if (busy || atTagLimit) return;
+              if (busy || cannotAddTag) return;
               const next = updateGameTag(game, tag, "add-tag");
               if (next !== game) onUpdateMetadata(next);
               setTag("");
@@ -245,14 +246,14 @@ export default function GameOptions({
               aria-label="New tag"
               placeholder="New tag"
               value={tag}
-              disabled={busy || atTagLimit}
+              disabled={busy}
               onValueChange={setTag}
             />
-            <button type="submit" className="button secondary" disabled={busy || atTagLimit || !tag.trim()}>
+            <button type="submit" className="button secondary" disabled={busy || cannotAddTag || !tag.trim()}>
               Add tag
             </button>
           </form>
-          {atTagLimit && <p className="muted">This game has the maximum of {MAX_GAME_TAGS} tags.</p>}
+          {atTagLimit && <p className="muted">This game can have {MAX_GAME_TAGS} tags in addition to {CUSTOM_PREMIUMS_TAG}.</p>}
         </section>
         <details className="game-option-manage">
           <summary>

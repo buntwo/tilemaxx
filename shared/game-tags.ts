@@ -2,9 +2,14 @@ import type { Game } from "./model";
 
 export const MAX_GAME_TAGS = 32;
 export const MAX_GAME_TAG_LENGTH = 64;
+export const CUSTOM_PREMIUMS_TAG = "custom-premiums";
 
 export function gameTagKey(tag: string) {
   return tag.trim().toLowerCase();
+}
+
+export function countOtherGameTags(tags: readonly string[] = []) {
+  return tags.filter((tag) => gameTagKey(tag) !== CUSTOM_PREMIUMS_TAG).length;
 }
 
 export function updateGameTag(game: Game, tag: string, action: "add-tag" | "remove-tag"): Game {

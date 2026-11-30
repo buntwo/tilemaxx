@@ -4610,6 +4610,7 @@ test("Game options labels imported premiums and follows undo and redo", async ()
   async function expectLayout(name: string) {
     const options = await openGameOptions(user);
     expect(options.getByText(`${name} · 15 × 15`)).toBeTruthy();
+    expect(options.getByRole("button", { name: "Remove tag custom-premiums" })).toBeTruthy();
     await user.click(options.getByRole("button", { name: "Close dialog" }));
   }
   await expectLayout("Wordfeud (custom)");

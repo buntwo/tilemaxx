@@ -122,7 +122,9 @@ server returns the updated game. A `409` returns the current game in the
 | `undo` · `redo` | Step through the saved board history. |
 
 Tags are game metadata. Full saves take an optional `tags` array. Untagged
-games may omit it. A game can have up to 32 tags of 1–64 characters each.
+games may omit it. A game can have up to 32 tags of 1–64 characters each,
+plus `custom-premiums`. Tilemaxx automatically adds this tag when a game
+imports a custom premium layout or starts with one inherited from another game.
 Tags are trimmed and compared without regard to case. Adding an existing tag
 or removing a missing one leaves the revision unchanged when the supplied
 revision is current.
