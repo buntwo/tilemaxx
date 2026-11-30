@@ -1,4 +1,4 @@
-import { ArrowLeftRight, SkipForward, UserRound, UsersRound } from "lucide-react";
+import { ArrowLeftRight, Ellipsis, SkipForward, UserRound, UsersRound } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { boardActionPlayer } from "../../shared/game-scoring";
 import type { BoardlessTurn, Game, Player } from "../../shared/model";
@@ -19,8 +19,12 @@ export function useBoardTurnActions(
 ) {
   const [opening, setOpening] = useState<{ gameId: string; player: Player }>();
   const [draft, setDraft] = useState<{ key: string; slots: number[]; count?: number }>();
-  const exchangeButton = useRef<HTMLButtonElement>(null);
+  const [menuKey, setMenuKey] = useState<string>();
+  const menu = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const firstCount = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const turnLabelId = useId();
   const countId = useId();
   const groupId = useId();
   const inferred = useMemo(() => game && boardActionPlayer(game), [game]);
@@ -30,10 +34,16 @@ export function useBoardTurnActions(
   ]) : undefined;
   const exchange = draft?.key === key ? draft : undefined;
   const opponentExchange = !!exchange && player === "opponent";
+  const menuOpen = menuKey !== undefined && menuKey === key;
+
+  function closeMenu() {
+    setMenuKey(undefined);
+    trigger.current?.focus({ preventScroll: true });
+  }
 
   function cancel() {
     setDraft(undefined);
-    exchangeButton.current?.focus({ preventScroll: true });
+    closeMenu();
   }
 
   useEffect(() => {
@@ -43,15 +53,28 @@ export function useBoardTurnActions(
     if (opponentExchange) firstCount.current?.focus();
   }, [opponentExchange]);
   useEffect(() => {
-    if (!exchange) return;
+    if (!menuOpen) return;
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !menu.current?.contains(event.target))
+        setMenuKey(undefined);
+    }
+    document.addEventListener("pointerdown", dismissOutside, true);
+    return () => document.removeEventListener("pointerdown", dismissOutside, true);
+  }, [menuOpen]);
+  useEffect(() => {
+    if (menuKey && !menuOpen) setMenuKey(undefined);
+  }, [menuKey, menuOpen]);
+  useEffect(() => {
+    if (!exchange && !menuOpen) return;
     function escape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
-      cancel();
+      if (menuOpen) closeMenu();
+      else cancel();
     }
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
-  }, [exchange]);
+  }, [exchange, menuOpen]);
 
   if (!game) return {};
   const label = player === "you" ? "Your turn" : "Opponent’s turn";
@@ -77,37 +100,62 @@ export function useBoardTurnActions(
           {player === "you" ? <UserRound size={14} aria-hidden="true" /> : <UsersRound size={14} aria-hidden="true" />}
         </button>
       )}
-      <div className="board-turn-capsule">
+      <div
+        ref={menu}
+        className="board-turn-overflow"
+        onBlur={(event) => {
+          if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+            setMenuKey(undefined);
+        }}
+      >
         <button
+          ref={trigger}
           type="button"
-          className="board-turn-button"
-          aria-label="Pass"
-          title="Pass"
-          onClick={() => record({ kind: "pass" })}
+          className="board-turn-menu-trigger"
+          aria-label="Turn actions"
+          title="Turn actions"
+          aria-expanded={menuOpen}
+          aria-controls={menuId}
+          onClick={() => setMenuKey(menuOpen ? undefined : key)}
         >
-          <SkipForward size={14} aria-hidden="true" />
-          <span className="board-control-label">Pass</span>
+          <Ellipsis size={16} aria-hidden="true" />
         </button>
-        <button
-          ref={exchangeButton}
-          type="button"
-          className="board-turn-button"
-          aria-label="Exchange"
-          title="Exchange"
-          disabled={player === "you" && !rackLetters(game.rack)}
-          aria-expanded={!!exchange}
-          aria-controls={opponentExchange ? countId : undefined}
-          onClick={() => {
-            if (exchange) cancel();
-            else {
-              onStart();
-              setDraft({ key, slots: [] });
-            }
-          }}
-        >
-          <ArrowLeftRight size={14} aria-hidden="true" />
-          <span className="board-control-label">Exchange</span>
-        </button>
+        <div id={menuId} className="board-turn-menu" role="group" aria-labelledby={turnLabelId} hidden={!menuOpen}>
+          <div id={turnLabelId} className="board-turn-menu-heading">
+            {player === "you" ? <UserRound size={14} aria-hidden="true" /> : <UsersRound size={14} aria-hidden="true" />}
+            {label}
+          </div>
+          <button
+            type="button"
+            className="board-turn-menu-option"
+            onClick={() => {
+              closeMenu();
+              record({ kind: "pass" });
+            }}
+          >
+            <SkipForward size={15} aria-hidden="true" />
+            Pass
+            <span aria-hidden="true">0 pts</span>
+          </button>
+          <button
+            type="button"
+            className="board-turn-menu-option"
+            disabled={player === "you" && !rackLetters(game.rack)}
+            aria-expanded={!!exchange}
+            aria-controls={opponentExchange ? countId : undefined}
+            onClick={() => {
+              closeMenu();
+              if (exchange) setDraft(undefined);
+              else {
+                onStart();
+                setDraft({ key, slots: [] });
+              }
+            }}
+          >
+            <ArrowLeftRight size={15} aria-hidden="true" />
+            Exchange
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -154,5 +202,8 @@ export function useBoardTurnActions(
     cancel,
   } : undefined;
 
-  return { player, label, controls, details, rackExchange, dismiss: () => setDraft(undefined) };
+  return { player, label, controls, details, rackExchange, dismiss: () => {
+    setDraft(undefined);
+    setMenuKey(undefined);
+  } };
 }

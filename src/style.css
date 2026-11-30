@@ -6829,6 +6829,7 @@ label + label {
   padding-inline: 2px;
 }
 .board-panel :is(.with-board-history, .board-review-actions) {
+  position: relative;
   container: board-turn-strip / inline-size;
 }
 .board-panel .with-board-history:has(> .board-turn-hint) {
@@ -6853,7 +6854,6 @@ label + label {
 }
 .board-define-cancel-icon { display: none; }
 .board-turn-actions,
-.board-turn-capsule,
 .board-turn-count-options,
 .board-turn-confirm {
   display: flex;
@@ -6864,13 +6864,74 @@ label + label {
   flex: none;
   gap: 4px;
 }
-.board-turn-capsule {
-  gap: 2px;
-  padding-inline: 2px;
-  border-radius: 6px;
-  background: light-dark(#f2f5f0, #29372e);
-}
 .board-turn-actions[data-player="opponent"] { --turn-color: var(--value-bad); }
+.board-turn-overflow { position: relative; }
+.board-turn-menu-trigger {
+  display: grid;
+  place-items: center;
+  width: var(--board-strip-control-height);
+  height: var(--board-strip-control-height);
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--soft) 70%, var(--surface));
+  color: var(--text);
+}
+.board-turn-menu-trigger:is(:hover, [aria-expanded="true"]) { background: var(--soft); }
+.board-turn-menu {
+  position: absolute;
+  z-index: 6;
+  inset-inline-end: 0;
+  inset-block-end: calc(100% + 4px);
+  width: 154px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px #0004;
+  white-space: nowrap;
+}
+.board-turn-menu-heading,
+.board-turn-menu-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-inline: 8px;
+}
+.board-turn-menu-heading {
+  min-height: 26px;
+  border-bottom: 1px solid var(--line);
+  color: var(--turn-color);
+  font-size: 11px;
+}
+.board-turn-menu-option {
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.board-turn-menu-option svg { color: var(--turn-color); }
+.board-turn-menu-option span {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+.board-turn-menu-option:hover:not(:disabled) { background: var(--soft); }
+@media (pointer: coarse) {
+  .board-turn-menu-option { min-height: 44px; }
+}
+@container board-turn-strip (max-width: 300px) {
+  .board-turn-overflow { position: static; }
+  .board-turn-menu {
+    inset-inline-end: 5px;
+    inset-block-end: 100%;
+    max-width: calc(100% - 10px);
+  }
+}
 .board-turn-count-options,
 .board-turn-confirm { flex-wrap: wrap; gap: 3px; }
 .board-turn-button {
@@ -6890,7 +6951,7 @@ label + label {
   white-space: nowrap;
 }
 .board-turn-player { padding-inline: 0; }
-.board-turn-button:is(:hover, [aria-expanded="true"]):not(:disabled) {
+.board-turn-button:hover:not(:disabled) {
   background: var(--soft);
 }
 .board-turn-count {
@@ -6947,7 +7008,6 @@ label + label {
 @container board-turn-strip (max-width: 180px) {
   .with-board-history .direct-entry-actions { --board-tool-group-gap: 4px; }
   .board-turn-actions { gap: 2px; }
-  .board-turn-capsule { gap: 1px; padding-inline: 1px; }
   .board-panel .with-board-history:has(.board-turn-actions) .direct-entry-status {
     position: absolute;
     width: 1px;

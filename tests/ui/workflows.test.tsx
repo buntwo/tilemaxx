@@ -2389,17 +2389,48 @@ async function typeRack(
   await user.keyboard(letters);
 }
 
+async function chooseBoardTurn(user: ReturnType<typeof userEvent.setup>, action: "Pass" | "Exchange") {
+  await user.click(cell("Turn actions"));
+  await user.click(cell(action));
+}
+
+test("Turn actions opens without recording a turn and supports keyboard and outside dismissal", async () => {
+  const user = await start();
+  const trigger = cell("Turn actions");
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("button", { name: "Pass" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Exchange" })).toBeNull();
+
+  trigger.focus();
+  await user.keyboard("{Enter}");
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+  const menu = within(screen.getByRole("group", { name: "Your turn" }));
+  const pass = menu.getByRole("button", { name: "Pass" });
+  expect(menu.getByRole("button", { name: "Exchange" })).toHaveProperty("disabled", true);
+  await user.tab();
+  expect(document.activeElement).toBe(pass);
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+  await user.click(trigger);
+  await user.click(cell("Game options"));
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(current().trackedMoves ?? []).toHaveLength(0);
+});
+
 test.each([1200, 390])("board exchange focuses the compacted rack and Undo restores both exchanges at %ipx", async (width) => {
   const user = await start(width);
   const board = within(screen.getByRole("region", { name: "Game board" }));
-  const controls = ["Pass", "Exchange", "Define"];
+  const controls = ["Turn actions", "Define"];
   const strip = board.getByRole("button", { name: "Define" }).closest(".direct-entry-tools")!;
   expect([...strip.querySelectorAll("button")]
     .map((button) => button.getAttribute("aria-label") ?? "")
     .filter((label) => controls.includes(label))).toEqual(controls);
-  expect(board.queryByText("Your turn")).toBeNull();
+  expect(board.queryByRole("group", { name: "Your turn" })).toBeNull();
   await typeRack(user, "IJNATRC");
-  await user.click(cell("Exchange"));
+  await chooseBoardTurn(user, "Exchange");
+  expect(cell("Turn actions").getAttribute("aria-expanded")).toBe("false");
   expect(strip.contains(screen.getByText("Select tiles to exchange"))).toBe(true);
   const rackExchange = within(screen.getByRole("group", { name: "Exchange your tiles" }));
   expect(rackExchange.getByRole("status").textContent).toBe("0 selected");
@@ -2419,7 +2450,7 @@ test.each([1200, 390])("board exchange focuses the compacted rack and Undo resto
   await user.keyboard("OU");
   expect(current().rack).toBe("INATROU");
 
-  await user.click(cell("Exchange"));
+  await chooseBoardTurn(user, "Exchange");
   const counts = within(screen.getByRole("group", { name: "How many tiles did your opponent exchange?" }));
   await user.click(counts.getByRole("button", { name: "3" }));
   expect(counts.getByRole("button", { name: "3" }).getAttribute("aria-pressed")).toBe("true");
@@ -2439,12 +2470,14 @@ test.each([1200, 390])("board exchange focuses the compacted rack and Undo resto
 test("Pass records immediately for either player and an unknown opponent exchange can be undone", async () => {
   const user = await start();
   await user.click(cell("Your turn. Switch active player"));
-  await user.click(cell("Pass"));
+  await user.click(cell("Turn actions"));
+  const opponentMenu = within(screen.getByRole("group", { name: "Opponent’s turn" }));
+  await user.click(opponentMenu.getByRole("button", { name: "Pass" }));
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", action: { kind: "pass" }, score: 0 });
   expect(screen.queryByRole("dialog")).toBeNull();
-  await user.click(cell("Pass"));
+  await chooseBoardTurn(user, "Pass");
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "you", action: { kind: "pass" }, score: 0 });
-  await user.click(cell("Exchange"));
+  await chooseBoardTurn(user, "Exchange");
   await user.click(cell("Unknown"));
   await user.click(cell("Record exchange"));
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", action: { kind: "exchange" } });
@@ -4647,7 +4680,7 @@ test("the opening player can be set when creating a game and changed in Game opt
   await user.selectOptions(firstPlayer, "you");
   await user.click(options.getByRole("button", { name: "Close dialog" }));
   expect(trackedScore().getAttribute("data-turn")).toBe("you");
-  await user.click(cell("Pass"));
+  await chooseBoardTurn(user, "Pass");
   expect(store.getSnapshot().games[created.id].trackedMoves).toMatchObject([
     { player: "you", action: { kind: "pass" } },
   ]);
@@ -7747,7 +7780,7 @@ test("the board turn border follows the active player and remembers its placemen
   expect(board().getAttribute("data-turn-border")).toBe("panel-and-divider");
   expect(board().getAttribute("data-turn")).toBe("opponent");
 
-  await user.click(cell("Pass"));
+  await chooseBoardTurn(user, "Pass");
   expect(current().trackedMoves?.at(-1)?.player).toBe("opponent");
   expect(board().getAttribute("data-turn")).toBe("you");
 
@@ -9048,17 +9081,16 @@ test.each([false, true])("the idle header collapses and its star still finds mov
 test("the filled search button follows the active turn in the endgame", async () => {
   remote.games[0] = { ...playBeforeRefill(), rack: "DSD", scoring: emptyScoring() };
   const user = await start();
-  const board = within(screen.getByRole("region", { name: "Game board" }));
   const moves = within(screen.getByRole("region", { name: "Possible moves" }));
   const find = () => moves.getByRole("button", { name: "Find moves" });
   const endgame = () => moves.getByRole("button", { name: "Solve endgame" });
 
   expect(find().classList.contains("primary")).toBe(true);
   expect(endgame().classList.contains("secondary")).toBe(true);
-  await user.click(board.getByRole("button", { name: "Pass" }));
+  await chooseBoardTurn(user, "Pass");
   expect(find().classList.contains("secondary")).toBe(true);
   expect(endgame().classList.contains("primary")).toBe(true);
-  await user.click(board.getByRole("button", { name: "Pass" }));
+  await chooseBoardTurn(user, "Pass");
   expect(find().classList.contains("primary")).toBe(true);
   expect(endgame().classList.contains("secondary")).toBe(true);
 });
