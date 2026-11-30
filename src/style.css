@@ -6915,11 +6915,6 @@ label + label {
   font-size: 12px;
 }
 .board-turn-menu-option svg { color: var(--turn-color); }
-.board-turn-menu-option span {
-  margin-inline-start: auto;
-  color: var(--muted);
-  font-size: 11px;
-}
 .board-turn-menu-option:hover:not(:disabled) { background: var(--soft); }
 @media (pointer: coarse) {
   .board-turn-menu-option { min-height: 44px; }

@@ -135,7 +135,6 @@ export function useBoardTurnActions(
           >
             <SkipForward size={15} aria-hidden="true" />
             Pass
-            <span aria-hidden="true">0 pts</span>
           </button>
           <button
             type="button"
