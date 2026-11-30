@@ -1,5 +1,5 @@
 import { ORDINARY_FOLLOW_UP_WEIGHT } from "./bingo-hunter";
-import type { Move } from "./model";
+import type { Game, HistoryEntry, Move, TrackedMove } from "./model";
 import type { MoveStyle, MoveUtility } from "./move-results";
 import type { PlayerExchangeAdvice } from "./player-exchange";
 
@@ -113,6 +113,48 @@ export function styleCandidate(move: StylePlacement, utility: MoveUtility): Styl
 export function sameStylePlacement(a: Pick<StylePlacement, "tiles">, b: Pick<StylePlacement, "tiles">) {
   return a.tiles.length === b.tiles.length &&
     a.tiles.every(({ index, letter }) => b.tiles.some((tile) => tile.index === index && tile.letter === letter));
+}
+
+export function discardStalePlayExplanation<
+  Turn extends Pick<HistoryEntry, "score" | "review" | "styleExplanation">,
+>(turn: Turn, word: string): Turn {
+  const { styleExplanation, review, score } = turn;
+  if (styleExplanation?.kind !== "play" || !review) return turn;
+  const { move } = styleExplanation.played;
+  return move.word === word && move.score === score && sameStylePlacement(move, review)
+    ? turn
+    : { ...turn, styleExplanation: undefined };
+}
+
+// Rejected drafts may also have stale explanations in their undo or redo history.
+export function repairDraftPlayExplanations(game: Game): Game {
+  function mapChanged<T>(entries: T[], update: (entry: T) => T) {
+    const updated = entries.map(update);
+    return updated.some((entry, i) => entry !== entries[i]) ? updated : entries;
+  }
+
+  function repairMoves(moves?: TrackedMove[]) {
+    return moves && mapChanged(moves, (move) => discardStalePlayExplanation(move, move.word));
+  }
+
+  function repairStep(step: HistoryEntry) {
+    const repaired = discardStalePlayExplanation(step, step.label);
+    const trackedMoves = repairMoves(step.trackedMoves);
+    return trackedMoves === step.trackedMoves ? repaired : { ...repaired, trackedMoves };
+  }
+
+  function repairProgress<Progress extends Pick<Game, "past" | "future" | "trackedMoves">>(progress: Progress): Progress {
+    const trackedMoves = repairMoves(progress.trackedMoves);
+    const past = mapChanged(progress.past, repairStep);
+    const future = mapChanged(progress.future, repairStep);
+    return trackedMoves === progress.trackedMoves && past === progress.past && future === progress.future
+      ? progress
+      : { ...progress, trackedMoves, past, future };
+  }
+
+  const repaired = repairProgress(game);
+  const archivedState = game.archivedState && repairProgress(game.archivedState);
+  return archivedState === game.archivedState ? repaired : { ...repaired, archivedState };
 }
 
 export function explainStylePlay(

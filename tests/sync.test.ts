@@ -5,7 +5,9 @@ import {
   archiveGame,
   emptyBoard,
   newGameFromSettings,
+  redo,
   remember,
+  undo,
   type Game,
 } from "../shared/model";
 import {
@@ -15,7 +17,13 @@ import {
 } from "../src/game-cache";
 import { BoardEditHistory } from "../shared/board-entry";
 import { summarizeGame } from "../shared/game-index";
+import { playTrackedMove } from "../shared/game-scoring";
+import { Lexicon } from "../shared/lexicon";
 import { PRESETS } from "../shared/presets";
+import { solve } from "../shared/solver";
+import { explainStylePlay, stylePlacement } from "../shared/style-explanation";
+import { gameSchema } from "../server/validation";
+import { writeDraft } from "../src/draft-storage";
 
 function setup() {
   const values = new Map<string, string>();
@@ -211,6 +219,50 @@ test("offline drafts survive reload and stale revisions become explicit conflict
     assert.equal(reloaded.drafts.size, 0);
   } finally {
     if (reloaded) clearTimeout(reloaded.timer);
+    cleanup();
+  }
+});
+test("blank corrections save and old rejected drafts recover their redo history", async () => {
+  const { game, cleanup } = setup();
+  try {
+    const opening = { ...game, rack: "CATQ" };
+    const [move] = solve(new Lexicon(["CAT"]), opening.board, opening.rack, opening.template);
+    const explanation = explainStylePlay("learner", {
+      move: stylePlacement(move),
+      evaluation: { rank: 1, factors: {} },
+    }, []);
+    const played = playTrackedMove(opening, move, undefined, true, explanation);
+    const board = [...played.board];
+    const { index, letter } = move.tiles[0];
+    board[index] = letter.toLowerCase();
+    const corrected = new BoardEditHistory().apply(played, board, "blank");
+    assert.ok(gameSchema.safeParse(corrected).success);
+    assert.equal(corrected.trackedMoves?.[0].styleExplanation, undefined);
+    assert.deepEqual(undo(corrected).trackedMoves?.[0].styleExplanation, explanation);
+
+    const oldDraft = undo({
+      ...corrected,
+      trackedMoves: corrected.trackedMoves!.map((item) => ({ ...item, styleExplanation: explanation })),
+    });
+    assert.equal(gameSchema.safeParse(oldDraft).success, false);
+    writeDraft("older-client", oldDraft);
+    const reloaded = new GameStore();
+    globalThis.fetch = async (_url, options) => {
+      const parsed = gameSchema.safeParse(JSON.parse(options!.body as string));
+      return parsed.success
+        ? response({ ...parsed.data, revision: 1 })
+        : response({ error: parsed.error.issues[0].message }, 400);
+    };
+    await reloaded.flush();
+    assert.deepEqual(reloaded.snapshot.saveErrors, {});
+    assert.deepEqual(reloaded.snapshot.pending, []);
+    assert.equal(new GameStore().drafts.size, 0);
+    const synced = reloaded.snapshot.games[game.id];
+    assert.deepEqual(synced.trackedMoves?.[0].styleExplanation, JSON.parse(JSON.stringify(explanation)));
+    const redone = gameSchema.parse(redo(synced));
+    assert.deepEqual(redone.board, corrected.board);
+    assert.equal(JSON.stringify(redone.trackedMoves), JSON.stringify(gameSchema.parse(corrected).trackedMoves));
+  } finally {
     cleanup();
   }
 });

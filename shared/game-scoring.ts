@@ -30,7 +30,7 @@ import {
   type TurnPosition,
 } from "./model";
 import { recordedMoveNotation } from "./notation";
-import type { StyleExplanation } from "./style-explanation";
+import { discardStalePlayExplanation, type StyleExplanation } from "./style-explanation";
 import { rackLetters, rackSlotsForMove, reorderRack } from "./rack-entry";
 import { endgameOpponentRack, unseenTiles } from "./tile-pool";
 import { PRESETS } from "./presets";
@@ -573,7 +573,7 @@ function rescoreBoardCorrections(game: Game, board: Board, base: Board) {
     const scoredCells = new Set(play.words.flatMap(({ cells }) => cells));
     for (const index of changes) cells.add(index);
     moves ??= [...history];
-    moves[i] = {
+    moves[i] = discardStalePlayExplanation({
       ...move,
       word,
       score: [...changes].some((index) => scoredCells.has(index))
@@ -581,7 +581,7 @@ function rescoreBoardCorrections(game: Game, board: Board, base: Board) {
         : move.score,
       bingo: move.bingo ?? play.bingo,
       review,
-    };
+    }, word);
   }
   if (moves) return { history, moves, cells };
 }

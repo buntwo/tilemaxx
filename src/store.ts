@@ -16,6 +16,7 @@ import {
 import { readOfflineGame, removeOfflineGame } from "./offline-games";
 import { correctSuperLexulousCenter } from "../shared/game-scoring";
 import { carrySavedMoveVersions } from "../shared/move-server-versions";
+import { repairDraftPlayExplanations } from "../shared/style-explanation";
 import {
   summarizeGame,
   type GameIndex,
@@ -523,7 +524,7 @@ export class GameStore {
           continue;
         const draft = this.drafts.get(id)!;
         try {
-          const submitted = correctSuperLexulousCenter(draft);
+          const submitted = repairDraftPlayExplanations(correctSuperLexulousCenter(draft));
           const newArchive =
             submitted.archived && !this.confirmedSummaries.get(id)?.archived;
           const saved = await api<Game>(
