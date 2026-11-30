@@ -65,7 +65,7 @@ export async function revealTileTargets(
   move: Move,
   signal: AbortSignal,
 ) {
-  const grid = board.querySelector(".board-grid");
+  const grid = board.querySelector('[data-board-touch-zoom="zoomed"]') ?? board.querySelector(".board-grid");
   if (!grid) return;
   const rect = grid.getBoundingClientRect();
   const height = window.visualViewport?.height ?? window.innerHeight;

@@ -46,6 +46,7 @@ import BoardEntry, {
   type DraftHistory,
 } from "./components/BoardEntry";
 import BoardFinishOverlay from "./components/BoardFinishOverlay";
+import { useBoardZoom } from "./components/useBoardZoom";
 import LastPlay, { TileCountWarning, type LastPlayBag } from "./components/LastPlay";
 import { useGameFinish } from "./useGameFinish";
 import { useGameReplay } from "./useGameReplay";
@@ -369,6 +370,12 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const alternativePreview = replay?.alternativePreview;
   const replayDrawShelf = replay?.frames.some(({ draw }) => draw !== undefined) ?? false;
   const game = gameReplay.position ?? savedGame;
+  const boardZoom = useBoardZoom(workspace === "games" ? game?.id : undefined);
+  const fitBoard = boardZoom.zoomed && (
+    <button type="button" className="text-button board-fit" aria-label="Fit board" onClick={boardZoom.fit}>
+      Fit
+    </button>
+  );
   const squareFilter = useMoveSquareFilter(workspace === "games" ? game : undefined);
   const editProfile = data?.profiles.find((p) => p.id === editProfileId);
   const openId = workspace === "games" ? selectedGame?.id : undefined;
@@ -897,6 +904,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
         ? game
         : { ...game, excludedRackSlots: undefined, requiredRackSlots: undefined };
       const destination = positionSignature(next);
+      boardZoom.reveal(move.tiles.map(({ index }) => index));
       const motion = !correction && preferences.animatePlayedTiles
         ? prepareTileFlight(
             rackPosition, move, rackPanel.current, boardPanel.current, narrowLayout,
@@ -1527,6 +1535,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                           gameReplay.backToTurn();
                         }}>Back to move {replay.index || 1}</button>
                       )}
+                      {fitBoard}
                       {(replayRackFrame?.bag?.invalid ?? replyAnalysis.invalid) && <TileCountWarning />}
                     </div>
                   </div>
@@ -1534,6 +1543,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   game={activeFlight?.before ?? game}
                   bag={activeFlight?.bag ?? replyAnalysis}
                   reserveSpace={narrowLayout}
+                  fitBoard={fitBoard}
                 />}
                 {!narrowLayout && boardWarnings}
                 <BoardEntry
@@ -1543,6 +1553,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   skipPlayedTiles={preferences.skipPlayedTiles}
                   phoneLayout={narrowLayout}
                   hideHelp
+                  zoom={boardZoom}
                   preview={boardLocked ? null : activeFlight?.move ?? preview ?? alternativePreview ?? recordedPreview ?? null}
                   previewPlayer={activeFlight ? "you" : movePreview?.player ?? ((alternativePreview || recordedPreview) ? replay?.frame.move?.player : undefined)}
                   definePreview={historical && !preview && !alternativePreview}

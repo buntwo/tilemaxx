@@ -1,6 +1,7 @@
 import {
   Fragment,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -20,6 +21,7 @@ import { BingoBadge } from "./MoveWord";
 import BoardCoordinates, { type CoordinateSelection } from "./BoardCoordinates";
 import { canHoverWithMouse } from "../move-preview";
 import TileFace from "./TileFace";
+import type { BoardZoom } from "./useBoardZoom";
 
 const TILE_HOLD_MS = 450;
 
@@ -52,6 +54,7 @@ export default function Board({
   defining = false,
   definedSquare,
   onDefine,
+  zoom,
 }: {
   template: BoardTemplate;
   board: BoardState;
@@ -83,6 +86,7 @@ export default function Board({
   defining?: boolean;
   definedSquare?: number;
   onDefine?: (tile: HTMLButtonElement, index: number) => boolean;
+  zoom?: BoardZoom;
 }) {
   const press = useRef<{
     index: number;
@@ -97,9 +101,22 @@ export default function Board({
   holdAction.current = onTileHold;
   const canHoldTile = !!onTileHold;
   const [hoveredTile, setHoveredTile] = useState<number | null>(null);
+  const zoomAllowed = !coordinateSelection && !overlay;
+  const touchZoom = zoomAllowed && zoom?.enabled ? zoom : undefined;
+  const fit = zoom?.fit;
+  const reveal = touchZoom?.reveal;
+  const previewTiles = preview?.tiles;
+  useLayoutEffect(() => {
+    if (!zoomAllowed) fit?.();
+  }, [zoomAllowed, fit]);
+  useLayoutEffect(() => {
+    if (previewTiles?.length) reveal?.(previewTiles.map(({ index }) => index));
+    else if (selected != null) reveal?.([selected]);
+  }, [previewTiles, selected, reveal]);
+
   useEffect(() => () => clearTimeout(holdTimer.current), [board, canHoldTile]);
-  function cancelPress(pointerId: number) {
-    if (press.current?.pointerId !== pointerId) return;
+  function cancelPress(pointerId?: number) {
+    if (pointerId !== undefined && press.current?.pointerId !== pointerId) return;
     clearTimeout(holdTimer.current);
     press.current = null;
     canceledTap.current = true;
@@ -115,8 +132,21 @@ export default function Board({
     <div
       className={`board-wrap${compact ? " compact" : ""}${coordinateSelection ? " selecting-coordinate" : ""}`}
       style={{ "--size": n } as CSSProperties}
+      data-board-touch-zoom={touchZoom ? (touchZoom.zoomed ? "zoomed" : "fit") : undefined}
+      onPointerDownCapture={touchZoom && ((event) => {
+        if (touchZoom.pointerDown(event)) cancelPress();
+      })}
+      onPointerMoveCapture={touchZoom && ((event) => {
+        if (touchZoom.pointerMove(event)) cancelPress();
+      })}
+      onPointerUpCapture={touchZoom?.pointerUp}
+      onPointerCancelCapture={touchZoom && ((event) => {
+        if (touchZoom.pointerCancel(event)) cancelPress();
+      })}
+      onClickCapture={touchZoom?.click}
     >
       <div
+        ref={touchZoom?.attachGrid}
         className={`board-grid ${paint ? "paint-board" : ""} ${placed.size ? "has-move-preview" : ""}`}
         aria-label={`${template.name} board`}
         data-preview-player={placed.size ? previewPlayer : undefined}

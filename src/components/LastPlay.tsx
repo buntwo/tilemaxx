@@ -1,5 +1,5 @@
 import { ChevronDown, TriangleAlert } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { lastRecordedBoardPlay } from "../../shared/game-scoring";
 import { moveLocation, trackedTurnLabel } from "../../shared/notation";
 import { wordBonuses, type Game } from "../../shared/model";
@@ -46,9 +46,11 @@ function BagStatus({ bagSize, bagConfirmed, unseenPool }: LastPlayBag) {
         "Bag empty"
       ) : (
         <>
-          Bag: {bagSize} ·{" "}
-          {Math.round((100 * unseenPool.totals.vowel) / unseenPool.total)}% V ·{" "}
-          {unseenPool.totals.blank} B
+          Bag: {bagSize}
+          <span className="last-play-bag-details">
+            {" · "}{Math.round((100 * unseenPool.totals.vowel) / unseenPool.total)}% V ·{" "}
+            {unseenPool.totals.blank} B
+          </span>
         </>
       )}
     </span>
@@ -75,18 +77,21 @@ export default function LastPlay({
   game,
   bag,
   reserveSpace = false,
+  fitBoard,
 }: {
   game: Game;
   bag?: LastPlayBag;
   reserveSpace?: boolean;
+  fitBoard?: ReactNode;
 }) {
   const play = useMemo(() => lastRecordedBoardPlay(game), [game]);
   if (!play) {
     if (bag?.unseenPool?.excess.length) return (
       <div className="last-play-lane">
-        <div className="last-play-row"><TileCountWarning /></div>
+        <div className="last-play-row">{fitBoard}<TileCountWarning /></div>
       </div>
     );
+    if (fitBoard) return <div className="last-play-row">{fitBoard}</div>;
     return reserveSpace ? <div className="last-play-row" aria-hidden="true" /> : null;
   }
   const { move } = play;
@@ -96,6 +101,7 @@ export default function LastPlay({
       play={play}
       size={game.template.size}
       bag={bag}
+      fitBoard={fitBoard}
     />
   );
 }
@@ -104,10 +110,12 @@ function LastPlayLane({
   play,
   size,
   bag,
+  fitBoard,
 }: {
   play: RecordedPlay;
   size: number;
   bag?: LastPlayBag;
+  fitBoard?: ReactNode;
 }) {
   const { move, main, bingo, breakdown } = play;
   const [hover, setHover] = useState(false);
@@ -182,6 +190,7 @@ function LastPlayLane({
         ) : (
           <div className="last-play-summary">{summary}</div>
         )}
+        {fitBoard}
         {bag && <BagStatus {...bag} />}
       </div>
       {breakdown && main && (

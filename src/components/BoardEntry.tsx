@@ -13,6 +13,7 @@ import {
 } from "react";
 import { BookOpenText, Trash2, X } from "lucide-react";
 import Board from "./Board";
+import type { BoardZoom } from "./useBoardZoom";
 import BoardHistoryControls from "./BoardHistoryControls";
 import MoveWord from "./MoveWord";
 import OwnPlayRackConfirmation from "./OwnPlayRackConfirmation";
@@ -92,6 +93,7 @@ export default function BoardEntry({
   turnHint,
   statusAction,
   overlay,
+  zoom,
 }: {
   ref?: Ref<BoardEntryHandle>;
   game: Game;
@@ -122,6 +124,7 @@ export default function BoardEntry({
   turnHint?: string;
   statusAction?: ReactNode;
   overlay?: ReactNode;
+  zoom?: BoardZoom;
 }) {
   const history = useRef(new BoardEditHistory());
   const input = useRef<BoardInputHandle>(null);
@@ -227,6 +230,7 @@ export default function BoardEntry({
         turnHint={turnHint}
         statusAction={ownPlay ? undefined : statusAction}
         overlay={overlay}
+        zoom={zoom}
         onBreak={() => history.current.reset()}
         ownPlay={draft && ownPlay ? {
           base: game.board,
@@ -330,6 +334,7 @@ export function BoardInput({
   turnHint,
   statusAction,
   overlay,
+  zoom,
 }: {
   ref?: Ref<BoardInputHandle>;
   board: BoardState;
@@ -364,6 +369,7 @@ export function BoardInput({
   turnHint?: string;
   statusAction?: ReactNode;
   overlay?: ReactNode;
+  zoom?: BoardZoom;
 }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [focused, setFocused] = useState(false);
@@ -778,6 +784,7 @@ export function BoardInput({
           locating ? (target ?? { row: null, column: null }) : undefined
         }
         overlay={overlay}
+        zoom={zoom}
       />
       <input
         ref={input}

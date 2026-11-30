@@ -1,5 +1,5 @@
 import { moveLocation } from "../../shared/notation";
-import { beforeEach, afterEach, expect, test, vi } from "vitest";
+import { beforeEach, afterEach, expect, onTestFinished, test, vi } from "vitest";
 import {
   render,
   act,
@@ -4194,6 +4194,63 @@ test("scroll gestures and canceled board touches do not select or turn a square"
   touch(square, "pointercancel");
   touch(square, "pointerup");
   expect(selectedCell()).toBeUndefined();
+});
+
+test("touchscreen board zoom pans without selecting squares and can fit again", async () => {
+  Object.defineProperty(navigator, "maxTouchPoints", { value: 2, configurable: true });
+  onTestFinished(() => { Reflect.deleteProperty(navigator, "maxTouchPoints"); });
+  const template = PRESETS.find(({ id }) => id === "super-lexulous")!;
+  const board = emptyBoard(template.size);
+  board[template.start] = "A";
+  remote.games[0] = { ...game(), revision: 1, template, board };
+  const user = await start(390);
+  const square = await screen.findByRole("button", { name: `${coordinate(template.start, template.size)}: A, start` });
+  const grid = document.querySelector<HTMLDivElement>(".board-panel .board-grid")!;
+  const viewport = grid.parentElement!;
+  vi.spyOn(grid, "getBoundingClientRect").mockImplementation(() => {
+    const transform = /translate\(([^%]+)%, ([^%]+)%\) scale\(([^)]+)\)/.exec(grid.style.transform);
+    const [, x, y, scale] = transform?.map(Number) ?? [0, 0, 0, 1];
+    return new DOMRect(x * 3, y * 3, scale * 300, scale * 300);
+  });
+  const mode = () => viewport.dataset.boardTouchZoom;
+  const fit = () => screen.queryByRole("button", { name: "Fit board" });
+
+  expect(mode()).toBe("fit");
+  expect(fit()).toBeNull();
+  touch(square, "pointerdown");
+  touch(square, "pointercancel");
+  touch(square, "pointerdown", { pointerId: 2, isPrimary: false, clientX: 50 });
+  touch(square, "pointermove", { pointerId: 2, isPrimary: false, clientX: 90 });
+  expect(mode()).toBe("fit");
+
+  touch(square, "pointerdown", { clientX: 100, clientY: 120 });
+  touch(square, "pointerdown", { pointerId: 2, isPrimary: false, clientX: 160, clientY: 120 });
+  await new Promise((resolve) => setTimeout(resolve, 475));
+  expect(current().board[template.start]).toBe("A");
+  touch(square, "pointermove", { pointerId: 2, isPrimary: false, clientX: 220, clientY: 120 });
+  expect(mode()).toBe("zoomed");
+  expect(grid.style.transform).toMatch(/scale\(2\)$/);
+  touch(square, "pointerup", { pointerId: 2, isPrimary: false });
+  touch(square, "pointerup");
+  fireEvent.click(square, { detail: 1 });
+  expect(selectedCell()).toBeUndefined();
+
+  const pinchView = grid.style.transform;
+  touch(square, "pointerdown", { clientX: 150, clientY: 120 });
+  touch(square, "pointermove", { clientX: 120, clientY: 80 });
+  touch(square, "pointerup", { clientX: 120, clientY: 80 });
+  fireEvent.click(square, { detail: 1 });
+  expect(grid.style.transform).not.toBe(pinchView);
+  expect(selectedCell()).toBeUndefined();
+
+  touch(square, "pointerdown");
+  touch(square, "pointerup");
+  fireEvent.click(square, { detail: 1 });
+  expect(selectedCell()).toBe(String(template.start));
+  await user.click(fit()!);
+  expect(mode()).toBe("fit");
+  expect(grid.style.transform).toBe("");
+  expect(fit()).toBeNull();
 });
 
 test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("looking up a board intersection with %s shows both French words without editing the tile", async (method) => {

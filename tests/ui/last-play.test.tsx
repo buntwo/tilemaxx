@@ -158,7 +158,11 @@ test("the bag status shows remaining blanks beside the vowel percentage", () => 
   const bag = { bagSize: 83, bagConfirmed: false, unseenPool };
   const { rerender } = render(<LastPlay game={game} bag={bag} />);
 
-  const status = screen.getByText("Bag: 83 · 42% V · 2 B");
+  const bagStatus = (text: string) => screen.getByText(
+    (_, element) => element?.textContent === text,
+    { selector: ".last-play-bag" },
+  );
+  const status = bagStatus("Bag: 83 · 42% V · 2 B");
   expect(status.title).toContain("including the opponent’s rack");
   expect(status.closest("button")).toBeNull();
   expect(
@@ -170,7 +174,7 @@ test("the bag status shows remaining blanks beside the vowel percentage", () => 
   rerender(
     <LastPlay game={game} bag={{ ...bag, bagSize: 90, bagConfirmed: true }} />,
   );
-  expect(screen.getByText("Bag: 90 · 42% V · 2 B").title).toBe("");
+  expect(bagStatus("Bag: 90 · 42% V · 2 B").title).toBe("");
 
   const blanksOnRack = {
     ...game,
@@ -182,7 +186,7 @@ test("the bag status shows remaining blanks beside the vowel percentage", () => 
       bag={{ ...bag, unseenPool: unseenTiles(blanksOnRack, game.template) }}
     />,
   );
-  expect(screen.getByText("Bag: 83 · 43% V · 0 B")).toBeTruthy();
+  expect(bagStatus("Bag: 83 · 43% V · 0 B")).toBeTruthy();
 
   rerender(
     <LastPlay game={game} bag={{ ...bag, bagSize: 0, bagConfirmed: true }} />,

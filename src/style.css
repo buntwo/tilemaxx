@@ -1777,6 +1777,16 @@ label + label {
   padding: 14px 18px 6px 10px;
   container-type: inline-size;
 }
+.board-wrap[data-board-touch-zoom="fit"] {
+  touch-action: pan-y;
+}
+.board-wrap[data-board-touch-zoom="zoomed"] {
+  touch-action: none;
+  overflow: clip;
+}
+.board-wrap[data-board-touch-zoom] > .board-grid {
+  transform-origin: top left;
+}
 .board-grid {
   --axis-width: clamp(13px, 3.5cqw, 16px);
   --board-gap: clamp(2px, .58cqw, 4px);
@@ -6525,6 +6535,7 @@ label + label {
   grid-template-columns: minmax(0, 1fr) var(--phone-rack-gap) var(--phone-rack-width) var(--phone-board-reduction);
   align-items: center;
   container-type: inline-size;
+  container-name: phone-board;
 }
 .phone-board-column[data-live] {
   /* Give the board room to grow while keeping the single rack clear of the screen edge. */
@@ -6788,7 +6799,7 @@ label + label {
   white-space: nowrap;
 }
 .phone-board-column .last-play-bag { flex-shrink: 1; }
-@container (max-width: 450px) {
+@container phone-board (max-width: 450px) {
   .phone-board-column [data-boardless-turn] .last-play-bag { display: none; }
 }
 .move-review :is(.direct-entry-tools, .phone-rack-details) { display: none; }
@@ -7089,6 +7100,22 @@ label + label {
   margin-inline-start: auto;
   padding-block: 2px;
   white-space: nowrap;
+}
+.last-play-row > .board-fit {
+  flex: none;
+  margin-inline-start: auto;
+  min-height: 23px;
+  padding: 0 6px;
+  font-size: inherit;
+}
+.last-play-row:has(> .board-fit) {
+  container: zoomed-board-heading / inline-size;
+}
+@container zoomed-board-heading (max-width: 280px) {
+  .last-play-bag-details { display: none; }
+}
+.board-fit + :is(.last-play-bag, .last-play-tile-warning) {
+  margin-inline-start: 0;
 }
 .last-play-tile-warning {
   display: flex;
