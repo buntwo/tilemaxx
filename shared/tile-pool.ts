@@ -48,7 +48,7 @@ const distributions = {
     14, 3, 6, 3, 11, 3, 2, 2, 12, 0, 0, 5, 5, 5, 15, 3, 1, 6, 6, 6, 5, 3, 0, 0,
     0, 2, 2,
   ],
-  // Full bag, including the eight grey rack tiles in the reference screenshot.
+  // English and French Super Lexulous use the same tile quantities.
   "super-lexulous": [
     14, 4, 6, 6, 22, 4, 3, 5, 12, 2, 2, 5, 6, 10, 14, 4, 2, 10, 8, 12, 6, 3, 4,
     2, 6, 2, 4,
@@ -58,8 +58,11 @@ const distributions = {
 export function getTileCounts(
   { id, rules, tileCounts }: Pick<BoardTemplate, "id" | "rules" | "tileCounts">,
 ) {
+  const superLexulousFrench = id === "super-lexulous" && rules === "lexulous-fr";
   const distribution =
-    id === "super" || (id === "super-lexulous" && rules === "lexulous")
+    id === "super" ||
+    superLexulousFrench ||
+    (id === "super-lexulous" && rules === "lexulous")
       ? id
       : rules;
   const counts = distributions[distribution];
@@ -74,7 +77,11 @@ export function getTileCounts(
         (symbol, i) =>
           symbol === "A" || symbol === "N" || tileCounts[symbol] === frenchCounts[i],
       );
-    if (!legacyFrenchBag) return tileCounts;
+    // The first French Super Lexulous games saved the standard French bag.
+    const legacySuperLexulousFrenchBag =
+      superLexulousFrench &&
+      TILE_SYMBOLS.every((symbol, i) => tileCounts[symbol] === frenchCounts[i]);
+    if (!legacyFrenchBag && !legacySuperLexulousFrenchBag) return tileCounts;
   }
   return Object.fromEntries(
     TILE_SYMBOLS.map((symbol, i) => [symbol, counts[i]]),

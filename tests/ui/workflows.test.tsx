@@ -1663,7 +1663,13 @@ test("new game board follows the platform until the board is picked manually", a
   expect(next.getByRole("combobox", { name: "Board layout" })).toHaveProperty("value", "wwf");
 });
 
-test("Super Lexulous can be created under the Lexulous platform", async () => {
+test.each([
+  ["en-US", "lexulous", "test"],
+  ["fr", "lexulous-fr", "grammalecte"],
+])("Super Lexulous can be created in %s under the Lexulous platform", async (language, rules, dictionaryId) => {
+  remote.dictionaries.push({
+    id: "grammalecte", name: "Grammalecte 7.7", count: 8, builtin: false, description: "",
+  });
   const user = await start();
   await user.click(screen.getByRole("button", { name: "New game" }));
   const setup = within(screen.getByRole("dialog", { name: "New game" }));
@@ -1673,13 +1679,15 @@ test("Super Lexulous can be created under the Lexulous platform", async () => {
   expect(layout).toHaveProperty("value", "lexulous");
   await user.selectOptions(layout, "super-lexulous");
   expect(platform).toHaveProperty("value", "Lexulous");
+  await user.selectOptions(setup.getByRole("combobox", { name: "Language" }), language);
   await user.type(setup.getByLabelText("Opponent"), "Super opponent");
   await user.click(setup.getByRole("button", { name: "Create game" }));
   await screen.findByRole("heading", { name: "Super opponent" });
   const created = remote.games.find(({ name }) => name === "Super opponent")!;
   expect(created.platform).toBe("Lexulous");
+  expect(created.dictionaryId).toBe(dictionaryId);
   expect(created.template.id).toBe("super-lexulous");
-  expect(created.template.rules).toBe("lexulous");
+  expect(created.template.rules).toBe(rules);
   expect(created.board).toHaveLength(441);
   expect(created.template.rackSize).toBe(8);
   expect(Object.values(created.template.tileCounts!).reduce((a, b) => a + b, 0)).toBe(178);

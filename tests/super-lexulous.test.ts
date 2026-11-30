@@ -105,21 +105,73 @@ test("Super Lexulous full bag and scores include the eight grey rack tiles", () 
   assert.deepEqual(pool.excess, []);
 });
 
-test("Super Lexulous uses its English bag and shares the localized Lexulous tile sets", () => {
+test("Super Lexulous uses its own English bag and shares the Italian Lexulous tile set", () => {
   const classic = PRESETS.find(({ id }) => id === "lexulous")!;
   for (const language of ["en-US", "en-GB"] as const) {
     assert.equal(templateForLanguage(template, language), template);
   }
-  for (const language of ["fr", "it"] as const) {
-    const localized = templateForLanguage(template, language);
-    const classicLocalized = templateForLanguage(classic, language);
-    assert.deepEqual(localized, {
-      ...template,
-      rules: classicLocalized.rules,
-      tileCounts: classicLocalized.tileCounts,
-    });
-    assert.deepEqual(templateForLanguage(localized, "en-US"), template);
-  }
+  const italian = templateForLanguage(template, "it");
+  const classicItalian = templateForLanguage(classic, "it");
+  assert.deepEqual(italian, {
+    ...template,
+    rules: classicItalian.rules,
+    tileCounts: classicItalian.tileCounts,
+  });
+  assert.deepEqual(templateForLanguage(italian, "en-US"), template);
+});
+
+test("French Super Lexulous matches every tile and letter value in the reference", () => {
+  const french = templateForLanguage(template, "fr");
+  // Include the grey cells as well as the unseen tiles. Asterisks are blanks.
+  const rows = [
+    "AAAAAAAAAAAAA",
+    "ABBBBCCCCCCDD",
+    "DDDDEEEEEEEEE",
+    "EEEEEEEEEEEEE",
+    "FFFFGGGHHHHHI",
+    "IIIIIIIIIIIJJ",
+    "KKLLLLLMMMMMM",
+    "NNNNNNNNNNOOO",
+    "OOOOOOOOOOOPP",
+    "PPQQRRRRRRRRR",
+    "RSSSSSSSSTTTT",
+    "TTTTTTTTUUUUU",
+    "UVVVWWWWXXYYY",
+    "YYYZZ****",
+  ];
+  const letters = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ?"];
+  const bag = [...rows.join("").replaceAll("*", "?")];
+  assert.equal(bag.length, 178);
+  assert.deepEqual(french, {
+    ...template,
+    rules: "lexulous-fr",
+    tileCounts: Object.fromEntries(
+      letters.map((letter) => [letter, bag.filter((tile) => tile === letter).length]),
+    ),
+  });
+  assert.deepEqual(letters.map((tile) => tileScore(tile, french.rules)), [
+    1, 4, 4, 2, 1, 5, 2, 5, 1, 10, 12, 1, 2,
+    1, 1, 3, 8, 1, 1, 1, 1, 5, 12, 12, 12, 12, 0,
+  ]);
+
+  const pool = unseenTiles({ board: [..."ADEIIII"], rack: "IMNOPTVZ" }, french);
+  assert.equal(pool.total, 163);
+  assert.deepEqual(pool.totals, { vowel: 60, consonant: 99, blank: 4 });
+  assert.equal(Math.round((pool.totals.vowel / pool.total) * 100), 37);
+  assert.deepEqual(pool.excess, []);
+});
+
+test("saved French Super Lexulous games use the corrected bag and honor custom counts", () => {
+  const classic = PRESETS.find(({ id }) => id === "lexulous")!;
+  const oldCounts = getTileCounts(templateForLanguage(classic, "fr"));
+  assert.equal(Object.values(oldCounts).reduce((total, count) => total + count, 0), 102);
+  const saved = { ...template, rules: "lexulous-fr", tileCounts: oldCounts } as const;
+  const position = { board: emptyBoard(21), rack: "" };
+  assert.equal(unseenTiles(position, saved).total, 178);
+  assert.equal(unseenTiles(position, { ...saved, id: "custom" }).total, 102);
+
+  const customCounts = { ...oldCounts, E: 20 };
+  assert.equal(getTileCounts({ ...saved, tileCounts: customCounts }), customCounts);
 });
 
 test("Super Lexulous scoring uses its double-word center, quadruples and Lexulous bonuses", () => {
