@@ -151,7 +151,7 @@ export default function GameList({
               </label>
             </div>
             {results.length ? (
-              <ul className="game-list-rows">
+              <ul className="game-list-rows" data-active={!archived || undefined}>
                 {results.map((game) => (
                   <li key={game.id}>
                     <button

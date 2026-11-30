@@ -1660,15 +1660,13 @@ label + label {
   align-items: center;
   gap: 4px;
 }
-.score-history-word {
+.score-history :is(.score-history-word, .score-history-action) {
   display: block;
   white-space: normal;
   color: var(--value-good);
 }
-.score-history tr[data-player="opponent"] .score-history-word { color: var(--value-bad); }
-.score-history-action {
-  display: block;
-  white-space: normal;
+.score-history tr[data-player="opponent"] :is(.score-history-word, .score-history-action) {
+  color: var(--value-bad);
 }
 .score-move-play .score-history-bingo {
   flex: none;
@@ -4192,6 +4190,35 @@ label + label {
   .phone-layout .game-list-open .board-thumbnail {
     grid-row: 1 / span 3;
   }
+}
+@supports (grid-template-columns: subgrid) {
+  .game-list-rows[data-active] {
+    display: grid;
+    /* Include 8px of row padding alongside the 36px thumbnail. */
+    grid-template-columns: 44px minmax(0, 1fr) max-content max-content;
+    column-gap: 8px;
+  }
+  .game-list-rows[data-active] > li,
+  .game-list-rows[data-active] .game-list-open {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .game-list-rows[data-active] .game-list-values { display: contents; }
+  .game-list-rows[data-active] .game-list-move { grid-column: 3; }
+  .game-list-rows[data-active] .game-title-score {
+    grid-column: 4;
+    justify-self: end;
+  }
+  .phone-layout .game-list-rows[data-active] {
+    grid-template-columns: 44px minmax(0, 1fr) max-content;
+  }
+  .phone-layout .game-list-rows[data-active] .game-list-values {
+    display: flex;
+    grid-column: 3;
+    justify-self: stretch;
+  }
+  .phone-layout .game-list-rows[data-active] .game-list-move { align-self: flex-start; }
 }
 .sidebar-overlay .sidebar {
   width: min(230px, 100%);
