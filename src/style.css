@@ -6863,39 +6863,33 @@ label + label {
   padding: 0;
   border: 0;
   border-radius: 5px;
-  background: color-mix(in srgb, var(--soft) 70%, var(--surface));
+  background: transparent;
   color: var(--text);
 }
-.board-turn-menu-trigger:is(:hover, [aria-expanded="true"]) { background: var(--soft); }
+.board-turn-menu-trigger[aria-expanded="true"] { background: var(--soft); }
+@media (hover: hover) {
+  .board-turn-menu-trigger:hover { background: var(--soft); }
+}
 .board-turn-menu {
   position: absolute;
   z-index: 6;
   inset-inline-end: 0;
   inset-block-end: calc(100% + 4px);
-  width: 154px;
-  padding: 3px;
+  width: 112px;
+  padding: 2px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
   box-shadow: 0 4px 16px #0004;
   white-space: nowrap;
 }
-.board-turn-menu-heading,
 .board-turn-menu-option {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding-inline: 8px;
-}
-.board-turn-menu-heading {
-  min-height: 26px;
-  border-bottom: 1px solid var(--line);
-  color: var(--turn-color);
-  font-size: 11px;
-}
-.board-turn-menu-option {
+  gap: 6px;
+  padding-inline: 6px;
   width: 100%;
-  min-height: 36px;
+  min-height: 30px;
   border: 0;
   border-radius: 4px;
   background: none;
@@ -6906,7 +6900,7 @@ label + label {
 .board-turn-menu-option svg { color: var(--turn-color); }
 .board-turn-menu-option:hover:not(:disabled) { background: var(--soft); }
 @media (pointer: coarse) {
-  .board-turn-menu-option { min-height: 44px; }
+  .board-turn-menu-option { min-height: 40px; }
 }
 @container board-turn-strip (max-width: 300px) {
   .board-turn-overflow { position: static; }

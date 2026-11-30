@@ -24,7 +24,6 @@ export function useBoardTurnActions(
   const trigger = useRef<HTMLButtonElement>(null);
   const firstCount = useRef<HTMLButtonElement>(null);
   const menuId = useId();
-  const turnLabelId = useId();
   const countId = useId();
   const groupId = useId();
   const inferred = useMemo(() => game && boardActionPlayer(game), [game]);
@@ -120,11 +119,7 @@ export function useBoardTurnActions(
         >
           <Ellipsis size={16} aria-hidden="true" />
         </button>
-        <div id={menuId} className="board-turn-menu" role="group" aria-labelledby={turnLabelId} hidden={!menuOpen}>
-          <div id={turnLabelId} className="board-turn-menu-heading">
-            {player === "you" ? <UserRound size={14} aria-hidden="true" /> : <UsersRound size={14} aria-hidden="true" />}
-            {label}
-          </div>
+        <div id={menuId} className="board-turn-menu" role="group" aria-label={label} hidden={!menuOpen}>
           <button
             type="button"
             className="board-turn-menu-option"

@@ -2413,6 +2413,7 @@ test("Turn actions opens without recording a turn and supports keyboard and outs
   await user.keyboard("{Enter}");
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
   const menu = within(screen.getByRole("group", { name: "Your turn" }));
+  expect(menu.queryByText("Your turn")).toBeNull();
   const pass = menu.getByRole("button", { name: "Pass" });
   expect(pass.textContent?.trim()).toBe("Pass");
   expect(menu.getByRole("button", { name: "Exchange" })).toHaveProperty("disabled", true);
