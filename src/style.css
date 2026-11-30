@@ -3766,7 +3766,7 @@ label + label {
   overflow-wrap: anywhere;
 }
 .modal.game-options-modal {
-  width: 525px;
+  width: 760px;
 }
 .game-options-modal .modal-heading {
   margin-bottom: 16px;
@@ -3774,7 +3774,7 @@ label + label {
 .game-options-modal .modal-heading h2:focus { outline: none; }
 .game-option-groups {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: min(225px, 45%) minmax(0, 1fr);
   gap: 14px;
 }
 .game-option-groups h3,
