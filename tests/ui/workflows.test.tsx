@@ -9577,22 +9577,56 @@ test("an active empty-bag game can solve with two partial racks and no refill hi
 });
 
 
-test("phone move review keeps Define visible and disabled until results close", async () => {
+test.each([390, 1200])("Define clears a preview and keeps Possible moves open at %ipx", async (width) => {
+  const phone = width === 390;
+  const request = fetch;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, options?: RequestInit) => {
+    if (!url.startsWith("/api/definitions?")) return request(url, options);
+    return new Response(JSON.stringify({
+      available: true,
+      entries: [[{ spelling: "cat", glosses: ["A small feline."] }]],
+    }));
+  }));
   const base = { ...game(), rack: "CATS" };
   const play = solve(new Lexicon(["CAT"]), base.board, base.rack, base.template)[0];
   remote.games[0] = { ...playTrackedMove(base, play), revision: 1 };
-  const user = await start(390);
-  const board = screen.getByRole("region", { name: "Game board" });
-  const define = () => within(board).getByRole("button", { name: "Define" });
-  expect(define()).toHaveProperty("disabled", false);
+  const user = await start(width);
+  const board = within(screen.getByRole("region", { name: "Game board" }));
+  const define = () => board.getByRole("button", { name: "Define" });
+  const grid = () => document.querySelector(".board-grid")!;
+  const ghosts = () => grid().querySelectorAll(".ghost");
 
   const possible = within(screen.getByRole("region", { name: "Possible moves" }));
   await user.click(possible.getByRole("button", { name: "Find moves" }));
-  const prompt = await within(board).findByText("Choose a move to preview");
-  const review = within(prompt.parentElement!);
-  const disabledDefine = review.getByRole("button", { name: "Define" });
-  expect(disabledDefine).toHaveProperty("disabled", true);
-  expect(disabledDefine.querySelector("svg")).toBeTruthy();
+  const move = (await possible.findAllByRole("button", { name: /^CATS, / }))[0];
+  const tapMove = () => user.pointer([{ keys: "[TouchA]", target: move }, { keys: "[/TouchA]" }]);
+  if (phone) await tapMove();
+  else fireEvent.contextMenu(move);
+  expect(ghosts()).toHaveLength(1);
+  const unplayedSquare = ghosts()[0];
+
+  await user.click(define());
+  expect(ghosts()).toHaveLength(0);
+  expect(unplayedSquare).toHaveProperty("disabled", true);
+  expect(grid().hasAttribute("data-defining")).toBe(true);
+  expect(board.getByText(phone ? "Tap a tile in a word" : "Click a tile in a word")).toBeTruthy();
+  expect(possible.getByRole("button", { name: "Close possible moves" })).toBeTruthy();
+  expect(possible.getAllByRole("button", { name: /^CATS, / })).toContain(move);
+
+  if (phone) await tapMove();
+  else await user.hover(move);
+  expect(grid().hasAttribute("data-defining")).toBe(false);
+  expect(ghosts()).toHaveLength(1);
+  expect(current().board).toEqual(remote.games[0].board);
+
+  await user.click(define());
+  await user.click(board.getByRole("button", { name: /: C(?:, start)?$/ }));
+  const lookup = phone ? screen.getByRole("dialog", { name: /^Words at / }) :
+    screen.getByRole("region", { name: "Word definitions" });
+  expect(await within(lookup).findByText("A small feline.")).toBeTruthy();
+  expect(within(lookup).getByText("CAT")).toBeTruthy();
+  expect(ghosts()).toHaveLength(0);
+  if (phone) await user.click(within(lookup).getByRole("button", { name: "Close dialog" }));
 
   await user.click(possible.getByRole("button", { name: "Close possible moves" }));
   expect(define()).toHaveProperty("disabled", false);
@@ -9611,6 +9645,7 @@ test.each([false, true])("closing Possible moves clears its preview and returns 
     fireEvent.contextMenu(move);
   }
   expect(document.querySelector(".board-entry .ghost")).toBeTruthy();
+  expect(cell("Define")).toHaveProperty("disabled", true);
 
   const close = possible().getByRole("button", { name: "Close possible moves" });
   expect(close.parentElement?.lastElementChild).toBe(close);

@@ -45,6 +45,7 @@ type MoveFilterSelection = {
   marks: ReadonlySet<number>;
   onToggle?: (index: number) => void;
 };
+type MoveReviewStrip = (defineButton: ReactNode, defineHint?: string) => ReactNode;
 
 export type BoardEntryHandle = {
   toggleCoordinateOverlay: () => "opened" | "closed" | false;
@@ -78,6 +79,8 @@ export default function BoardEntry({
   preview,
   previewPlayer,
   definePreview,
+  onDefineStart,
+  renderMoveReviewStrip,
   onChange,
   onSelect,
   onSolve,
@@ -101,6 +104,8 @@ export default function BoardEntry({
   preview: Pick<Move, "tiles"> | null;
   previewPlayer?: Player;
   definePreview?: boolean;
+  onDefineStart?: () => void;
+  renderMoveReviewStrip?: MoveReviewStrip;
   onChange: (game: Game) => void;
   onSelect: () => void;
   onSolve?: () => void;
@@ -203,6 +208,8 @@ export default function BoardEntry({
         preview={ownPlay ? null : preview}
         previewPlayer={previewPlayer}
         definePreview={definePreview}
+        onDefineStart={onDefineStart}
+        renderMoveReviewStrip={renderMoveReviewStrip}
         wordScores={displayBoard ? undefined : wordScores}
         definitionLanguage={displayBoard ? undefined : definitionLanguageForRules(game.template.rules)}
         onSelect={onSelect}
@@ -298,6 +305,8 @@ export function BoardInput({
   preview,
   previewPlayer,
   definePreview,
+  onDefineStart,
+  renderMoveReviewStrip,
   onChange,
   onSelect,
   onSolve,
@@ -330,6 +339,8 @@ export function BoardInput({
   preview?: Pick<Move, "tiles"> | null;
   previewPlayer?: Player;
   definePreview?: boolean;
+  onDefineStart?: () => void;
+  renderMoveReviewStrip?: MoveReviewStrip;
   onChange: (board: BoardState, kind: EditKind, direction: Direction) => void;
   onSelect?: () => void;
   onSolve?: () => void;
@@ -427,6 +438,9 @@ export function BoardInput({
   const canDefine = !!lookupLanguage && definitionBoard.some(Boolean);
   useLayoutEffect(() => setDefining(false), [definitionBoard, phoneLayout, lookupLanguage]);
   useLayoutEffect(() => {
+    if (preview) setDefining(false);
+  }, [preview]);
+  useLayoutEffect(() => {
     if (locating && !defining && document.activeElement !== input.current) focus();
   }, [locating, defining]);
   useEffect(() => {
@@ -460,9 +474,8 @@ export function BoardInput({
           : `Space: blank${skipPlayedTiles ? "" : " · Period: skip"} · ${repeatHint}`
         : "Type to enter";
   const missing = ownPlay && !defining && !locating && missingRackLabel(ownPlay.missing);
-  const status = defining
-    ? `${phoneLayout ? "Tap" : "Click"} a tile in a word`
-    : locating
+  const defineHint = defining ? `${phoneLayout ? "Tap" : "Click"} a tile in a word` : undefined;
+  const status = defineHint ?? (locating
       ? coordinateStatus()
       : readOnly
         ? "Board locked"
@@ -472,7 +485,7 @@ export function BoardInput({
             ? `${cursor} · ${instruction}`
             : ownPlay
               ? `${phoneLayout ? "Tap" : "Click"} a square to enter your play`
-              : "Tap a square and type";
+              : "Tap a square and type");
   const help = <BoardEntryHelp id={helpId} hidden={hideHelp} />;
 
   useImperativeHandle(ref, () => ({
@@ -722,8 +735,11 @@ export function BoardInput({
 
   function toggleDefine() {
     input.current?.blur();
-    setDefining((current) => !current);
+    if (!defining) onDefineStart?.();
+    setDefining(!defining);
   }
+
+  const defineButton = <BoardDefineButton disabled={!canDefine} defining={defining} onClick={toggleDefine} />;
 
   return (
     <div
@@ -885,7 +901,7 @@ export function BoardInput({
           }
         }}
       />
-      <div
+      {renderMoveReviewStrip ? renderMoveReviewStrip(defineButton, defineHint) : <div
         className={`direct-entry-tools${historyControls ? " with-board-history" : ""}`}
       >
         {statusAction}
@@ -923,24 +939,22 @@ export function BoardInput({
             </>
           )}
           {turnActions}
-          {(definitionLanguage || historyControls) && (
-            <BoardDefineButton disabled={!canDefine} defining={defining} onClick={toggleDefine} />
-          )}
+          {(definitionLanguage || historyControls) && defineButton}
           {historyControls}
         </div>
         {turnHint && <div className="board-turn-hint">{turnHint}</div>}
         {!historyControls && help}
-      </div>
+      </div>}
       {historyControls && help}
       {definitions.popup}
     </div>
   );
 }
 
-export function BoardDefineButton({ disabled, defining = false, onClick }: {
+function BoardDefineButton({ disabled, defining, onClick }: {
   disabled: boolean;
-  defining?: boolean;
-  onClick?: () => void;
+  defining: boolean;
+  onClick: () => void;
 }) {
   const label = defining ? "Cancel" : "Define";
   return (
