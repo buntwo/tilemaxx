@@ -1,7 +1,8 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ScreenshotImport from "../../src/components/ScreenshotImport";
+import NewGameDialog from "../../src/components/NewGameDialog";
 import { findBoard } from "../../src/detect-board";
 import { convertHeif } from "../../src/heif";
 import { recognizeBoard } from "../../src/recognize";
@@ -52,6 +53,66 @@ async function setup(
   );
   return { user, onApply, onClose };
 }
+
+test.each([false, true])("New game stages a screenshot before saving (layout only %s)", async (layoutOnly) => {
+  const template = PRESETS[0];
+  const small = { ...template, id: "small", name: "Small board", size: 11, start: 60, premiums: emptyBoard(11) as Premium[] };
+  const board = emptyBoard(template.size);
+  board.splice(template.start, 3, ..."CaT");
+  const premiums = [...template.premiums];
+  premiums[0] = "DW";
+  vi.mocked(recognizeBoard).mockResolvedValue({
+    board, uncertain: [], candidates: 3, premiums: { style: "scrabble-go", squares: premiums },
+  });
+  const onCreate = vi.fn().mockRejectedValueOnce(new Error("Server response lost")).mockResolvedValue(undefined);
+  const user = userEvent.setup();
+  render(<NewGameDialog profileId="profile" profileName="Example" templates={[template, small]}
+    dictionaries={[{ id: "words", name: "Example words", count: 1, description: "", builtin: false }]}
+    opponentSuggestions={[]} phoneLayout={false} online onCreate={onCreate} onClose={vi.fn()} />);
+  const form = within(screen.getByRole("dialog", { name: "New game" }));
+  const opponent = form.getByRole("combobox", { name: "Opponent" });
+  await user.type(opponent, "Example opponent");
+  const openImport = () => user.click(form.getByRole("button", { name: "Import screenshot" }));
+  const importer = () => within(screen.getByRole("dialog", { name: "Import a screenshot" }));
+  await openImport();
+  await user.click(importer().getByRole("button", { name: "Cancel" }));
+  expect(opponent).toHaveProperty("value", "Example opponent");
+  expect(onCreate).not.toHaveBeenCalled();
+
+  await openImport();
+  await user.upload(importer().getByLabelText("Screenshot file"), new File(["fixture"], "board.png", { type: "image/png" }));
+  const read = importer().getByRole("button", { name: "Read board" });
+  await waitFor(() => expect(read).toHaveProperty("disabled", false));
+  await user.click(read);
+  const layout = await importer().findByRole("checkbox", { name: "Import layout only" });
+  expect(layout).toHaveProperty("checked", false);
+  if (layoutOnly) await user.click(layout);
+  await user.click(importer().getByRole("button", { name: "Use this board" }));
+  expect(onCreate).not.toHaveBeenCalled();
+  expect(opponent).toHaveProperty("value", "Example opponent");
+  expect(form.getByRole("checkbox", { name: "Track scores" })).toHaveProperty("checked", layoutOnly);
+  expect(form.getByRole("status").textContent).toContain(layoutOnly ? "layout ready" : "board ready");
+
+  const boardLayout = form.getByRole("combobox", { name: "Board layout" });
+  const create = form.getByRole("button", { name: "Create game" });
+  await user.selectOptions(boardLayout, small.id);
+  expect(create).toHaveProperty("disabled", true);
+  await user.selectOptions(boardLayout, template.id);
+  await user.click(create);
+  await form.findByText("Server response lost");
+  await user.click(create);
+  expect(onCreate).toHaveBeenCalledTimes(2);
+  const input = onCreate.mock.calls[0][0];
+  expect(onCreate.mock.calls[1][0]).toEqual(input);
+  const visiblePremiums = premiums.map((premium, i) => board[i] ? "" : premium);
+  expect(input).toMatchObject({
+    name: "Example opponent", profileId: "profile", dictionaryId: "words",
+    board: layoutOnly ? emptyBoard(template.size) : board,
+    template: { premiums: visiblePremiums }, tags: ["custom-premiums"],
+    scoring: { imported: !layoutOnly }, past: [{ board: emptyBoard(template.size) }],
+  });
+});
+
 test("recognition is a draft until applied; corrections and blanks reach the import", async () => {
   const board = emptyBoard(15);
   board[112] = "C";

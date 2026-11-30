@@ -25,10 +25,12 @@ import { useGameCalculation } from "./GameCalculations";
 
 export default function ScreenshotImport({
   template,
+  forNewGame = false,
   onApply,
   onClose,
 }: {
   template: BoardTemplate;
+  forNewGame?: boolean;
   onApply: (
     board: BoardState,
     premiums?: Premium[],
@@ -50,7 +52,7 @@ export default function ScreenshotImport({
     [selected, setSelected] = useState<number | null>(null);
   const [premiumMode, setPremiumMode] = useState(false);
   const [includePremiums, setIncludePremiums] = useState(false);
-  const [clearBoard, setClearBoard] = useState(true);
+  const [clearBoard, setClearBoard] = useState(!forNewGame);
   const [squares, setSquares] = useState<(Premium | null)[]>([]);
   const [layout, setLayout] = useState<"fixed" | "visible">("visible");
   const [selection, setSelection] = useState<{ index: number }>();
@@ -193,7 +195,7 @@ export default function ScreenshotImport({
     setPremiumMode(false);
     const detected = recognized.premiums;
     setIncludePremiums(!!detected);
-    setClearBoard(true);
+    setClearBoard(!forNewGame);
     setLayout(detected?.fixed ? "fixed" : "visible");
     setSquares(premiumSquares(recognized, !!detected?.fixed));
     setSelection({ index: recognized.uncertain[0] ?? template.start });
@@ -450,7 +452,7 @@ export default function ScreenshotImport({
                 checked={clearBoard}
                 onChange={(event) => setClearBoard(event.target.checked)}
               />
-              Clear board and start score tracking
+              {forNewGame ? "Import layout only" : "Clear board and start score tracking"}
             </label>
           )}
           {includePremiums &&

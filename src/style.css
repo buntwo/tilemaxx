@@ -3404,6 +3404,17 @@ label + label {
   padding-block: 16px 22px;
   background: var(--surface);
 }
+.new-game-import {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-block: 12px 18px;
+}
+.new-game-import p {
+  flex-basis: 100%;
+  font-size: 12px;
+}
 .new-game-details {
   margin-top: 18px;
   font-size: 13px;

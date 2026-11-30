@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ImagePlus } from "lucide-react";
 import { defaultDictionary } from "../../shared/dictionaries";
 import {
   emptyBoard,
@@ -7,6 +7,7 @@ import {
   type Dictionary,
   type Game,
   type Player,
+  type Premium,
 } from "../../shared/model";
 import {
   boardLanguages,
@@ -14,8 +15,10 @@ import {
   type GameLanguage,
 } from "../../shared/presets";
 import { defaultPlatformBoard } from "../premium-palettes";
+import { importBoard } from "../../shared/screenshot";
 import { FirstPlayerSelect, GameDetailFields, readGameDetails } from "./GameDetails";
 import Modal from "./Modal";
+import ScreenshotImport from "./ScreenshotImport";
 
 const wordListsByLanguage: Record<GameLanguage, string> = {
   en: "an English word list",
@@ -24,6 +27,21 @@ const wordListsByLanguage: Record<GameLanguage, string> = {
   fr: "Grammalecte or a French word list",
   it: "an Italian word list",
 };
+
+type NewGameInput = Omit<Game, "id" | "revision" | "updatedAt">;
+type ScreenshotDraft = { board: Game["board"]; premiums?: Premium[]; layoutOnly?: boolean; at: string };
+
+function applyScreenshot(game: NewGameInput, screenshot: ScreenshotDraft): NewGameInput {
+  const { id, revision, updatedAt, ...imported } = importBoard(
+    { ...game, id: "", revision: 0, updatedAt: "" },
+    screenshot.board,
+    screenshot.premiums,
+    screenshot.layoutOnly,
+  );
+  // Keep the creation payload stable if the same save needs to be retried.
+  imported.past[0].at = screenshot.at;
+  return { ...imported, trackScores: game.trackScores };
+}
 
 export default function NewGameDialog({
   profileId,
@@ -45,9 +63,7 @@ export default function NewGameDialog({
   opponentSuggestions: readonly string[];
   phoneLayout: boolean;
   online: boolean;
-  onCreate: (
-    game: Omit<Game, "id" | "revision" | "updatedAt">,
-  ) => Promise<void>;
+  onCreate: (game: NewGameInput) => Promise<void>;
   onClose: () => void;
 }) {
   const [templateId, setTemplateId] = useState("scrabble");
@@ -62,6 +78,8 @@ export default function NewGameDialog({
   const [trackScores, setTrackScores] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [screenshotTemplate, setScreenshotTemplate] = useState<BoardTemplate>();
+  const [screenshot, setScreenshot] = useState<ScreenshotDraft>();
   const templateChosen = useRef(false);
   const submitting = useRef(false);
   const layoutLabelId = useId();
@@ -94,8 +112,10 @@ export default function NewGameDialog({
   const chosen = dictionaryChoices[dictionaryGroup];
   const dictionaryId =
     dictionaries.find(({ id }) => id === chosen)?.id ?? preferred?.id ?? "";
+  const mismatchedScreenshot = !!screenshot && screenshot.board.length !== (template?.size ?? 0) ** 2;
+  const importingPosition = !!screenshot && !screenshot.layoutOnly;
 
-  return (
+  const setup = (
     <Modal
       title="New game"
       className="new-game-modal"
@@ -112,12 +132,12 @@ export default function NewGameDialog({
             setError("That board template was deleted. Choose another board.");
             return;
           }
-          if (!dictionaryId) return;
+          if (!dictionaryId || mismatchedScreenshot) return;
           submitting.current = true;
           setBusy(true);
           setError("");
           try {
-            await onCreate({
+            const input: NewGameInput = {
               profileId,
               ...details,
               ...(solo && { solo: true }),
@@ -130,7 +150,8 @@ export default function NewGameDialog({
               future: [],
               archived: false,
               trackScores,
-            });
+            };
+            await onCreate(screenshot ? applyScreenshot(input, screenshot) : input);
           } catch (error) {
             setError((error as Error).message);
           } finally {
@@ -213,6 +234,24 @@ export default function NewGameDialog({
                 </select>
               </label>
             )}
+            <div className="new-game-import">
+              <button type="button" className="button secondary" aria-haspopup="dialog"
+                disabled={busy || !template} onClick={() => setScreenshotTemplate(template)}>
+                <ImagePlus size={16} aria-hidden="true" />
+                {screenshot ? "Replace screenshot" : "Import screenshot"}
+              </button>
+              {screenshot && (
+                <>
+                  <button type="button" className="text-button" disabled={busy} onClick={() => setScreenshot(undefined)}>
+                    Remove screenshot
+                  </button>
+                  <p className="muted" role="status">
+                    {mismatchedScreenshot ? "Replace or remove the screenshot to use this board size." :
+                      screenshot.layoutOnly ? "Screenshot layout ready." : "Screenshot board ready. Scores start untracked."}
+                  </p>
+                </>
+              )}
+            </div>
             <label>
               <span id={dictionaryLabelId}>Word list</span>
               <select
@@ -251,7 +290,8 @@ export default function NewGameDialog({
             <label className="score-checkbox">
               <input
                 type="checkbox"
-                checked={trackScores}
+                checked={trackScores && !importingPosition}
+                disabled={importingPosition}
                 onChange={(event) =>
                   setTrackScores(event.currentTarget.checked)
                 }
@@ -279,12 +319,28 @@ export default function NewGameDialog({
           >
             Cancel
           </button>
-          <button className="button primary" disabled={busy || !online || !dictionaryId}>
+          <button className="button primary" disabled={busy || !online || !dictionaryId || mismatchedScreenshot}>
             {busy ? "Creating…" : "Create game"}
             <ArrowRight size={16} />
           </button>
         </footer>
       </form>
     </Modal>
+  );
+  return (
+    <>
+      {setup}
+      {screenshotTemplate && (
+        <ScreenshotImport
+          template={screenshotTemplate}
+          forNewGame
+          onClose={() => setScreenshotTemplate(undefined)}
+          onApply={(board, premiums, layoutOnly) => {
+            setScreenshot({ board, premiums, layoutOnly, at: new Date().toISOString() });
+            setScreenshotTemplate(undefined);
+          }}
+        />
+      )}
+    </>
   );
 }
