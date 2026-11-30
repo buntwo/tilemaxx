@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Trophy } from "lucide-react";
 import type { Game, Player, PlayerScore } from "../../shared/model";
 import {
@@ -98,6 +98,20 @@ export function ScorePlayers({
   );
 }
 
+export function ScoreReviewActions({ onReview, children }: {
+  onReview: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="score-actions">
+      <button type="button" className="button secondary" onClick={onReview}>
+        Review game
+      </button>
+      {children}
+    </div>
+  );
+}
+
 export default function GameScores({
   game,
   onToggle,
@@ -106,7 +120,7 @@ export default function GameScores({
   onEditLastOpponentMove,
   onReplay,
   onChange,
-  reviewNavigation,
+  onReview,
 }: {
   game: Game;
   onToggle: (enabled: boolean) => void;
@@ -115,10 +129,7 @@ export default function GameScores({
   onEditLastOpponentMove?: () => void;
   onReplay?: (returnFocus: HTMLButtonElement) => void;
   onChange: (game: Game) => void;
-  reviewNavigation?: {
-    index?: number | null;
-    select: (index: number | null | undefined) => void;
-  };
+  onReview?: (index: number | null) => void;
 }) {
   const { solo } = game;
   const tracking = tracksScores(game);
@@ -148,9 +159,8 @@ export default function GameScores({
     historyKey: string;
   }>();
   const [error, setError] = useState("");
-  const [localReview, setLocalReview] = useState<number | null>();
-  const review = reviewNavigation ? reviewNavigation.index : localReview;
-  const setReview = reviewNavigation?.select ?? setLocalReview;
+  const [review, setReview] = useState<number | null>();
+  const openReview = onReview ?? setReview;
   function openEditor(index?: number) {
     const move = index === undefined ? undefined : history[index];
     setEditor({
@@ -261,14 +271,7 @@ export default function GameScores({
         </p>
       ) : null}
       {!!moves.length && (
-        <div className="score-actions">
-          <button
-            type="button"
-            className="button secondary"
-            onClick={() => setReview(null)}
-          >
-            Review game
-          </button>
+        <ScoreReviewActions onReview={() => openReview(null)}>
           {onEditLastOpponentMove && (
             <button
               type="button"
@@ -278,7 +281,7 @@ export default function GameScores({
               Edit last opponent move
             </button>
           )}
-        </div>
+        </ScoreReviewActions>
       )}
       {!!chartMoves.length && <ScoreChart moves={chartMoves} solo={solo} />}
       <TrackedMoveHistory
@@ -286,7 +289,7 @@ export default function GameScores({
         template={game.template}
         dictionaryId={game.dictionaryId}
         solo={solo}
-        onSelect={(number) => setReview(number - 1)}
+        onSelect={(number) => openReview(number - 1)}
         onEdit={(number) => openEditor(number - 1)}
         onAdd={() => openEditor()}
         onStartReplay={onReplay}

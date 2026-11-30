@@ -97,6 +97,7 @@ import ArchiveStats from "./components/ArchiveStats";
 import SyncConflictMenu from "./components/SyncConflictMenu";
 import GameScoreBadge from "./components/GameScoreBadge";
 import GameScores from "./components/GameScores";
+import TurnReview from "./components/TurnReview";
 import GameOptions from "./components/GameOptions";
 import EndGameDialog from "./components/EndGameDialog";
 import { useBoardTurnActions } from "./components/BoardTurnActions";
@@ -736,9 +737,12 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   }
   function selectReview(index: number | null | undefined) {
     const review = index == null ? index : index + 1;
-    const next = { ...route, gameId, move: undefined, review };
+    const next = { ...route, gameId, review };
     if (review === undefined) closeOverlay(next);
-    else navigate(next);
+    else {
+      gameReplay.pause();
+      navigate(next);
+    }
   }
   function openDialog(next: Dialog) {
     setError("");
@@ -1008,10 +1012,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   );
   const gameScores = savedGame && (
     <GameScores
-      reviewNavigation={{
-        index: route.review == null ? route.review : route.review - 1,
-        select: selectReview,
-      }}
+      onReview={selectReview}
       key={savedGame.id}
       game={savedGame}
       onToggle={(enabled) => update(setScoreTracking(savedGame, enabled))}
@@ -1818,6 +1819,17 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   solo={game.solo}
                   finalScoring={!historical ? (savedGame?.archivedState ?? savedGame)?.scoring : undefined}
                   finalOutcome={!historical ? gameFinish.score?.outcome : undefined}
+                  onReview={() => selectReview(null)}
+                />
+              )}
+              {savedGame && route.review !== undefined && (
+                <TurnReview
+                  key={savedGame.id}
+                  game={savedGame}
+                  replayFrames={replay?.frames}
+                  index={route.review === null ? null : route.review - 1}
+                  onSelect={selectReview}
+                  onClose={() => selectReview(undefined)}
                 />
               )}
             </div>

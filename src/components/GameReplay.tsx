@@ -19,7 +19,7 @@ import { PLAYER_PROFILES, PLAYER_PROFILE_LABELS } from "../../shared/player-prof
 import { OPPONENT_SIMULATED_STYLES, SIMULATED_STYLE_LABELS, SOLO_SIMULATED_STYLES } from "../../shared/simulated-styles";
 import type { useReplayStyleAnalysis } from "../useReplayStyleAnalysis";
 import ReplayMoveExplanation from "./ReplayMoveExplanation";
-import { ScorePlayers } from "./GameScores";
+import { ScorePlayers, ScoreReviewActions } from "./GameScores";
 import MoveWord from "./MoveWord";
 import ScoreChart from "./ScoreChart";
 import { RackTileFace } from "./TileFace";
@@ -321,6 +321,7 @@ export function ReplayScores({
   finalScoring,
   finalOutcome,
   seek,
+  onReview,
 }: {
   frames: readonly ReplayFrame[];
   scoreStart: number;
@@ -330,6 +331,7 @@ export function ReplayScores({
   finalScoring?: GameScoring;
   finalOutcome?: GameScoreSummary["outcome"];
   seek: (index: number) => void;
+  onReview: () => void;
 }) {
   const moves = useMemo(
     () => scoreHistoryMoves(
@@ -376,6 +378,7 @@ export function ReplayScores({
         turn={turn}
         winner={winner}
       />
+      {!!moves.length && <ScoreReviewActions onReview={onReview} />}
       <ScoreChart
         moves={chartMoves}
         solo={solo}

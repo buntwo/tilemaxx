@@ -69,7 +69,7 @@ function readRoute(): Route {
     gameId,
     profileId: params.get("profile") || undefined,
     move,
-    review: gameId && move === undefined ? review : undefined,
+    review: gameId ? review : undefined,
     sort: workspace === "archive" && sort === "opponent" ? sort : undefined,
     activeSort: workspace === "active" && (sort === "opponent" || sort === "date" || sort === "turn") ? sort : undefined,
     archiveQuery: workspace === "archive" ? params.get("q") || undefined : undefined,
@@ -90,7 +90,7 @@ function readRoute(): Route {
 export function routeHref({ workspace, gameId, profileId, move, review, sort, activeSort, archiveQuery, archiveTag, stats, template, tool, guide, wordList }: Route) {
   const params = new URLSearchParams();
   if (gameId && move !== undefined) params.set("move", String(move));
-  else if (gameId && review !== undefined) params.set("review", review === null ? "game" : String(review));
+  if (gameId && review !== undefined) params.set("review", review === null ? "game" : String(review));
   if (!gameId && profileId) params.set("profile", profileId);
   if (sort) params.set("sort", sort);
   if (workspace === "active" && activeSort) params.set("sort", activeSort);

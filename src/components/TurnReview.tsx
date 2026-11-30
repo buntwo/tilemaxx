@@ -1,6 +1,7 @@
 import { moveLocation, trackedTurnLabel } from "../../shared/notation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { scorePlacement } from "../../shared/game-scoring";
+import type { ReplayFrame } from "../../shared/game-replay";
 import {
   isBingo,
   type BingoRules,
@@ -33,16 +34,24 @@ const noPolicyTurns: ReturnType<typeof reviewTurns> = [];
 
 export default function TurnReview({
   game,
+  replayFrames,
   index: selected,
   onSelect,
   onClose,
 }: {
   game: Game;
+  replayFrames?: readonly ReplayFrame[];
   index: number | null;
   onSelect: (index: number | null) => void;
   onClose: () => void;
 }) {
-  const turns = useMemo(() => reviewTurns(game), [game]);
+  const turns = useMemo(() => replayFrames
+    ? replayFrames.flatMap(({ move, position, template }, number) => move ? [{
+      move,
+      index: number - 1,
+      position: position && { ...position, dictionaryId: game.dictionaryId, premiums: template.premiums },
+    }] : [])
+    : reviewTurns(game), [game, replayFrames]);
   const [policyPlayer, setPolicyPlayer] = useState<Player>(
     () =>
       (selected === null ? undefined : turns[selected]?.move.player) ??

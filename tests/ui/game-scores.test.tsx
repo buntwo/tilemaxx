@@ -119,7 +119,7 @@ test("an archive's final stats use the saved finish and replay stats use recorde
   const timeline = gameReplayTimeline(game);
   const seek = vi.fn();
   const { rerender } = render(
-    <ReplayScores {...timeline} sourceGame={game} index={3} finalScoring={scoring} finalOutcome={summarizeGameScore(game)?.outcome} seek={seek} />,
+    <ReplayScores {...timeline} sourceGame={game} index={3} finalScoring={scoring} finalOutcome={summarizeGameScore(game)?.outcome} onReview={vi.fn()} seek={seek} />,
   );
   const panel = within(screen.getByRole("region", { name: "Game scores" }));
   expect(panel.getByText("106")).toBeTruthy();
@@ -129,7 +129,7 @@ test("an archive's final stats use the saved finish and replay stats use recorde
   expect(panel.getByText("Best 70 · 1 bingo")).toBeTruthy();
   expect(panel.getByRole("img", { name: "You won" })).toBeTruthy();
 
-  rerender(<ReplayScores {...timeline} sourceGame={game} index={1} seek={seek} />);
+  rerender(<ReplayScores {...timeline} sourceGame={game} index={1} onReview={vi.fn()} seek={seek} />);
   expect(panel.getByText("1 move · Avg 24.0")).toBeTruthy();
   expect(panel.getByText("Best 24 · 0 bingos")).toBeTruthy();
   expect(panel.getByText("0 moves · Avg —")).toBeTruthy();
@@ -179,7 +179,7 @@ test.each(["live", "archive"])("%s history shows crosses and opens the points br
   const live = recordOpponentPlay(game, null);
   if (view === "archive") {
     const archive = archiveGame(live);
-    render(<ReplayScores {...gameReplayTimeline(archive)} sourceGame={archive} index={2} seek={vi.fn()} />);
+    render(<ReplayScores {...gameReplayTimeline(archive)} sourceGame={archive} index={2} onReview={vi.fn()} seek={vi.fn()} />);
   } else show(live);
   const details = screen.getByText("Tracked move history").closest("details")!;
   details.open = true;
@@ -585,7 +585,7 @@ test("the score chart starts over after a scoring reset and keeps the saved move
     onCorrection={vi.fn()} onChange={vi.fn()} />);
   expect(screen.queryByRole("figure", { name: "Score by move" })).toBeNull();
 
-  rerender(<ReplayScores {...gameReplayTimeline(game)} sourceGame={game} index={2} seek={vi.fn()} />);
+  rerender(<ReplayScores {...gameReplayTimeline(game)} sourceGame={game} index={2} onReview={vi.fn()} seek={vi.fn()} />);
   const details = screen.getByText("Tracked move history").closest("details")!;
   details.open = true;
   fireEvent(details, new Event("toggle"));

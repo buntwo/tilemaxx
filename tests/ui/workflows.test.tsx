@@ -14,6 +14,7 @@ import { version } from "../../version.json";
 import App from "../../src/App";
 import OptimalExchange from "../../src/components/OptimalExchange";
 import { GameStore, store } from "../../src/store";
+import { archiveForReview } from "../../shared/archive-history";
 import { BoardEditHistory } from "../../shared/board-entry";
 import { emptyScoring, playTrackedMove, recordBoardlessTurn, recordOpponentPlay } from "../../shared/game-scoring";
 import { summarizeGame } from "../../shared/game-index";
@@ -2770,6 +2771,59 @@ test("archived replay updates the move link without adding browser history entri
   history.forward();
   await screen.findByRole("button", { name: "Preview recorded move CAT" });
   expect(location.pathname + location.search).toBe("/games/archived-replay?move=1");
+});
+
+test("archived game review analyzes recovered placements without leaving replay", async () => {
+  const requests: Extract<PracticeRequest, { kind: "opponent-policy" | "opponent-policy-timeline" }>[] = [];
+  vi.stubGlobal("Worker", class extends SolverWorker {
+    postMessage(request: SolverRequest | PracticeRequest) {
+      if (request.kind === "opponent-policy" || request.kind === "opponent-policy-timeline")
+        requests.push(request);
+      else if ("id" in request) super.postMessage(request);
+    }
+  });
+  const live = replayFixture();
+  const [first, second] = live.trackedMoves!;
+  const archive = archiveForReview({
+    ...live, past: [], future: [], trackedMoves: [first, { ...second, review: undefined }],
+  });
+  expect(archive.archivedState?.replayRecovery?.[1]?.position).toBeTruthy();
+  remote.games[0] = archive;
+  history.replaceState(null, "", "/games/g");
+  const user = await start(390);
+  const scores = () => within(screen.getByRole("region", { name: "Game scores" }));
+  const overview = () => within(screen.getByRole("dialog", { name: "Review game" }));
+
+  await user.click(scores().getByRole("button", { name: "Review game" }));
+  expect(location.search).toBe("?review=game");
+  await user.click(overview().getByRole("button", { name: "Your plays" }));
+  expect(overview().getByRole("table", { name: "Your moves by turn" })).toBeTruthy();
+  await user.click(overview().getByRole("button", { name: "Opponent plays" }));
+  await user.click(overview().getByRole("button", { name: "Analyze all opponent turns" }));
+  expect(requests[0]).toMatchObject({
+    kind: "opponent-policy-timeline",
+    turns: [{ dictionaryId: archive.dictionaryId, input: { word: "ART", position: {
+      board: second.review!.board, tiles: second.review!.tiles,
+    } } }],
+  });
+  await user.click(overview().getByRole("button", { name: "Close dialog" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  const slider = screen.getByRole("slider", { name: "Replay moves" });
+  fireEvent.change(slider, { target: { value: "1" } });
+  await user.click(scores().getByRole("button", { name: "Review game" }));
+  expect(location.search).toBe("?move=1&review=game");
+  await user.click(overview().getByRole("button", { name: "2 · ART" }));
+  expect(location.search).toBe("?move=1&review=2");
+  const detail = within(screen.getByRole("dialog", { name: /^Review move 2/ }));
+  await user.click(detail.getByRole("button", { name: "Analyze policy fit" }));
+  expect(requests[1]).toMatchObject({
+    kind: "opponent-policy", input: { word: "ART", position: { board: second.review!.board, tiles: second.review!.tiles } },
+  });
+  await user.click(detail.getByRole("button", { name: "Close dialog" }));
+  await waitFor(() => expect(location.search).toBe("?move=1"));
+  expect(slider).toHaveProperty("value", "1");
+  expect(current()).toEqual(archive);
 });
 
 test("archive and sidebar links restore selections and the archive search", async () => {
