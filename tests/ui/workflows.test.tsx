@@ -5452,8 +5452,10 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   expect(
     names().map((name) => name?.match(/^(Zoe|Saved match|Alex)/)?.[0]),
   ).toEqual(["Alex", "Saved match", "Zoe"]);
+  expect(archived().queryByRole("button", { name: /^Edit game/ })).toBeNull();
+  await user.click(archived().getByRole("button", { name: /^Saved match/ }));
   await user.click(
-    archived().getByRole("button", { name: "Edit game with Saved match" }),
+    (await openGameOptions(user)).getByRole("button", { name: "Edit game details" }),
   );
   const edit = within(screen.getByRole("dialog"));
   await user.clear(edit.getByLabelText("Opponent"));
@@ -5471,8 +5473,6 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
     target: { value: "2026-06-01" },
   });
   await user.click(edit.getByRole("button", { name: "Save details" }));
-  await user.selectOptions(archived().getByLabelText("Sort by"), "date");
-  expect(names()[0]).toBe("SamClub night · Test words · Jun 1, 2026");
   await store.flush();
   expect(remote.games.find((g) => g.id === "archived")).toMatchObject({
     name: "Sam",
@@ -5482,7 +5482,7 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
     notes: "Review the endgame.",
   });
   await user.click(
-    archived().getByRole("button", { name: "Edit game with Sam" }),
+    (await openGameOptions(user)).getByRole("button", { name: "Edit game details" }),
   );
   const reopened = within(await screen.findByRole("dialog"));
   const platformPicker = await reopened.findByRole("combobox", {
@@ -5497,6 +5497,9 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   await user.selectOptions(platformPicker, "other");
   expect(customPlatform()).toHaveProperty("value", "Club night");
   await user.click(reopened.getByRole("button", { name: "Close dialog" }));
+  await user.click(navLink("Archived games"));
+  await user.selectOptions(archived().getByLabelText("Sort by"), "date");
+  expect(names()[0]).toBe("SamClub night · Test words · Jun 1, 2026");
   await user.click(
     archived().getByRole("button", { name: /Sam.*Club night.*2026/ }),
   );
@@ -5620,12 +5623,15 @@ test("game tags can be edited and filtered in the active and archived game lists
 
 test("the Active games sidebar links open the board and the active list separately", async () => {
   Object.assign(remote.games[0], { firstPlayer: "opponent", tags: ["Club Night"] });
+  const pat = { ...game(), id: "your-turn", name: "Pat", rack: "CAT", tags: ["Club Night", "Practice"] };
+  const exchange = recordBoardlessTurn(pat, "you", { kind: "exchange", slots: [0] });
+  const pass = recordBoardlessTurn(game(), "you", { kind: "pass" });
   remote.games.push(
-    { ...game(), id: "your-turn", name: "Pat", firstPlayer: "you", tags: ["Club Night", "Practice"] },
+    recordBoardlessTurn(exchange, "opponent", { kind: "pass" }),
     { ...game(), id: "solo", name: "Solo practice", solo: true },
     {
-      ...game(), id: "finished", name: "Finished match",
-      scoring: { ...emptyScoring(), end: { manual: true, endedOn: "2026-11-29" } },
+      ...pass, id: "finished", name: "Finished match",
+      scoring: { ...pass.scoring!, end: { manual: true, endedOn: "2026-11-29" } },
     },
     { ...game(), id: "archived", name: "Archived match", archived: true },
   );
@@ -5640,8 +5646,11 @@ test("the Active games sidebar links open the board and the active list separate
   expect(boardLink.getAttribute("aria-current")).toBeNull();
   expect(list().getByLabelText("Active game count").textContent).toBe("4");
   expect(list().getByText("Opponent’s turn")).toBeTruthy();
+  expect(within(list().getByRole("button", { name: /^First game/ })).getByText("Move 1")).toBeTruthy();
   expect(list().getByText("Solo game", { exact: true })).toBeTruthy();
   expect(list().getByText("Finished", { exact: true })).toBeTruthy();
+  expect(list().getByText("Final move 1", { exact: true })).toBeTruthy();
+  expect(list().queryByRole("button", { name: /^Edit game/ })).toBeNull();
   expect(list().queryByRole("button", { name: /^Archived match/ })).toBeNull();
   await user.selectOptions(list().getByLabelText("Sort by"), "turn");
   expect(new URLSearchParams(location.search).get("sort")).toBe("turn");
@@ -5652,20 +5661,15 @@ test("the Active games sidebar links open the board and the active list separate
   expect(list().getByLabelText("Active game count").textContent).toBe("1 / 4");
   expect(new URLSearchParams(location.search).get("tag")).toBeNull();
 
-  await user.click(list().getByRole("button", { name: "Edit game with Pat" }));
-  const options = within(await screen.findByRole("dialog", { name: "Edit game details" }));
-  const opponent = await options.findByLabelText("Opponent");
-  await user.clear(opponent);
-  await user.type(opponent, "Pat Lee");
-  await user.click(options.getByRole("button", { name: "Save details" }));
   expect(list().getByText("Your turn")).toBeTruthy();
-  await user.click(list().getByRole("button", { name: /^Pat Lee/ }));
-  await screen.findByRole("heading", { name: "Pat Lee" });
+  expect(list().getByText("Move 3", { exact: true })).toBeTruthy();
+  await user.click(list().getByRole("button", { name: /^Pat/ }));
+  await screen.findByRole("heading", { name: "Pat" });
   window.history.back();
   await screen.findByRole("region", { name: "Active games" });
   expect(list().getByLabelText("Filter by tag")).toHaveProperty("value", "prac");
   await user.click(list().getByRole("button", { name: "Back to board" }));
-  expect(screen.getByRole("heading", { name: "Pat Lee" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Pat" })).toBeTruthy();
 });
 
 test("the game header, picker, and archive mark incomplete move histories", async () => {

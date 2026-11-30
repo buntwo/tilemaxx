@@ -647,14 +647,22 @@ label + label {
   --active-games-nav-size: 40px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--active-games-nav-size);
-  gap: 3px;
+  border-radius: 6px;
+  color: var(--muted);
 }
 .sidebar-overlay .active-games-nav { --active-games-nav-size: 44px; }
-.active-games-nav > .nav-link { min-height: var(--active-games-nav-size); }
+.active-games-nav:is(:hover, :focus-within, :has(> [aria-current="page"])) {
+  color: var(--primary);
+  background: var(--soft);
+}
+.active-games-nav > .nav-link {
+  min-height: var(--active-games-nav-size);
+  color: inherit;
+  background: transparent;
+}
 .active-games-list-link {
   justify-content: center;
   padding: 0;
-  border: 1px solid var(--line);
 }
 .sidebar-divider {
   border-top: 1px solid var(--line);
@@ -4048,15 +4056,10 @@ label + label {
   margin: 0;
   padding: 0;
 }
-.game-list-rows li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-bottom: 1px solid var(--line);
-}
+.game-list-rows > li { border-bottom: 1px solid var(--line); }
 .game-list-open {
   display: flex;
-  flex: 1;
+  width: 100%;
   min-width: 0;
   align-items: center;
   justify-content: space-between;
@@ -4109,7 +4112,7 @@ label + label {
 }
 .game-picker-option[data-selected] .game-tag { background: var(--surface); }
 .game-tag-overflow { font-variant-numeric: tabular-nums; }
-.game-list-turn { font-weight: 650; }
+.game-list-move { white-space: nowrap; }
 .game-list-turn[data-turn="you"] { color: var(--value-good); }
 .game-list-turn[data-turn="opponent"] { color: var(--value-bad); }
 .phone-layout .game-list-open:has(.game-title-score) .game-list-arrow {

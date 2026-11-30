@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { ArrowLeft, ArrowRight, Pencil } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
 import { gameTagsMatch } from "../../shared/game-tags";
 import type { Dictionary } from "../../shared/model";
@@ -36,7 +36,6 @@ export default function GameList({
   sort,
   onSort,
   onOpen,
-  onEdit,
   onBack,
 }: {
   archived: boolean;
@@ -51,7 +50,6 @@ export default function GameList({
   sort: GameListSort;
   onSort: (sort: GameListSort) => void;
   onOpen: (id: string) => void;
-  onEdit: (id: string) => void;
   onBack: () => void;
 }) {
   const dictionaryNames = new Map(dictionaries.map(({ id, name }) => [id, name]));
@@ -157,6 +155,9 @@ export default function GameList({
                                 {turnLabels[game.turnStatus ?? (game.solo ? "solo" : "unknown")]}
                               </span>
                               {" · "}
+                              {game.moveNumber != null && (
+                                <><span className="game-list-move">{game.turnStatus === "finished" ? "Final move" : "Move"} {game.moveNumber}</span>{" · "}</>
+                              )}
                             </>
                           )}
                           <GameMetadata
@@ -172,14 +173,6 @@ export default function GameList({
                       </span>
                       {game.score && <GameScoreBadge score={game.score} />}
                       <ArrowRight className="game-list-arrow" size={16} />
-                    </button>
-                    <button
-                      className="icon-button"
-                      aria-label={game.solo ? `Edit ${game.name}` : `Edit game with ${game.name}`}
-                      title="Edit game details"
-                      onClick={() => onEdit(game.id)}
-                    >
-                      <Pencil size={16} />
                     </button>
                   </li>
                 ))}

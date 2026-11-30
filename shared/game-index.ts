@@ -7,6 +7,7 @@ import {
   type Game,
   type GameOutcome,
   type PlayerScore,
+  type TrackedMove,
 } from "./model";
 import {
   currentScoreStart,
@@ -60,6 +61,7 @@ export type GameSummary = Pick<
   fullMoveHistory: boolean;
   score: GameScoreSummary | null;
   turnStatus?: "you" | "opponent" | "finished" | "solo" | "unknown";
+  moveNumber?: number | null;
 };
 
 export type GameIndex = Omit<AppState, "games"> & { games: GameSummary[] };
@@ -92,14 +94,13 @@ export function recentOpponentNames(
     .map(({ name }) => name);
 }
 
-function hasFullMoveHistory(position: Game): boolean {
+function hasFullMoveHistory(position: Game, history: readonly TrackedMove[]): boolean {
   const { scoring } = position;
   if (scoring?.imported) return false;
   // Pending opponent tiles do not belong to the recorded position yet.
   const board = !position.archived && !position.solo && tracksScores(position)
     ? scoring?.pendingBase ?? position.board
     : position.board;
-  const history = trackedMoveHistory(position);
   const count = scoring
     ? scoring.you.moves + scoring.opponent.moves
     : history.length;
@@ -172,12 +173,16 @@ export function summarizeGame(game: Game): GameSummary {
   const archivePosition = archived ? restoreArchivedGame(game) : game;
   const end = archivePosition.scoring?.end ?? scoring?.end;
   const endedOn = end?.endedOn;
+  const history = trackedMoveHistory(archivePosition);
   // Older games may only have a date. Their final recorded move approximates
   // the finish without using a save time that edits or imports can change.
   const archiveSortTime = archived
-    ? Date.parse(end?.endedAt ?? trackedMoveHistory(archivePosition).at(-1)?.at ?? "")
+    ? Date.parse(end?.endedAt ?? history.at(-1)?.at ?? "")
     : NaN;
-  const fullMoveHistory = hasFullMoveHistory(archivePosition);
+  const fullMoveHistory = hasFullMoveHistory(archivePosition, history);
+  const moveNumber = fullMoveHistory && !scoring?.incomplete
+    ? (end ? history.length || null : history.length + 1)
+    : null;
   return {
     id,
     profileId,
@@ -198,6 +203,7 @@ export function summarizeGame(game: Game): GameSummary {
     }),
     ...(!archived && {
       turnStatus: end ? "finished" : game.solo ? "solo" : nextPlayerToMove(game) ?? "unknown",
+      moveNumber,
     }),
     fullMoveHistory,
     score: !archived || scoring ? summarizeGameScore(game, scoring) : null,

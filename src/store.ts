@@ -84,7 +84,6 @@ export class GameStore {
   private confirmedSummaries = new Map<string, GameSummary>();
   private gameRequests = new Set<string>();
   private openGameId?: string;
-  private editGameId?: string;
   private lastCachedGame?: Game;
   private recentGames = new Set<string>();
   private lastCachedIndex?: string;
@@ -177,9 +176,8 @@ export class GameStore {
     this.confirmedSummaries.set(game.id, summarizeGame(game));
     return true;
   }
-  watchGames(openGameId?: string, editGameId?: string) {
+  watchGame(openGameId?: string) {
     this.openGameId = openGameId;
-    this.editGameId = editGameId;
     const games = this.snapshot.games;
     if (openGameId && this.confirmedGames.has(openGameId))
       this.rememberOpenedGame(openGameId);
@@ -190,7 +188,7 @@ export class GameStore {
         (this.cacheError || !!this.undurableDrafts.size)
     )
       this.emit();
-    this.loadWatchedGames();
+    this.loadOpenGame();
   }
   private rememberOpenedGame(id: string) {
     this.recentGames.delete(id);
@@ -200,7 +198,6 @@ export class GameStore {
     this.recentGames.delete(oldest);
     if (
       oldest === this.openGameId ||
-      oldest === this.editGameId ||
       this.drafts.has(oldest)
     )
       return;
@@ -208,9 +205,8 @@ export class GameStore {
     const { [oldest]: _game, ...games } = this.snapshot.games;
     this.snapshot.games = games;
   }
-  private loadWatchedGames() {
-    for (const id of new Set([this.openGameId, this.editGameId]))
-      if (id) void this.loadGame(id);
+  private loadOpenGame() {
+    if (this.openGameId) void this.loadGame(this.openGameId);
   }
   getGameForOffline = (id: string, signal: AbortSignal) => {
     const game = this.confirmedGames.get(id);
@@ -301,7 +297,7 @@ export class GameStore {
       if (
         stale &&
         retryIfStale &&
-        (id === this.openGameId || id === this.editGameId)
+        id === this.openGameId
       )
         await this.loadGame(id, false);
     }
@@ -362,7 +358,7 @@ export class GameStore {
     }
     if (
       !this.drafts.has(id) &&
-      (id === this.openGameId || id === this.editGameId)
+      id === this.openGameId
     )
       void this.loadGame(id);
   }
@@ -498,7 +494,7 @@ export class GameStore {
         this.persist();
         this.emit();
       }
-      this.loadWatchedGames();
+      this.loadOpenGame();
       void this.flush();
     } catch (error) {
       this.snapshot = {

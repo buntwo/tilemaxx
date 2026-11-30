@@ -543,7 +543,7 @@ test("polling notices version changes without changing the cached game index", a
   }
 });
 
-test("polling only loads full histories for watched games with a new revision", async () => {
+test("polling only loads the open game's full history on a new revision", async () => {
   const { client, game, cleanup } = setup();
   try {
     const other = {
@@ -568,14 +568,14 @@ test("polling only loads full histories for watched games with a new revision", 
     await client.refresh();
     assert.deepEqual(calls, ["/api/state/index"]);
     assert.equal(client.snapshot.games.other, undefined);
-    client.watchGames(game.id);
+    client.watchGame(game.id);
     await client.loadGame(game.id);
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(client.snapshot.games.g.rack, "CAT");
     await client.refresh();
     assert.equal(calls.filter((url) => url === "/api/games/g").length, 1);
 
-    client.watchGames(undefined, other.id);
+    client.watchGame(other.id);
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(client.getSnapshot().games.other?.rack, "DOG");
     assert.equal(calls.filter((url) => url === "/api/games/other").length, 1);
@@ -600,7 +600,7 @@ test("a watched game retries a stale response and does not resurrect after delet
         : response(latest);
     };
     await client.refresh();
-    client.watchGames(game.id);
+    client.watchGame(game.id);
     index = { ...index, games: [summarizeGame(latest)] };
     await client.refresh();
     delayed = false;

@@ -4,6 +4,7 @@ import { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ImagePlus,
   ArrowRight,
+  ArrowUpRight,
   ChartNoAxesCombined,
   CircleArrowUp,
   BookOpen,
@@ -17,7 +18,6 @@ import {
   Home,
   Info,
   Keyboard,
-  List,
   ListChecks,
   LoaderCircle,
   Map,
@@ -333,7 +333,6 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     if (viewingGameList) gameListFilter.current?.focus();
     else gamePicker.current?.focusSearch();
   }, [viewingGameList, workspace]);
-  const [listEditId, setListEditId] = useState<string>();
   const importBase = useRef<Game | null>(null);
   const linkedGame = route.gameId ? data?.games.find((game) => game.id === route.gameId) : undefined;
   const profile = data?.profiles.find((p) => p.id === (linkedGame?.profileId ?? route.profileId ?? preferredProfile))
@@ -371,20 +370,10 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const game = gameReplay.position ?? savedGame;
   const squareFilter = useMoveSquareFilter(workspace === "games" ? game : undefined);
   const editProfile = data?.profiles.find((p) => p.id === editProfileId);
-  const editingListGame =
-    dialog === "rename" && listEditId
-      ? data?.games.find(
-          (g) => g.id === listEditId && g.profileId === profileId,
-        )
-      : undefined;
-  const editGame = listEditId
-    ? editingListGame && state.games[editingListGame.id]
-    : savedGame;
   const openId = workspace === "games" ? selectedGame?.id : undefined;
-  const editId = editingListGame?.id;
   useEffect(() => {
-    store.watchGames(openId, editId);
-  }, [openId, editId]);
+    store.watchGame(openId);
+  }, [openId]);
   const signature = game ? positionSignature(game) : "";
   const gameOver = !!game?.scoring?.end && !game.archived;
   const compactGame = workspace === "games" && !narrowLayout;
@@ -758,7 +747,6 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     setSidebarDrawerOpen(false);
     if (next === "manage") gameReplay.pause();
     if (next === "screenshot") importBase.current = savedGame ?? null;
-    if (next === "rename") setListEditId(undefined);
     if (next === "profile") setFormName("");
     if (next === "rename-profile" && profile) {
       setEditProfileId(profile.id);
@@ -1206,7 +1194,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
             aria-current={workspace === "active" ? "page" : undefined}
             onClick={(event) => followRoute(event, () => showWorkspace("active"))}
           >
-            <List size={18} aria-hidden="true" />
+            <ArrowUpRight size={18} aria-hidden="true" />
           </a>
         </div>
         {workspaceLinks.map(([section, label, Icon]) => (
@@ -1470,10 +1458,6 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
               else navigate({ ...route, profileId, activeSort: sort === "order" ? undefined : sort });
             }}
             onOpen={chooseGame}
-            onEdit={(id) => {
-              setListEditId(id);
-              setDialog("rename");
-            }}
             onBack={openActiveGame}
           />
         ) : workspace === "stats" ? (
@@ -2066,29 +2050,20 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           </form>
         </Modal>
       )}
-      {dialog === "rename" && (editGame || editingListGame) && (
+      {dialog === "rename" && savedGame && (
         <Modal title="Edit game details" onClose={() => setDialog(null)}>
-          {editGame ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                updateSavedGame({ ...editGame, ...readGameDetails(e.currentTarget, editGame.solo) });
-                setDialog(null);
-              }}
-            >
-              <GameDetailFields key={editGame.id} game={editGame} />
-              <footer className="modal-footer">
-                <button className="button primary">Save details</button>
-              </footer>
-            </form>
-          ) : (
-            editingListGame && (
-              <GameLoadStatus
-                id={editingListGame.id}
-                error={state.loadErrors[editingListGame.id]}
-              />
-            )
-          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateSavedGame({ ...savedGame, ...readGameDetails(e.currentTarget, savedGame.solo) });
+              setDialog(null);
+            }}
+          >
+            <GameDetailFields key={savedGame.id} game={savedGame} />
+            <footer className="modal-footer">
+              <button className="button primary">Save details</button>
+            </footer>
+          </form>
         </Modal>
       )}
       {dialog === "board-help" && game && (
