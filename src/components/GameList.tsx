@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
 import { gameTagsMatch } from "../../shared/game-tags";
 import type { Dictionary } from "../../shared/model";
@@ -22,6 +22,28 @@ const turnLabels: Record<NonNullable<GameSummary["turnStatus"]>, string> = {
   solo: "Solo game",
   unknown: "Turn unknown",
 };
+
+function describeGameMoves(game: GameSummary) {
+  if (!game.archived) {
+    if (game.moveNumber == null) return;
+    return `${game.turnStatus === "finished" ? "Final move" : "Move"} ${game.moveNumber}`;
+  }
+  const moves = game.archiveMoves;
+  if (!moves || (!moves.complete && !moves.count)) return "Moves unknown";
+  const noun = moves.count === 1 ? "move" : "moves";
+  return `${moves.count.toLocaleString()} ${moves.complete ? noun : `recorded ${noun}`}`;
+}
+
+function GameListValues({ game }: { game: GameSummary }) {
+  const moves = describeGameMoves(game);
+  if (!moves && !game.score) return null;
+  return (
+    <span className="game-list-values">
+      {moves && <span className="game-list-move">{moves}</span>}
+      <GameScoreBadge score={game.score} />
+    </span>
+  );
+}
 
 export default function GameList({
   archived,
@@ -155,9 +177,6 @@ export default function GameList({
                                 {turnLabels[game.turnStatus ?? (game.solo ? "solo" : "unknown")]}
                               </span>
                               {" · "}
-                              {game.moveNumber != null && (
-                                <><span className="game-list-move">{game.turnStatus === "finished" ? "Final move" : "Move"} {game.moveNumber}</span>{" · "}</>
-                              )}
                             </>
                           )}
                           <GameMetadata
@@ -171,8 +190,7 @@ export default function GameList({
                         </small>
                         <GameTagBadges tags={game.tags} />
                       </span>
-                      {game.score && <GameScoreBadge score={game.score} />}
-                      <ArrowRight className="game-list-arrow" size={16} />
+                      <GameListValues game={game} />
                     </button>
                   </li>
                 ))}

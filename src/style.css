@@ -4112,12 +4112,20 @@ label + label {
 }
 .game-picker-option[data-selected] .game-tag { background: var(--surface); }
 .game-tag-overflow { font-variant-numeric: tabular-nums; }
-.game-list-move { white-space: nowrap; }
+.game-list-values {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+.game-list-move {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .game-list-turn[data-turn="you"] { color: var(--value-good); }
 .game-list-turn[data-turn="opponent"] { color: var(--value-bad); }
-.phone-layout .game-list-open:has(.game-title-score) .game-list-arrow {
-  display: none;
-}
 .phone-layout :is(.archive-view, .game-list-view) > .workspace-heading {
   gap: 6px;
 }
@@ -4161,13 +4169,14 @@ label + label {
   grid-column: 2 / -1;
   grid-row: 3;
 }
-.phone-layout .game-list-open .game-title-score {
+.phone-layout .game-list-values {
   grid-column: 3;
   grid-row: 2;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
 }
-.phone-layout .game-list-open .game-list-arrow {
-  display: none;
-}
+.phone-layout .game-list-values .game-title-score { order: -1; }
 @media (max-width: 350px) {
   .phone-layout .game-list-open .game-picker-label > small {
     grid-column: 2 / -1;
@@ -4175,10 +4184,10 @@ label + label {
   .phone-layout .game-list-open .game-tags {
     grid-row: 4;
   }
-  .phone-layout .game-list-open .game-title-score {
+  .phone-layout .game-list-values {
     grid-column: 2 / -1;
     grid-row: 3;
-    justify-self: start;
+    justify-self: end;
   }
   .phone-layout .game-list-open .board-thumbnail {
     grid-row: 1 / span 3;

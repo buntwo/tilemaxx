@@ -192,6 +192,7 @@ export function createStore(directory: string, root: string) {
             OR json_type(summaries.data, '$.moveNumber') IS NULL))
       OR (json_extract(summaries.data, '$.archived') = 1
           AND (json_type(summaries.data, '$.archiveStats') IS NULL
+            OR json_type(summaries.data, '$.archiveMoves') IS NULL
             OR json_type(summaries.data, '$.endedAt') IS NULL
             OR json_type(summaries.data, '$.archiveSortTime') IS NULL))`;
   const staleSummaryJoin = `

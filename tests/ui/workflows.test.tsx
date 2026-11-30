@@ -5433,6 +5433,7 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   const originalPreview = archived().getByRole("button", {
     name: /Saved match.*2025/,
   });
+  expect(within(originalPreview).getByText("Moves unknown")).toBeTruthy();
   const thumbnail = originalPreview.querySelector(".board-thumbnail")!;
   expect(thumbnail.querySelector('[fill="var(--tw)"]')).toBeTruthy();
   expect(thumbnail.querySelector(".thumbnail-played")).toBeTruthy();
@@ -5442,7 +5443,7 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   const names = () =>
     archived()
       .getAllByRole("listitem")
-      .map((row) => within(row).getAllByRole("button")[0].textContent);
+      .map((row) => row.querySelector(".game-picker-label")?.textContent);
   expect(names()).toEqual([
     "ZoeTest words · May 12, 2026",
     "Saved matchTest words · Apr 20, 2025",
@@ -5556,10 +5557,14 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
 
 test("game tags can be edited and filtered in the active and archived game lists", async () => {
   const user = await start();
+  const pass = recordBoardlessTurn(game(), "opponent", { kind: "pass" });
+  const exchange = recordBoardlessTurn({ ...pass, rack: "CAT" }, "you", { kind: "exchange", slots: [0] });
+  const partialBoard = emptyBoard(15);
+  partialBoard[112] = "A";
   remote.games.push(
     { ...game(), id: "active-untagged", name: "Other live game" },
-    { ...game(), id: "archive-tagged", name: "Club game", archived: true, tags: ["Club Night", "series-H"] },
-    { ...game(), id: "archive-untagged", name: "Other archived game", archived: true },
+    { ...archiveGame(exchange), id: "archive-tagged", name: "Club game", tags: ["Club Night", "series-H"] },
+    { ...archiveGame({ ...pass, board: partialBoard }), id: "archive-untagged", name: "Other archived game" },
   );
   await act(() => store.refresh());
   const options = await openGameOptions(user);
@@ -5593,6 +5598,9 @@ test("game tags can be edited and filtered in the active and archived game lists
   const archive = within(screen.getByRole("region", { name: "Archived games" }));
   expect(archive.getAllByRole("listitem")).toHaveLength(2);
   const taggedGame = archive.getByRole("button", { name: /^Club game/ });
+  expect(within(taggedGame).getByText("2 moves")).toBeTruthy();
+  expect(taggedGame.querySelector(".lucide-arrow-right")).toBeNull();
+  expect(archive.getByText("1 recorded move")).toBeTruthy();
   expect([...taggedGame.querySelectorAll(".game-tag")].map((badge) => badge.textContent))
     .toEqual(["Club Night", "series-H"]);
   expect(archive.getByRole("button", { name: /^Other archived game/ }).querySelector(".game-tag"))
@@ -5646,7 +5654,10 @@ test("the Active games sidebar links open the board and the active list separate
   expect(boardLink.getAttribute("aria-current")).toBeNull();
   expect(list().getByLabelText("Active game count").textContent).toBe("4");
   expect(list().getByText("Opponent’s turn")).toBeTruthy();
-  expect(within(list().getByRole("button", { name: /^First game/ })).getByText("Move 1")).toBeTruthy();
+  const firstGame = list().getByRole("button", { name: /^First game/ });
+  const firstMoveNumber = within(firstGame).getByText("Move 1");
+  expect(firstMoveNumber.nextElementSibling?.classList.contains("game-title-score")).toBe(true);
+  expect(firstGame.querySelector(".lucide-arrow-right")).toBeNull();
   expect(list().getByText("Solo game", { exact: true })).toBeTruthy();
   expect(list().getByText("Finished", { exact: true })).toBeTruthy();
   expect(list().getByText("Final move 1", { exact: true })).toBeTruthy();

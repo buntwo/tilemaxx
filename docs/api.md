@@ -56,7 +56,7 @@ are additionally checked at runtime.
 
 | Request | Purpose |
 | --- | --- |
-| `GET /state/index` | Get profiles, templates, word lists, and compact game summaries, including game tags, active-game turn status, and the move number when known. |
+| `GET /state/index` | Get profiles, templates, word lists, and compact game summaries, including game tags, active-game turn status and move number when known, and archived move counts with a history-completeness flag. |
 | `GET /state` | Get the workspace with every full game. Prefer the index for polling. |
 | `GET /games/:id` | Read a full game, including its current revision, position and history. |
 | `POST /games/new` | Create a game with `profileId`, `templateId`, and `name`. Optional fields include `dictionaryId`, `language`, `solo`, `trackScores`, `platform`, `startedOn`, `notes`, and `firstPlayer` (`you` or `opponent`). |

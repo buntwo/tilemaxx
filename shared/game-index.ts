@@ -57,6 +57,7 @@ export type GameSummary = Pick<
   archiveSortTime?: number | null;
   language?: ReturnType<typeof gameWordLanguage>;
   archiveStats?: ArchivedGameStats | null;
+  archiveMoves?: { count: number; complete: boolean };
   thumbnail: GameThumbnail;
   fullMoveHistory: boolean;
   score: GameScoreSummary | null;
@@ -180,7 +181,8 @@ export function summarizeGame(game: Game): GameSummary {
     ? Date.parse(end?.endedAt ?? history.at(-1)?.at ?? "")
     : NaN;
   const fullMoveHistory = hasFullMoveHistory(archivePosition, history);
-  const moveNumber = fullMoveHistory && !scoring?.incomplete
+  const completeMoveCount = fullMoveHistory && !archivePosition.scoring?.incomplete;
+  const moveNumber = completeMoveCount
     ? (end ? history.length || null : history.length + 1)
     : null;
   return {
@@ -200,6 +202,7 @@ export function summarizeGame(game: Game): GameSummary {
       endedAt: end?.endedAt ?? null,
       archiveSortTime: Number.isFinite(archiveSortTime) ? archiveSortTime : null,
       archiveStats: summarizeArchivedStats(archivePosition, fullMoveHistory),
+      archiveMoves: { count: history.length, complete: completeMoveCount },
     }),
     ...(!archived && {
       turnStatus: end ? "finished" : game.solo ? "solo" : nextPlayerToMove(game) ?? "unknown",

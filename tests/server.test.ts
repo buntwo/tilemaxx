@@ -1078,12 +1078,14 @@ test("the game index backfills old SQLite saves and leaves full history on the d
     const archived: Game = await (await fetch(base + "/games/old")).json();
     assert.equal(archived.archivedState?.scoring?.end?.endedOn, endedOn);
     store.db.prepare(
-      "UPDATE game_summaries SET data=json_remove(data, '$.archiveSortTime') WHERE id=?",
+      "UPDATE game_summaries SET data=json_remove(data, '$.archiveSortTime', '$.archiveMoves') WHERE id=?",
     ).run(game.id);
+    assert.deepEqual(store.debugIndex().games[0].archiveMoves, { count: 1, complete: false });
     const archiveSummary = (await getIndex()).games[0];
     assert.equal(archiveSummary.endedOn, endedOn);
     assert.equal(archiveSummary.endedAt, null);
     assert.equal(archiveSummary.archiveSortTime, Date.parse(lastMoveAt));
+    assert.deepEqual(archiveSummary.archiveMoves, { count: 1, complete: false });
     assert.equal((await getIndex()).games[0].revision, archived.revision);
     assert.equal(archiveSummary.language, "en");
     assert.deepEqual(archiveSummary.archiveStats, {
