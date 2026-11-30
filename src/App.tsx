@@ -1478,6 +1478,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
         ) : game ? (
           <GameWorkspace
             definitionRules={game.template.rules}
+            boardSize={game.template.size}
             positionKey={signature}
             narrow={narrowLayout}
             resizeDisabled={!!activeFlight}
@@ -1487,6 +1488,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           >
             <GameBoardColumn
               phone={narrowLayout}
+              boardSize={game.template.size}
               live={!game.archived && !replay}
               drawShelf={replayDrawShelf}
               resizeDisabled={!!activeFlight}

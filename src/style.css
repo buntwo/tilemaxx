@@ -1787,6 +1787,16 @@ label + label {
   user-select: none;
   -webkit-user-select: none;
 }
+.workspace-grid .board-entry .board-grid {
+  /* A narrow window can still need smaller cells than the divider allows. */
+  --board-cell-size: max(0px, calc((100cqw - var(--axis-width) - var(--size) * var(--board-gap)) / var(--size)));
+  grid-template-columns: var(--axis-width) repeat(var(--size), var(--board-cell-size));
+  grid-template-rows: auto repeat(var(--size), var(--board-cell-size));
+}
+.workspace-grid .board-entry .board-grid > .axis:not(.corner) {
+  min-height: 0;
+  font-size: min(clamp(7px, 1.8cqw, 8px), var(--board-cell-size));
+}
 .axis {
   font-size: clamp(7px, 1.8cqw, 8px);
   display: flex;
@@ -6569,7 +6579,7 @@ label + label {
   height: 44px;
   border: 0;
   border-radius: 0;
-  pointer-events: auto;
+  pointer-events: var(--divider-thumb-events, auto);
 }
 :is(.phone-rack-divider, .desktop-board-divider)::-moz-range-thumb {
   box-sizing: border-box;
@@ -6577,9 +6587,12 @@ label + label {
   height: 44px;
   border: 0;
   border-radius: 0;
-  pointer-events: auto;
+  pointer-events: var(--divider-thumb-events, auto);
 }
-:is(.phone-rack-divider, .desktop-board-divider):disabled { cursor: default; }
+:is(.phone-rack-divider, .desktop-board-divider):disabled {
+  --divider-thumb-events: none;
+  cursor: default;
+}
 .phone-rack-divider {
   justify-self: end;
   direction: rtl;

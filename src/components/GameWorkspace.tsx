@@ -21,7 +21,16 @@ export function useMoveReview(
 const DIVIDER_POSITION_KEY = "tilewise:phone-rack-width";
 const RACK_WIDTH = 44;
 const DIVIDER_GAP = 12;
-const MIN_BOARD_WIDTH = 144;
+const PHONE_MIN_BOARD = 144;
+const DESKTOP_MIN_BOARD = 272;
+
+function minimumBoardWidth(size: number, phone: boolean) {
+  // At the divider limit, allow room for the panel padding, coordinate labels,
+  // and the gaps between rows whose labels need 7px on phones or 15px on desktop.
+  return phone
+    ? Math.max(PHONE_MIN_BOARD, Math.ceil(32 + size * (7 + 1.5)))
+    : Math.max(DESKTOP_MIN_BOARD, 41 + size * (15 + 3));
+}
 
 function readBoardInset() {
   try {
@@ -38,6 +47,7 @@ function readBoardInset() {
 
 export function GameBoardColumn({
   phone,
+  boardSize,
   live,
   drawShelf,
   resizeDisabled,
@@ -46,6 +56,7 @@ export function GameBoardColumn({
   rack,
 }: {
   phone: boolean;
+  boardSize: number;
   live: boolean;
   drawShelf: boolean;
   resizeDisabled: boolean;
@@ -55,25 +66,25 @@ export function GameBoardColumn({
 }) {
   const column = useRef<HTMLDivElement>(null);
   const [savedInset, setSavedInset] = useState(readBoardInset);
-  const [maxInset, setMaxInset] = useState(RACK_WIDTH);
+  const [columnWidth, setColumnWidth] = useState(0);
   const [details, setDetails] = useState<HTMLDivElement | null>(null);
   const [replayDetails, setReplayDetails] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const element = column.current;
     if (!phone || !element) return;
-    function measure(width: number) {
-      setMaxInset(Math.max(RACK_WIDTH, Math.floor(width) - DIVIDER_GAP - MIN_BOARD_WIDTH));
-    }
-    measure(element.clientWidth);
+    setColumnWidth(element.clientWidth);
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) measure(entry.contentRect.width);
+      if (entry) setColumnWidth(entry.contentRect.width);
     });
     observer.observe(element);
     return () => observer.disconnect();
   }, [phone]);
 
   const rackWidth = drawShelf ? 2 * RACK_WIDTH : RACK_WIDTH;
-  const dividerMax = Math.max(rackWidth, maxInset);
+  const dividerMax = Math.max(
+    rackWidth,
+    Math.floor(columnWidth) - DIVIDER_GAP - minimumBoardWidth(boardSize, true),
+  );
   const boardInset = Math.max(rackWidth, Math.min(savedInset, dividerMax));
   const boardReduction = boardInset - rackWidth;
   return (
@@ -98,7 +109,7 @@ export function GameBoardColumn({
           min={rackWidth}
           max={dividerMax}
           value={boardInset}
-          disabled={resizeDisabled}
+          disabled={resizeDisabled || dividerMax === rackWidth}
           onChange={(event) => {
             const inset = event.currentTarget.valueAsNumber;
             setSavedInset(inset);
@@ -121,7 +132,6 @@ export function GameBoardColumn({
 }
 
 const DESKTOP_BOARD_WIDTH_KEY = "tilemaxx:desktop-board-width";
-const DESKTOP_MIN_BOARD = 272;
 const DESKTOP_MIN_SIDE = 320;
 const DESKTOP_GUTTER = 14;
 
@@ -132,7 +142,7 @@ function readDesktopBoardWidth() {
   } catch {}
 }
 
-function useDesktopDivider(root: { current: HTMLDivElement | null }, narrow: boolean) {
+function useDesktopDivider(root: { current: HTMLDivElement | null }, narrow: boolean, boardSize: number) {
   const [savedWidth, setSavedWidth] = useState(readDesktopBoardWidth);
   const [space, setSpace] = useState(() => ({
     width: window.innerWidth,
@@ -166,19 +176,21 @@ function useDesktopDivider(root: { current: HTMLDivElement | null }, narrow: boo
     DESKTOP_MIN_BOARD,
     Math.floor(space.width) - DESKTOP_GUTTER - DESKTOP_MIN_SIDE,
   );
+  const min = Math.min(max, minimumBoardWidth(boardSize, false));
   const defaultWidth = Math.min(space.width * .54, Math.max(320, space.height - 188));
   const value = Math.max(
-    DESKTOP_MIN_BOARD,
+    min,
     Math.min(max, savedWidth ?? Math.round(defaultWidth)),
   );
   return {
+    min,
     max,
     value,
     style: {
       "--desktop-board-width": `${value}px`,
-      "--desktop-board-min": `${DESKTOP_MIN_BOARD}px`,
+      "--desktop-board-min": `${min}px`,
       "--desktop-divider-width": `${DESKTOP_GUTTER}px`,
-      "--desktop-divider-range": `${max - DESKTOP_MIN_BOARD}px`,
+      "--desktop-divider-range": `${max - min}px`,
     } as CSSProperties,
     saveWidth(width: number) {
       setSavedWidth(width);
@@ -191,6 +203,7 @@ function useDesktopDivider(root: { current: HTMLDivElement | null }, narrow: boo
 
 export default function GameWorkspace({
   definitionRules,
+  boardSize,
   positionKey,
   narrow,
   resizeDisabled,
@@ -200,6 +213,7 @@ export default function GameWorkspace({
   children,
 }: {
   definitionRules: Rules;
+  boardSize: number;
   positionKey: string;
   narrow: boolean;
   resizeDisabled: boolean;
@@ -209,7 +223,7 @@ export default function GameWorkspace({
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const divider = useDesktopDivider(root, narrow);
+  const divider = useDesktopDivider(root, narrow, boardSize);
   useLayoutEffect(() => {
     if (narrow || !hasWarnings) return;
     const warning = root.current?.querySelector(".board-warnings")?.getBoundingClientRect();
@@ -236,10 +250,10 @@ export default function GameWorkspace({
               type="range"
               aria-label="Board size"
               aria-valuetext={`${divider.value} pixels wide`}
-              min={DESKTOP_MIN_BOARD}
+              min={divider.min}
               max={divider.max}
               value={divider.value}
-              disabled={resizeDisabled || divider.max === DESKTOP_MIN_BOARD}
+              disabled={resizeDisabled || divider.max === divider.min}
               onChange={(event) => divider.saveWidth(event.currentTarget.valueAsNumber)}
             />
           </>

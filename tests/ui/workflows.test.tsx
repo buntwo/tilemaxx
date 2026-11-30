@@ -7734,6 +7734,41 @@ test("the desktop divider retains its width when switching between play and repl
   expect(divider.value).toBe("510");
 });
 
+test.each([
+  { width: 390, tightWidth: 280, key: "tilewise:phone-rack-width", saved: "190" },
+  { width: 1200, tightWidth: 752, key: "tilemaxx:desktop-board-width", saved: "300" },
+])("the board divider clamps a saved size on large boards ($width px)", async ({
+  width, tightWidth, key, saved,
+}) => {
+  const template = {
+    ...PRESETS[0],
+    id: "resize-custom",
+    name: "Resize test board",
+    builtin: false,
+    size: 25,
+    start: 312,
+    premiums: Array(625).fill(""),
+  };
+  remote.games[0] = { ...game(), template, board: emptyBoard(template.size), revision: 1 };
+  localStorage.setItem(key, saved);
+  await start(width);
+  await act(() => store.refresh());
+  await screen.findByRole("button", { name: "Y25: empty" });
+  const divider = screen.getByRole<HTMLInputElement>("slider", { name: "Board size" });
+  const limit = width < 752 ? "max" : "min";
+  expect(divider.value).toBe(divider[limit]);
+  expect(divider.value).not.toBe(saved);
+  expect(divider.disabled).toBe(false);
+
+  act(() => resizeShell(tightWidth));
+  expect(divider.min).toBe(divider.max);
+  expect(divider.disabled).toBe(true);
+  act(() => resizeShell(width));
+  expect(divider.value).toBe(divider[limit]);
+  expect(divider.disabled).toBe(false);
+  expect(localStorage.getItem(key)).toBe(saved);
+});
+
 test("the vertical rack uses up and down to select tiles and horizontal arrows to mark them", async () => {
   const user = await start(390);
   await typeRack(user, "CAT");
