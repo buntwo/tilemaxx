@@ -3602,6 +3602,11 @@ label + label {
   flex: none;
   accent-color: var(--primary);
 }
+.workspace-preference-list .workspace-entry-indicator {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.workspace-entry-indicator select { min-height: 36px; padding-block: 5px; }
 .workspace-turn-border {
   margin-top: 12px;
 }
@@ -4782,23 +4787,67 @@ label + label {
   font-size: 16px;
   pointer-events: none;
 }
-.entry-arrow {
+.square.selected[data-entry-indicator] {
+  --entry-ink: #121512;
+}
+.square.selected[data-entry-indicator]:not(:focus-visible) { outline: none; }
+.square.selected[data-entry-indicator]:not(.pending-blank) {
+  background: light-dark(#b9e6ad, #b3dfad);
+  color: var(--entry-ink);
+  box-shadow: none;
+}
+.square[data-entry-indicator] > :is(.premium-label, .start-bonus) {
+  color: var(--entry-ink);
+}
+.square[data-entry-indicator="arrow"] > :is(.premium-label, .center-star, .start-bonus) {
+  visibility: hidden;
+}
+.entry-arrow,
+.entry-chevrons {
   position: absolute;
-  top: -5px;
-  left: -5px;
-  width: clamp(11px, 2.6cqw, 16px);
-  height: clamp(11px, 2.6cqw, 16px);
-  border-radius: 3px;
-  display: grid;
-  place-items: center;
-  background: var(--primary);
-  color: var(--surface);
+  inset: 0;
+  z-index: 2;
   pointer-events: none;
 }
-.entry-arrow svg {
+.entry-arrow {
+  width: 82%;
+  height: 82%;
+  margin: auto;
+  color: var(--entry-ink);
+}
+.square.occupied > .entry-arrow {
+  inset: 6% auto auto 6%;
+  width: 36%;
+  height: 36%;
+  margin: 0;
+}
+.square.occupied[data-entry-indicator="arrow"] .tile-letter { transform: translateX(12%); }
+.entry-arrow svg,
+.entry-chevron svg {
+  position: absolute;
+  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
-  stroke-width: 3;
+}
+.entry-chevrons { color: #111; forced-color-adjust: none; }
+.entry-chevron { position: absolute; width: 100%; height: 100%; }
+.entry-chevron-outline { color: #fff; }
+/* The chevron tips are at (15, 12) and (12, 15) in Lucide's 24-unit view box. */
+.entry-chevrons[data-direction="across"] .entry-chevron {
+  left: 50%;
+  transform: translate(-62.5%, -50%);
+}
+.entry-chevrons[data-direction="across"] .entry-chevron[data-edge="start"] { top: -6%; }
+.entry-chevrons[data-direction="across"] .entry-chevron[data-edge="end"] { top: 106%; }
+.entry-chevrons[data-direction="down"] .entry-chevron {
+  top: 50%;
+  transform: translate(-50%, -62.5%);
+}
+.entry-chevrons[data-direction="down"] .entry-chevron[data-edge="start"] { left: -6%; }
+.entry-chevrons[data-direction="down"] .entry-chevron[data-edge="end"] { left: 106%; }
+@media (forced-colors: active) {
+  .square.selected[data-entry-indicator]:not(:focus-visible) { outline: 2px solid Highlight; }
 }
 @property --preview-tile-light {
   syntax: "<percentage>";
@@ -4958,9 +5007,6 @@ label + label {
   color: #294c67;
   font-size: clamp(10px, 3.7cqw, 23px);
   border-radius: inherit;
-}
-.square.pending-blank .entry-arrow {
-  z-index: 1;
 }
 .square.move-filter-square::after {
   content: "";

@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { ArrowDown, ArrowRight, Star } from "lucide-react";
+import { ArrowDown, ArrowRight, ChevronDown, ChevronRight, Star } from "lucide-react";
 import type { boardWordsAt } from "../../shared/game-scoring";
 import {
   type Board as BoardState,
@@ -24,6 +24,31 @@ import TileFace from "./TileFace";
 import type { BoardZoom } from "./useBoardZoom";
 
 const TILE_HOLD_MS = 450;
+
+export type BoardEntryIndicator = "arrow" | "chevrons";
+
+function EntryIndicator({ direction, mode, pendingBlank }: {
+  direction: "across" | "down";
+  mode: BoardEntryIndicator;
+  pendingBlank: boolean;
+}) {
+  if (mode === "chevrons") {
+    const Chevron = direction === "across" ? ChevronRight : ChevronDown;
+    return (
+      <span className="entry-chevrons" data-direction={direction} aria-hidden="true">
+        {["start", "end"].map((edge) => (
+          <span className="entry-chevron" data-edge={edge} key={edge}>
+            <Chevron className="entry-chevron-outline" strokeWidth={5} />
+            <Chevron strokeWidth={2.5} />
+          </span>
+        ))}
+      </span>
+    );
+  }
+  if (pendingBlank) return null;
+  const Arrow = direction === "across" ? ArrowRight : ArrowDown;
+  return <span className="entry-arrow" aria-hidden="true"><Arrow strokeWidth={4} /></span>;
+}
 
 export default function Board({
   template,
@@ -43,6 +68,7 @@ export default function Board({
   paint,
   compact = false,
   entryDirection,
+  entryIndicator = "arrow",
   pendingBlank = false,
   keepInputFocus = false,
   uncertain,
@@ -73,6 +99,7 @@ export default function Board({
   paint?: boolean;
   compact?: boolean;
   entryDirection?: "across" | "down";
+  entryIndicator?: BoardEntryIndicator;
   pendingBlank?: boolean;
   keepInputFocus?: boolean;
   uncertain?: ReadonlySet<number>;
@@ -152,6 +179,7 @@ export default function Board({
         type="button"
         key={i}
         data-cell={i}
+        data-entry-indicator={selected === i && entryDirection ? entryIndicator : undefined}
         data-draft-tile={draft || undefined}
         data-missing-rack={!!missing || undefined}
         data-definition-open={definedSquare === i || undefined}
@@ -263,13 +291,7 @@ export default function Board({
           />
         )}
         {selected === i && entryDirection && (
-          <span className="entry-arrow" aria-hidden="true">
-            {entryDirection === "across" ? (
-              <ArrowRight />
-            ) : (
-              <ArrowDown />
-            )}
-          </span>
+          <EntryIndicator direction={entryDirection} mode={entryIndicator} pendingBlank={pendingBlank} />
         )}
         {tile ? (
           <TileFace tile={tile} rules={template.rules} hidePoints={!!missing} />

@@ -17,6 +17,7 @@ import { acceptsScreenshot, isHeif } from "../../shared/heif";
 import { convertHeif } from "../heif";
 import { recognizeBoard } from "../recognize";
 import { BoardInput } from "./BoardEntry";
+import type { BoardEntryIndicator } from "./Board";
 import { saveScreenshotExample } from "../screenshot-example";
 import { findBoard } from "../detect-board";
 import Modal from "./Modal";
@@ -26,11 +27,13 @@ import { useGameCalculation } from "./GameCalculations";
 export default function ScreenshotImport({
   template,
   forNewGame = false,
+  entryIndicator,
   onApply,
   onClose,
 }: {
   template: BoardTemplate;
   forNewGame?: boolean;
+  entryIndicator?: BoardEntryIndicator;
   onApply: (
     board: BoardState,
     premiums?: Premium[],
@@ -573,6 +576,7 @@ export default function ScreenshotImport({
                 <>
                   <BoardInput
                     showTileEditButtons
+                    entryIndicator={entryIndicator}
                     template={
                       includePremiums
                         ? {
