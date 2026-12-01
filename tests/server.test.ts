@@ -1056,14 +1056,25 @@ test("the game index backfills old SQLite saves and leaves full history on the d
     assert.equal((await getIndex()).games[0].name, "Saved");
     assert.equal((await getIndex()).games[0].endedOn, undefined);
     const lastMoveAt = "2026-11-16T14:00:00.000Z";
+    const played = store.saveGame({
+      ...saved,
+      trackedMoves: [{ player: "you", word: "AT", score: 4, at: lastMoveAt }],
+    })!;
+    const cachedMoveTime = store.db.prepare("SELECT json_type(data, '$.lastMoveAt') AS type FROM game_summaries WHERE id=?");
+    store.db.prepare(
+      "UPDATE game_summaries SET data=json_remove(data, '$.lastMoveAt') WHERE id=?",
+    ).run(game.id);
+    assert.equal(store.debugIndex().games[0].lastMoveAt, lastMoveAt);
+    assert.equal(cachedMoveTime.get(game.id)?.type, null);
+    assert.equal((await getIndex()).games[0].lastMoveAt, lastMoveAt);
+    assert.equal(cachedMoveTime.get(game.id)?.type, "text");
     const archiveWithDate = (endedOn: string, endedAt?: string) =>
       archiveGame({
-        ...saved,
+        ...played,
         scoring: {
           ...emptyScoring(),
           end: { manual: true, endedOn, endedAt, scores: { you: 420, opponent: 360 } },
         },
-        trackedMoves: [{ player: "you", word: "AT", score: 4, at: lastMoveAt }],
       });
     const saveArchive = (endedOn: string, endedAt?: string) =>
       fetch(base + "/games/old", {
@@ -1084,7 +1095,7 @@ test("the game index backfills old SQLite saves and leaves full history on the d
     const archiveSummary = (await getIndex()).games[0];
     assert.equal(archiveSummary.endedOn, endedOn);
     assert.equal(archiveSummary.endedAt, null);
-    assert.equal(archiveSummary.lastMoveAt, lastMoveAt);
+    assert.equal(archiveSummary.lastMoveAt, undefined);
     assert.equal(archiveSummary.archiveSortTime, Date.parse(lastMoveAt));
     assert.deepEqual(archiveSummary.archiveMoves, { count: 1, complete: false });
     assert.equal((await getIndex()).games[0].revision, archived.revision);
@@ -1099,13 +1110,12 @@ test("the game index backfills old SQLite saves and leaves full history on the d
     const endedAt = "2026-11-16T15:10:00.000Z";
     const finished = store.saveGame({ ...archiveWithDate(endedOn, endedAt), revision: archived.revision })!;
     store.db.prepare(
-      "UPDATE game_summaries SET data=json_remove(data, '$.lastMoveAt') WHERE id=?",
-    ).run(game.id);
-    assert.equal(store.debugIndex().games[0].lastMoveAt, lastMoveAt);
-    const cachedMoveTime = store.db.prepare("SELECT json_type(data, '$.lastMoveAt') AS type FROM game_summaries WHERE id=?");
-    assert.equal(cachedMoveTime.get(game.id)?.type, null);
-    assert.equal((await getIndex()).games[0].lastMoveAt, lastMoveAt);
+      "UPDATE game_summaries SET data=json_set(data, '$.lastMoveAt', ?) WHERE id=?",
+    ).run(lastMoveAt, game.id);
+    assert.equal(store.debugIndex().games[0].lastMoveAt, undefined);
     assert.equal(cachedMoveTime.get(game.id)?.type, "text");
+    assert.equal((await getIndex()).games[0].lastMoveAt, undefined);
+    assert.equal(cachedMoveTime.get(game.id)?.type, null);
     store.db.prepare(
       "UPDATE game_summaries SET data=json_remove(data, '$.endedAt') WHERE id=?",
     ).run(game.id);

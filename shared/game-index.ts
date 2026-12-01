@@ -202,10 +202,6 @@ export function summarizeGame(game: Game): GameSummary {
     language: gameWordLanguage(template.rules),
     ...(archived && {
       endedAt: end?.endedAt ?? null,
-      // Date-only legacy records do not have enough precision for elapsed hours.
-      lastMoveAt: lastMoveAt?.includes("T") && Number.isFinite(Date.parse(lastMoveAt))
-        ? lastMoveAt
-        : null,
       archiveSortTime: Number.isFinite(archiveSortTime) ? archiveSortTime : null,
       archiveStats: summarizeArchivedStats(archivePosition, fullMoveHistory),
       archiveMoves: { count: history.length, complete: completeMoveCount },
@@ -213,6 +209,10 @@ export function summarizeGame(game: Game): GameSummary {
     ...(!archived && {
       turnStatus: end ? "finished" : game.solo ? "solo" : nextPlayerToMove(game) ?? "unknown",
       moveNumber,
+      // Date-only legacy records do not have enough precision for elapsed hours.
+      lastMoveAt: lastMoveAt?.includes("T") && Number.isFinite(Date.parse(lastMoveAt))
+        ? lastMoveAt
+        : null,
     }),
     fullMoveHistory,
     score: !archived || scoring ? summarizeGameScore(game, scoring) : null,

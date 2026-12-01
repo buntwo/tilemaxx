@@ -36,16 +36,16 @@ function describeGameMoves(game: GameSummary) {
 
 function GameListValues({ game, now }: { game: GameSummary; now: number }) {
   const moves = describeGameMoves(game);
-  if (!moves && !game.score) return null;
-  const at = game.archived ? game.lastMoveAt : undefined;
+  const at = game.archived ? undefined : game.lastMoveAt;
   const totalHours = at ? Math.floor((now - Date.parse(at)) / 3_600_000) : NaN;
   const elapsed = !Number.isFinite(totalHours) ? undefined
     : totalHours < 1 ? "<1h ago"
     : totalHours < 24 ? `${totalHours}h ago`
     : `${Math.floor(totalHours / 24)}d ${totalHours % 24}h ago`;
+  if (!moves && !elapsed && !game.score) return null;
   return (
     <span className="game-list-values">
-      {moves && (
+      {(moves || elapsed) && (
         <span className="game-list-move">
           {moves}
           {elapsed && <time className="game-list-move-age" dateTime={at ?? undefined}>{elapsed}</time>}
@@ -88,7 +88,7 @@ export default function GameList({
   const dictionaryNames = new Map(dictionaries.map(({ id, name }) => [id, name]));
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (!archived) return;
+    if (archived) return;
     const interval = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(interval);
   }, [archived]);
