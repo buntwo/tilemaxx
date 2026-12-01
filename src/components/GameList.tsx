@@ -3,13 +3,14 @@ import { ArrowLeft } from "lucide-react";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
 import { gameTagsMatch } from "../../shared/game-tags";
 import type { Dictionary } from "../../shared/model";
+import type { ActiveGameSort } from "../navigation";
 import { IncompleteMoveHistoryIcon, GameMetadata } from "./GameDetails";
 import GameScoreBadge, { describeGameScore } from "./GameScoreBadge";
 import GameTagBadges from "./GameTagBadges";
 import GameTagInput from "./GameTagInput";
 import LayoutThumbnail from "./LayoutThumbnail";
 
-export type GameListSort = "order" | "date" | "opponent" | "turn";
+export type GameListSort = "order" | ActiveGameSort;
 const opponentOrder = new Intl.Collator(undefined, {
   sensitivity: "base",
   numeric: true,
@@ -34,21 +35,35 @@ function describeGameMoves(game: GameSummary) {
   return `${moves.count.toLocaleString()} ${moves.complete ? noun : `recorded ${noun}`}`;
 }
 
+function lastMoveSortTime(game: GameSummary) {
+  const time = Date.parse(game.lastMoveAt ?? "");
+  return Number.isFinite(time) ? time : Number.MIN_SAFE_INTEGER;
+}
+
 function GameListValues({ game, now }: { game: GameSummary; now: number }) {
   const moves = describeGameMoves(game);
   const at = game.archived ? undefined : game.lastMoveAt;
   const totalHours = at ? Math.floor((now - Date.parse(at)) / 3_600_000) : NaN;
+  const days = Math.floor(totalHours / 24);
   const elapsed = !Number.isFinite(totalHours) ? undefined
     : totalHours < 1 ? "<1h ago"
-    : totalHours < 24 ? `${totalHours}h ago`
-    : `${Math.floor(totalHours / 24)}d ${totalHours % 24}h ago`;
+    : days < 1 ? `${totalHours}h ago`
+    : `${days}d ${totalHours % 24}h ago`;
+  const ageColor = days < 1 ? "blue"
+    : days < 3 ? "green"
+    : days < 7 ? "yellow"
+    : "red";
   if (!moves && !elapsed && !game.score) return null;
   return (
     <span className="game-list-values">
       {(moves || elapsed) && (
         <span className="game-list-move">
           {moves}
-          {elapsed && <time className="game-list-move-age" dateTime={at ?? undefined}>{elapsed}</time>}
+          {elapsed && (
+            <time className="game-list-move-age" data-age-color={ageColor} dateTime={at ?? undefined}>
+              {elapsed}
+            </time>
+          )}
         </span>
       )}
       <GameScoreBadge score={game.score} />
@@ -99,6 +114,7 @@ export default function GameList({
   if (sort !== "order") {
     results.sort((a, b) => {
       if (sort === "turn") return Number(b.turnStatus === "you") - Number(a.turnStatus === "you");
+      if (sort === "last-move") return lastMoveSortTime(b) - lastMoveSortTime(a);
       const date = (game: GameSummary) => (archived ? game.endedOn ?? game.startedOn : game.startedOn) ?? "";
       const byDate = date(b).localeCompare(date(a));
       const byTime = (b.archiveSortTime ?? Number.MIN_SAFE_INTEGER) -
@@ -162,6 +178,7 @@ export default function GameList({
                 >
                   {!archived && <option value="order">Game order</option>}
                   <option value="date">{archived ? "Date (newest first)" : "Start date (newest first)"}</option>
+                  {!archived && <option value="last-move">Last move (newest first)</option>}
                   <option value="opponent">{filterLabel === "Filter by name" ? "Name" : "Opponent"} (A–Z)</option>
                   {!archived && <option value="turn">Your turn first</option>}
                 </select>

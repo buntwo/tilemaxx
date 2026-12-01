@@ -19,6 +19,8 @@ const toolNames = {
 } as const;
 export type WorkspaceTool = keyof typeof toolNames;
 export type StatsView = { platform?: string; language?: string; year?: string; metric?: string };
+const activeGameSorts = ["opponent", "date", "turn", "last-move"] as const;
+export type ActiveGameSort = (typeof activeGameSorts)[number];
 
 type Route = {
   workspace: Workspace;
@@ -27,7 +29,7 @@ type Route = {
   move?: number;
   review?: number | null;
   sort?: "opponent";
-  activeSort?: "opponent" | "date" | "turn";
+  activeSort?: ActiveGameSort;
   archiveQuery?: string;
   archiveTag?: string;
   stats?: StatsView;
@@ -71,7 +73,7 @@ function readRoute(): Route {
     move,
     review: gameId ? review : undefined,
     sort: workspace === "archive" && sort === "opponent" ? sort : undefined,
-    activeSort: workspace === "active" && (sort === "opponent" || sort === "date" || sort === "turn") ? sort : undefined,
+    activeSort: workspace === "active" ? activeGameSorts.find((mode) => mode === sort) : undefined,
     archiveQuery: workspace === "archive" ? params.get("q") || undefined : undefined,
     archiveTag: workspace === "archive" ? params.get("tag") || undefined : undefined,
     stats: workspace === "stats" ? {
