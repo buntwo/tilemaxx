@@ -20,6 +20,7 @@ import {
 import { BingoBadge } from "./MoveWord";
 import BoardCoordinates, { type CoordinateSelection } from "./BoardCoordinates";
 import { canHoverWithMouse } from "../move-preview";
+import { BoardZoomPreview } from "./LayoutThumbnail";
 import TileFace from "./TileFace";
 import type { BoardZoom } from "./useBoardZoom";
 
@@ -381,6 +382,9 @@ export default function Board({
               <div className="board-tiles">
                 {Array.from({ length: n * n }, (_, index) => renderSquare(index))}
               </div>
+              {activeZoom?.zoomed && (
+                <BoardZoomPreview template={template} board={board} preview={previewTiles} />
+              )}
             </div>
           </>
         ) : (

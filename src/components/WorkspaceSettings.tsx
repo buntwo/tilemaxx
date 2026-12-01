@@ -4,6 +4,7 @@ import { computeWorkerLimit, isWorkerCount } from "../compute-workers";
 import Modal from "./Modal";
 
 const storageKey = "tilemaxx:workspace-preferences";
+const minimumPreviewOpacity = 5;
 type TurnBorder = "panel-and-divider" | "panel-only";
 const defaults = {
   boardTurnBorder: "panel-only" as TurnBorder,
@@ -12,6 +13,7 @@ const defaults = {
   pulseMovePreviews: true,
   animatePlayedTiles: true,
   skipPlayedTiles: true,
+  fadedBoardPreviewOpacity: 20,
   autoUpdate: true,
   limitComputeWorkers: false,
   computeWorkerCap: 1,
@@ -44,6 +46,7 @@ const sections = [
 function readPreferences(): Preferences {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+    const fadedOpacity = saved?.fadedBoardPreviewOpacity;
     return {
       // The old field automatically saved the previous default in every browser.
       boardTurnBorder: saved?.boardTurnBorder === "panel-and-divider"
@@ -54,6 +57,9 @@ function readPreferences(): Preferences {
       pulseMovePreviews: saved?.pulseMovePreviews !== false,
       animatePlayedTiles: saved?.animatePlayedTiles !== false,
       skipPlayedTiles: saved?.skipPlayedTiles !== false,
+      fadedBoardPreviewOpacity: Number.isInteger(fadedOpacity) && fadedOpacity >= minimumPreviewOpacity && fadedOpacity <= 100
+        ? fadedOpacity
+        : defaults.fadedBoardPreviewOpacity,
       autoUpdate: saved?.autoUpdate !== false,
       limitComputeWorkers: (saved?.limitComputeWorkers ?? saved?.singleComputeWorker) === true,
       computeWorkerCap: isWorkerCount(saved?.computeWorkerCap)
@@ -157,6 +163,25 @@ export default function WorkspaceSettings({
               ))}
             </div>
           </div>
+        </fieldset>
+        <fieldset>
+          <legend>Board zoom</legend>
+          <label className="workspace-preview-opacity">
+            Faded preview opacity
+            <span aria-hidden="true">{preferences.fadedBoardPreviewOpacity}%</span>
+            <input
+              type="range"
+              min={minimumPreviewOpacity}
+              max={100}
+              step={1}
+              value={preferences.fadedBoardPreviewOpacity}
+              aria-valuetext={`${preferences.fadedBoardPreviewOpacity}%`}
+              onChange={(event) => onChange({
+                ...preferences,
+                fadedBoardPreviewOpacity: event.currentTarget.valueAsNumber,
+              })}
+            />
+          </label>
         </fieldset>
         {sections.map(({ title, options }) => (
           <fieldset key={title}>

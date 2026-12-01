@@ -4314,6 +4314,9 @@ test("touchscreen board zoom pans without selecting squares and can fit again", 
 });
 
 test("desktop trackpad pinch zooms at the pointer and two-finger scroll pans the zoomed board", async () => {
+  const board = emptyBoard(15);
+  board[0] = "A";
+  remote.games[0] = { ...game(), revision: 1, board };
   await start(1200);
   const square = cell("H8: DW, start");
   const grid = square.closest<HTMLDivElement>(".board-grid")!;
@@ -4321,12 +4324,15 @@ test("desktop trackpad pinch zooms at the pointer and two-finger scroll pans the
   vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 50, 400, 400));
   const css = (property: string) => parseFloat(grid.style.getPropertyValue(property));
   const fit = () => screen.queryByRole("button", { name: "Zoom out to fit board" });
+  const preview = () => viewport.querySelector(".board-zoom-preview");
+  const faded = () => grid.hasAttribute("data-board-preview-faded");
   const pinch = { ctrlKey: true, clientX: 200, clientY: 350 };
 
   expect(fireEvent.wheel(square, { deltaY: 30 })).toBe(true);
   expect(fireEvent.wheel(grid.parentElement!, { ...pinch, deltaY: -70 })).toBe(true);
   expect(css("--board-zoom")).toBe(1);
   expect(fit()).toBeNull();
+  expect(preview()).toBeNull();
 
   expect(fireEvent.wheel(square, { ...pinch, deltaY: -0.5 })).toBe(false);
   expect(css("--board-zoom")).toBeGreaterThan(1);
@@ -4337,18 +4343,32 @@ test("desktop trackpad pinch zooms at the pointer and two-finger scroll pans the
   expect(css("--board-zoom")).toBeCloseTo(2);
   expect(css("--board-pan-x")).toBeCloseTo(-25);
   expect(css("--board-pan-y")).toBeCloseTo(-75);
-  expect(css("--board-label-scale")).toBeCloseTo(0.5);
+  expect(css("--board-inverse-zoom")).toBeCloseTo(0.5);
   expect(selectedCell()).toBeUndefined();
   expect(fit()?.nextElementSibling?.contains(screen.getByRole("button", { name: "Turn actions" }))).toBe(true);
+  const overview = preview();
+  expect(overview?.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 15 15");
+  expect(overview?.querySelector(".thumbnail-played")?.getAttribute("d")).toMatch(/^M0\.08 0\.08/);
+  expect(faded()).toBe(true);
 
   expect(fireEvent.wheel(square, { deltaX: 20, deltaY: -40 })).toBe(false);
   expect(css("--board-pan-x")).toBeCloseTo(-30);
   expect(css("--board-pan-y")).toBeCloseTo(-65);
+  fireEvent.wheel(square, { deltaY: -80 });
+  expect(faded()).toBe(false);
+  fireEvent.wheel(square, { deltaX: -120, deltaY: 240 });
+  expect(preview()).toBe(overview);
+  expect(faded()).toBe(true);
+  fireEvent.wheel(square, { deltaX: 160 });
+  expect(faded()).toBe(true);
+  fireEvent.wheel(square, { deltaX: 16 });
+  expect(faded()).toBe(false);
   expect(fireEvent.wheel(grid.parentElement!, { deltaY: 30 })).toBe(true);
   fireEvent.click(fit()!);
   expect(css("--board-zoom")).toBe(1);
   expect(css("--board-pan-x")).toBe(0);
   expect(fit()).toBeNull();
+  expect(preview()).toBeNull();
   expect(fireEvent.wheel(square, { deltaY: 30 })).toBe(true);
 });
 
@@ -8296,6 +8316,29 @@ test("workspace settings keep board previews visible with plain rack tiles and p
   await user.click(option(workerOption));
   expect(computeLimit()).toBe("3");
   hardware.mockRestore();
+});
+
+test("faded board preview opacity is adjustable and persists in this browser", async () => {
+  const user = userEvent.setup();
+  const app = render(<App />);
+  const openSettings = () => user.click(cell("Settings"));
+  const opacity = () => screen.getByRole<HTMLInputElement>("slider", { name: "Faded preview opacity" });
+  const appliedOpacity = () => document.querySelector<HTMLElement>(".app-shell")?.style
+    .getPropertyValue("--board-preview-faded-opacity");
+
+  await screen.findByRole("heading", { name: /First game/ });
+  await openSettings();
+  expect(opacity().value).toBe("20");
+  expect(appliedOpacity()).toBe("0.2");
+  fireEvent.change(opacity(), { target: { value: "55" } });
+  expect(appliedOpacity()).toBe("0.55");
+
+  app.unmount();
+  render(<App />);
+  await screen.findByRole("heading", { name: /First game/ });
+  await openSettings();
+  expect(opacity().value).toBe("55");
+  expect(appliedOpacity()).toBe("0.55");
 });
 
 test("the existing one-worker preference enables the editable limit at one", async () => {

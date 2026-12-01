@@ -1,6 +1,6 @@
 import { isSimulatedStyle } from "../shared/simulated-styles";
 import { explainStyleExchange, type StyleExplanation } from "../shared/style-explanation";
-import { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Activity, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import {
   ImagePlus,
   ArrowRight,
@@ -1148,6 +1148,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
         sidebarOverlay && "sidebar-overlay",
         !sidebarVisible && "sidebar-collapsed",
       ].filter(Boolean).join(" ")}
+      style={{ "--board-preview-faded-opacity": preferences.fadedBoardPreviewOpacity / 100 } as CSSProperties}
       data-static-previews={preferences.pulseMovePreviews ? undefined : true}
       data-premium-palette={premiumPalette(
         workspace === "games" ? game?.platform : undefined,

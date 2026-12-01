@@ -88,11 +88,18 @@ export function useBoardZoom(boardKey: string | undefined) {
     const isZoomed = next.scale > 1;
     view.current = next;
     if (grid.current) {
-      const style = grid.current.style;
+      const { style } = grid.current;
       style.setProperty("--board-zoom", String(next.scale));
-      style.setProperty("--board-label-scale", String(1 / next.scale));
+      style.setProperty("--board-inverse-zoom", String(1 / next.scale));
       style.setProperty("--board-pan-x", `${next.x * 100}%`);
       style.setProperty("--board-pan-y", `${next.y * 100}%`);
+      // Use a wider exit threshold so small movements along the edge don't flicker.
+      const travel = next.scale - 1;
+      const edge = grid.current.hasAttribute("data-board-preview-faded") ? .42 : .29;
+      grid.current.toggleAttribute(
+        "data-board-preview-faded",
+        isZoomed && -next.x < travel * edge && -next.y > travel * (1 - edge),
+      );
     }
     if (wasZoomed !== isZoomed) setZoomed(isZoomed);
   }, []);
