@@ -371,7 +371,10 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const alternativePreview = replay?.alternativePreview;
   const replayDrawShelf = replay?.frames.some(({ draw }) => draw !== undefined) ?? false;
   const game = gameReplay.position ?? savedGame;
-  const boardZoom = useBoardZoom(workspace === "games" ? game?.id : undefined);
+  const boardZoom = useBoardZoom(
+    workspace === "games" ? game?.id : undefined,
+    preferences.showBoardZoomPreview,
+  );
   const fitBoard = boardZoom.zoomed && (
     <button type="button" className="icon-button board-fit" aria-label="Zoom out to fit board" title="Zoom out to fit board" onClick={boardZoom.fit}>
       <ZoomOut size={15} aria-hidden="true" />

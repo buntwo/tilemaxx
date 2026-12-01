@@ -4400,6 +4400,52 @@ test("Safari trackpad zoom keeps responding off the board after a pinch begins o
   expect(zoom()).toBe(2);
 });
 
+test("board zoom still works with the preview turned off, including after reload", async () => {
+  shellWidth = 1200;
+  const user = userEvent.setup();
+  const app = render(<App />);
+  await screen.findByRole("heading", { name: /First game/ });
+  const grid = () => cell("H8: DW, start").closest<HTMLDivElement>(".board-grid")!;
+  const preview = () => grid().querySelector(".board-zoom-preview");
+  const scale = () => Number(grid().style.getPropertyValue("--board-zoom"));
+  const zoomIn = () => {
+    const viewport = grid().querySelector(".board-tile-viewport")!;
+    vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 400));
+    fireEvent.wheel(cell("H8: DW, start"), {
+      ctrlKey: true, deltaY: -100 * Math.log(2), clientX: 200, clientY: 200,
+    });
+  };
+  const showPreview = () => screen.getByRole<HTMLInputElement>("checkbox", {
+    name: "Show board preview when zoomed in",
+  });
+
+  zoomIn();
+  expect(preview()).toBeTruthy();
+  await user.click(cell("Settings"));
+  expect(showPreview().checked).toBe(true);
+  await user.click(showPreview());
+  expect(preview()).toBeNull();
+  expect(scale()).toBeCloseTo(2);
+
+  app.unmount();
+  render(<App />);
+  await screen.findByRole("heading", { name: /First game/ });
+  zoomIn();
+  expect(preview()).toBeNull();
+  const pan = grid().style.getPropertyValue("--board-pan-y");
+  fireEvent.wheel(cell("H8: DW, start"), { deltaY: 40 });
+  expect(grid().style.getPropertyValue("--board-pan-y")).not.toBe(pan);
+  await user.click(cell("Zoom out to fit board"));
+  expect(scale()).toBe(1);
+  zoomIn();
+
+  await user.click(cell("Settings"));
+  expect(showPreview().checked).toBe(false);
+  await user.click(showPreview());
+  expect(preview()).toBeTruthy();
+  expect(scale()).toBeCloseTo(2);
+});
+
 test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("looking up a board intersection with %s shows both French words without editing the tile", async (method) => {
   const phone = method === "phone Define";
   const board = emptyBoard(15);
@@ -8259,7 +8305,7 @@ test("workspace settings keep board previews visible with plain rack tiles and p
       (name) =>
         within(dialog().getByRole("group", { name })).getAllByRole("checkbox").length,
     ),
-  ).toEqual([2, 2, 1]);
+  ).toEqual([2, 3, 1]);
   expect(hardwareInfo().getByText("Browser concurrency hint").nextElementSibling?.textContent).toBe("8");
   expect(computeLimit()).toBe("8");
   expect(option(workerOption).checked).toBe(false);

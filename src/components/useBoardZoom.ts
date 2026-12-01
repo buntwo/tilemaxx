@@ -72,7 +72,7 @@ function keepPinchOnBoard(board: HTMLElement) {
 
 export type BoardZoom = ReturnType<typeof useBoardZoom>;
 
-export function useBoardZoom(boardKey: string | undefined) {
+export function useBoardZoom(boardKey: string | undefined, showPreview: boolean) {
   const [zoomed, setZoomed] = useState(false);
   const grid = useRef<HTMLDivElement | null>(null);
   const tiles = useRef<HTMLDivElement | null>(null);
@@ -280,5 +280,5 @@ export function useBoardZoom(boardKey: string | undefined) {
     applyView({ scale, x: clampOffset(x, scale), y: clampOffset(y, scale) });
   }, [applyView]);
 
-  return { enabled, zoomed, attachGrid, fit, pointerDown, pointerMove, pointerUp, pointerCancel, click, reveal };
+  return { enabled, zoomed, showPreview: zoomed && showPreview, attachGrid, fit, pointerDown, pointerMove, pointerUp, pointerCancel, click, reveal };
 }

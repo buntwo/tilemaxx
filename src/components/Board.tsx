@@ -382,7 +382,7 @@ export default function Board({
               <div className="board-tiles">
                 {Array.from({ length: n * n }, (_, index) => renderSquare(index))}
               </div>
-              {activeZoom?.zoomed && (
+              {activeZoom?.showPreview && (
                 <BoardZoomPreview template={template} board={board} preview={previewTiles} />
               )}
             </div>

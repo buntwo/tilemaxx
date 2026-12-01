@@ -10,6 +10,7 @@ const defaults = {
   pulseMovePreviews: true,
   animatePlayedTiles: true,
   skipPlayedTiles: true,
+  showBoardZoomPreview: true,
   autoUpdate: true,
   limitComputeWorkers: false,
   computeWorkerCap: 1,
@@ -29,6 +30,7 @@ const sections = [
     options: [
       ["animatePlayedTiles", "Animate tiles when playing a move"],
       ["skipPlayedTiles", "Skip played tiles during board entry"],
+      ["showBoardZoomPreview", "Show board preview when zoomed in"],
     ],
   },
   {
@@ -48,6 +50,7 @@ function readPreferences(): Preferences {
       pulseMovePreviews: saved?.pulseMovePreviews !== false,
       animatePlayedTiles: saved?.animatePlayedTiles !== false,
       skipPlayedTiles: saved?.skipPlayedTiles !== false,
+      showBoardZoomPreview: saved?.showBoardZoomPreview !== false,
       autoUpdate: saved?.autoUpdate !== false,
       limitComputeWorkers: (saved?.limitComputeWorkers ?? saved?.singleComputeWorker) === true,
       computeWorkerCap: isWorkerCount(saved?.computeWorkerCap)
