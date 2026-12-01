@@ -19,7 +19,8 @@ const toolNames = {
 } as const;
 export type WorkspaceTool = keyof typeof toolNames;
 export type StatsView = { platform?: string; language?: string; year?: string; metric?: string };
-const activeGameSorts = ["opponent", "date", "turn", "last-move"] as const;
+export const defaultActiveGameSort = "last-move";
+const activeGameSorts = [defaultActiveGameSort, "order", "opponent", "date", "turn"] as const;
 export type ActiveGameSort = (typeof activeGameSorts)[number];
 
 type Route = {

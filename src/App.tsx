@@ -124,7 +124,7 @@ import { useMoveListNavigation } from "./useMoveListNavigation";
 import { profileWordHash } from "../shared/player-profiles";
 import OfflineStatus from "./components/OfflineStatus";
 import { useAutoUpdate } from "./useAutoUpdate";
-import { followRoute, routeHref, useNavigation, type Workspace, type WorkspaceTool } from "./navigation";
+import { defaultActiveGameSort, followRoute, routeHref, useNavigation, type Workspace, type WorkspaceTool } from "./navigation";
 import { useWorkspaceLayout } from "./useWorkspaceLayout";
 import { store, useStore } from "./store";
 import { premiumPalette } from "./premium-palettes";
@@ -1469,10 +1469,10 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
               if (workspace === "archive") navigate({ ...route, profileId, archiveTag: tag }, true);
               else setActiveFilters((filters) => ({ ...filters, tag }));
             }}
-            sort={workspace === "archive" ? route.sort ?? "date" : route.activeSort ?? "order"}
+            sort={workspace === "archive" ? route.sort ?? "date" : route.activeSort ?? defaultActiveGameSort}
             onSort={(sort) => {
               if (workspace === "archive") navigate({ ...route, profileId, sort: sort === "opponent" ? sort : undefined });
-              else navigate({ ...route, profileId, activeSort: sort === "order" ? undefined : sort });
+              else navigate({ ...route, profileId, activeSort: sort === defaultActiveGameSort ? undefined : sort });
             }}
             onOpen={chooseGame}
             onBack={openActiveGame}

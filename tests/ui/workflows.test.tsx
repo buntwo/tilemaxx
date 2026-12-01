@@ -5455,7 +5455,7 @@ test("only Active games show colored elapsed time badges under the move number",
   expect(archived.queryByRole("option", { name: "Last move (newest first)" })).toBeNull();
 });
 
-test("Active games sorts last moves newest first and restores the sort on Back", async () => {
+test("Active games defaults to newest moves and restores an explicit Game order on Back", async () => {
   const now = Date.now();
   const ago = (hours: number) => new Date(now - hours * 3_600_000).toISOString();
   for (const [index, { name, at }] of [
@@ -5471,18 +5471,27 @@ test("Active games sorts last moves newest first and restores the sort on Back",
   await user.click(navLink("Active games list"));
   const list = () => within(screen.getByRole("region", { name: "Active games" }));
   const sort = () => list().getByRole("combobox", { name: "Sort by" });
-  await user.selectOptions(sort(), "Last move (newest first)");
   const names = () => list().getAllByRole("listitem").map((row) => row.querySelector("strong")?.textContent);
-  expect(names().slice(0, 3)).toEqual(["Newest move", "Earlier move", "Oldest move"]);
-  expect(names().slice(3)).toEqual(expect.arrayContaining(["First game", "Date only"]));
-  expect(new URLSearchParams(location.search).get("sort")).toBe("last-move");
+  const byLastMove = ["Newest move", "Earlier move", "Oldest move", "Date only", "First game"];
+  const byGameOrder = ["Newest move", "Earlier move", "Date only", "Oldest move", "First game"];
+  expect(sort()).toHaveProperty("value", "last-move");
+  expect(names()).toEqual(byLastMove);
+  expect(new URLSearchParams(location.search).has("sort")).toBe(false);
+
+  await user.selectOptions(sort(), "Game order");
+  expect(names()).toEqual(byGameOrder);
+  expect(new URLSearchParams(location.search).get("sort")).toBe("order");
 
   await user.click(list().getByRole("button", { name: /^Newest move/ }));
   await screen.findByRole("heading", { name: "Newest move" });
   window.history.back();
   await screen.findByRole("region", { name: "Active games" });
-  expect(sort()).toHaveProperty("value", "last-move");
-  expect(names().slice(0, 3)).toEqual(["Newest move", "Earlier move", "Oldest move"]);
+  expect(sort()).toHaveProperty("value", "order");
+  expect(names()).toEqual(byGameOrder);
+
+  await user.selectOptions(sort(), "Last move (newest first)");
+  expect(names()).toEqual(byLastMove);
+  expect(new URLSearchParams(location.search).has("sort")).toBe(false);
 });
 
 test("archived games sort by finishing time with date and last-move fallbacks and can filter by opponent", async () => {

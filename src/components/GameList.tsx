@@ -3,14 +3,13 @@ import { ArrowLeft } from "lucide-react";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
 import { gameTagsMatch } from "../../shared/game-tags";
 import type { Dictionary } from "../../shared/model";
-import type { ActiveGameSort } from "../navigation";
+import type { ActiveGameSort as GameListSort } from "../navigation";
 import { IncompleteMoveHistoryIcon, GameMetadata } from "./GameDetails";
 import GameScoreBadge, { describeGameScore } from "./GameScoreBadge";
 import GameTagBadges from "./GameTagBadges";
 import GameTagInput from "./GameTagInput";
 import LayoutThumbnail from "./LayoutThumbnail";
 
-export type GameListSort = "order" | ActiveGameSort;
 const opponentOrder = new Intl.Collator(undefined, {
   sensitivity: "base",
   numeric: true,
@@ -176,9 +175,9 @@ export default function GameList({
                   value={sort}
                   onChange={(event) => onSort(event.currentTarget.value as GameListSort)}
                 >
+                  {!archived && <option value="last-move">Last move (newest first)</option>}
                   {!archived && <option value="order">Game order</option>}
                   <option value="date">{archived ? "Date (newest first)" : "Start date (newest first)"}</option>
-                  {!archived && <option value="last-move">Last move (newest first)</option>}
                   <option value="opponent">{filterLabel === "Filter by name" ? "Name" : "Opponent"} (A–Z)</option>
                   {!archived && <option value="turn">Your turn first</option>}
                 </select>
