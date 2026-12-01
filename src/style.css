@@ -1938,19 +1938,19 @@ label + label {
 }
 .tile-points {
   position: absolute;
-  inset: 59% 0 0 65%;
+  inset: 59% 0 0 67%;
   text-align: left;
   /* Keep the value inside the tile when the board is smaller than the mockup range. */
   font-size: min(
-    37.5cqi,
-    calc((clamp(3px, 24cqi, 8px) + max(0px, 100cqi - 36px) * .3) * 1.5)
+    28cqi,
+    calc((clamp(3px, 24cqi, 8px) + max(0px, 100cqi - 36px) * .3) * 1.11)
   );
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .tile-points[data-double-digit] {
-  font-weight: 750;
-  transform: scaleX(.65);
+  font-weight: 650;
+  transform: scaleX(.79);
   transform-origin: left top;
 }
 .square.selected {
