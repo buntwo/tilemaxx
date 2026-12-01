@@ -3,7 +3,7 @@ import { expect, test, vi } from "vitest";
 import { emptyBoard } from "../../shared/model";
 import { PRESETS } from "../../shared/presets";
 import Board from "../../src/components/Board";
-import { RackTileFace } from "../../src/components/TileFace";
+import { createTileFaceContent, RackTileFace } from "../../src/components/TileFace";
 import { flyTiles } from "../../src/components/tile-motion";
 
 test("board and rack share tile markings while keeping blank and missing tile behavior", () => {
@@ -24,12 +24,14 @@ test("board and rack share tile markings while keeping blank and missing tile be
   const normalRack = container.querySelector(".rack-face.tile-face:not(.blank)")!;
   const blankRack = container.querySelector(".rack-face.tile-face.blank")!;
   expect(cell(q).querySelector(".tile-face-content")?.outerHTML).toBe(normalRack.innerHTML);
-  expect(normalRack.querySelector(".tile-points")?.textContent).toBe("10");
+  expect(normalRack.querySelector(".tile-points[data-double-digit]")?.textContent).toBe("10");
   expect(cell(blank).querySelector(".tile-letter")?.textContent).toBe("T");
-  expect(cell(blank).querySelector(".tile-points")?.textContent).toBe("0");
+  expect(cell(blank).querySelector(".tile-points:not([data-double-digit])")?.textContent).toBe("0");
   expect(blankRack.querySelector(".tile-letter")?.textContent).toBe("");
   expect(blankRack.querySelector(".tile-points")?.textContent).toBe("0");
   expect(cell(missing).querySelector(".tile-points")).toBeNull();
+  expect(createTileFaceContent("Q", template.rules).outerHTML).toBe(normalRack.innerHTML);
+  expect(createTileFaceContent("?", template.rules).outerHTML).toBe(blankRack.innerHTML);
 });
 
 test.each([false, true])("tile flight staggers the trial color with each tile (trial=%s)", (trial) => {

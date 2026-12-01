@@ -9,10 +9,13 @@ export default function TileFace({ tile, rules, hidePoints = false }: {
   rules: Rules;
   hidePoints?: boolean;
 }) {
+  const points = hidePoints ? undefined : tileScore(tile, rules);
   return (
     <span className="tile-face-content">
       <span className="tile-letter">{tileLetter(tile)}</span>
-      {!hidePoints && <span className="tile-points">{tileScore(tile, rules)}</span>}
+      {points !== undefined && (
+        <span className="tile-points" data-double-digit={points >= 10 ? "" : undefined}>{points}</span>
+      )}
     </span>
   );
 }
@@ -37,7 +40,9 @@ export function createTileFaceContent(tile: string, rules: Rules) {
   letter.textContent = tileLetter(tile);
   const points = document.createElement("span");
   points.className = "tile-points";
-  points.textContent = String(tileScore(tile, rules));
+  const value = tileScore(tile, rules);
+  points.textContent = String(value);
+  if (value >= 10) points.dataset.doubleDigit = "";
   content.append(letter, points);
   return content;
 }
