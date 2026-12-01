@@ -8142,17 +8142,21 @@ test("hovering a move highlights the first available copy of each rack tile it u
   expect(highlighted()).toEqual([1, 2, 3]);
 });
 
-test("the board turn border follows the active player and remembers its placement", async () => {
-  localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({
+test("the board panel follows the active player and retires the old board appearance settings", async () => {
+  const preferenceKey = "tilemaxx:workspace-preferences";
+  localStorage.setItem(preferenceKey, JSON.stringify({
     autoUpdate: false,
-    turnBorder: "panel-and-divider",
+    boardTurnBorder: "panel-and-divider",
+    fadedBoardPreviewOpacity: 55,
   }));
-  const user = userEvent.setup();
-  const app = render(<App />);
+  const user = await start();
   const board = () => screen.getByRole("region", { name: "Game board" });
-  await screen.findByRole("heading", { name: /First game/ });
-  expect(board().getAttribute("data-turn-border")).toBe("panel-only");
+  expect(board().hasAttribute("data-turn-border")).toBe(false);
   expect(board().getAttribute("data-turn")).toBe("you");
+  const saved = JSON.parse(localStorage.getItem(preferenceKey)!);
+  expect(saved.autoUpdate).toBe(false);
+  expect(saved).not.toHaveProperty("boardTurnBorder");
+  expect(saved).not.toHaveProperty("fadedBoardPreviewOpacity");
 
   await user.click(cell("Your turn. Switch active player"));
   expect(board().getAttribute("data-turn")).toBe("opponent");
@@ -8160,26 +8164,13 @@ test("the board turn border follows the active player and remembers its placemen
 
   await user.click(cell("Settings"));
   const settings = within(screen.getByRole("dialog", { name: "Settings" }));
-  const turnBorder = within(settings.getByRole("group", { name: "Turn border" }));
-  const panelOnly = turnBorder.getByRole("button", { name: "Panel only" });
-  const panelAndDivider = turnBorder.getByRole("button", { name: "Panel and divider" });
-  expect(panelOnly.getAttribute("aria-pressed")).toBe("true");
-  expect(panelAndDivider.getAttribute("aria-pressed")).toBe("false");
-  await user.click(panelAndDivider);
-  expect(panelOnly.getAttribute("aria-pressed")).toBe("false");
-  expect(panelAndDivider.getAttribute("aria-pressed")).toBe("true");
+  expect(settings.queryByRole("group", { name: "Turn border" })).toBeNull();
+  expect(settings.queryByRole("group", { name: "Board zoom" })).toBeNull();
   await user.click(settings.getByRole("button", { name: "Close dialog" }));
-  expect(board().getAttribute("data-turn-border")).toBe("panel-and-divider");
-  expect(board().getAttribute("data-turn")).toBe("opponent");
 
   await chooseBoardTurn(user, "Pass");
   expect(current().trackedMoves?.at(-1)?.player).toBe("opponent");
   expect(board().getAttribute("data-turn")).toBe("you");
-
-  app.unmount();
-  render(<App />);
-  await screen.findByRole("heading", { name: /First game/ });
-  expect(board().getAttribute("data-turn-border")).toBe("panel-and-divider");
 });
 
 test("Dark replaces the old System default and a new System selection persists", async () => {
@@ -8316,29 +8307,6 @@ test("workspace settings keep board previews visible with plain rack tiles and p
   await user.click(option(workerOption));
   expect(computeLimit()).toBe("3");
   hardware.mockRestore();
-});
-
-test("faded board preview opacity is adjustable and persists in this browser", async () => {
-  const user = userEvent.setup();
-  const app = render(<App />);
-  const openSettings = () => user.click(cell("Settings"));
-  const opacity = () => screen.getByRole<HTMLInputElement>("slider", { name: "Faded preview opacity" });
-  const appliedOpacity = () => document.querySelector<HTMLElement>(".app-shell")?.style
-    .getPropertyValue("--board-preview-faded-opacity");
-
-  await screen.findByRole("heading", { name: /First game/ });
-  await openSettings();
-  expect(opacity().value).toBe("20");
-  expect(appliedOpacity()).toBe("0.2");
-  fireEvent.change(opacity(), { target: { value: "55" } });
-  expect(appliedOpacity()).toBe("0.55");
-
-  app.unmount();
-  render(<App />);
-  await screen.findByRole("heading", { name: /First game/ });
-  await openSettings();
-  expect(opacity().value).toBe("55");
-  expect(appliedOpacity()).toBe("0.55");
 });
 
 test("the existing one-worker preference enables the editable limit at one", async () => {

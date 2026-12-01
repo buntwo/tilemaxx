@@ -4,16 +4,12 @@ import { computeWorkerLimit, isWorkerCount } from "../compute-workers";
 import Modal from "./Modal";
 
 const storageKey = "tilemaxx:workspace-preferences";
-const minimumPreviewOpacity = 5;
-type TurnBorder = "panel-and-divider" | "panel-only";
 const defaults = {
-  boardTurnBorder: "panel-only" as TurnBorder,
   usePlatformThemes: true,
   highlightRackPreview: true,
   pulseMovePreviews: true,
   animatePlayedTiles: true,
   skipPlayedTiles: true,
-  fadedBoardPreviewOpacity: 20,
   autoUpdate: true,
   limitComputeWorkers: false,
   computeWorkerCap: 1,
@@ -46,20 +42,12 @@ const sections = [
 function readPreferences(): Preferences {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
-    const fadedOpacity = saved?.fadedBoardPreviewOpacity;
     return {
-      // The old field automatically saved the previous default in every browser.
-      boardTurnBorder: saved?.boardTurnBorder === "panel-and-divider"
-        ? "panel-and-divider"
-        : defaults.boardTurnBorder,
       usePlatformThemes: saved?.usePlatformThemes !== false,
       highlightRackPreview: saved?.highlightRackPreview !== false,
       pulseMovePreviews: saved?.pulseMovePreviews !== false,
       animatePlayedTiles: saved?.animatePlayedTiles !== false,
       skipPlayedTiles: saved?.skipPlayedTiles !== false,
-      fadedBoardPreviewOpacity: Number.isInteger(fadedOpacity) && fadedOpacity >= minimumPreviewOpacity && fadedOpacity <= 100
-        ? fadedOpacity
-        : defaults.fadedBoardPreviewOpacity,
       autoUpdate: saved?.autoUpdate !== false,
       limitComputeWorkers: (saved?.limitComputeWorkers ?? saved?.singleComputeWorker) === true,
       computeWorkerCap: isWorkerCount(saved?.computeWorkerCap)
@@ -138,49 +126,6 @@ export default function WorkspaceSettings({
               }
             />
             Use platform themes
-          </label>
-          <div className="workspace-turn-border">
-            <span id="turn-border-label">Turn border</span>
-            <div className="theme-switch" role="group" aria-labelledby="turn-border-label">
-              {([
-                ["panel-only", "Panel only"],
-                ["panel-and-divider", "Panel and divider"],
-              ] as const).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={preferences.boardTurnBorder === value}
-                  className={preferences.boardTurnBorder === value ? "active" : ""}
-                  onClick={() => onChange({ ...preferences, boardTurnBorder: value })}
-                >
-                  <span
-                    className="turn-border-preview"
-                    data-divider={value === "panel-and-divider" || undefined}
-                    aria-hidden="true"
-                  />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>Board zoom</legend>
-          <label className="workspace-preview-opacity">
-            Faded preview opacity
-            <span aria-hidden="true">{preferences.fadedBoardPreviewOpacity}%</span>
-            <input
-              type="range"
-              min={minimumPreviewOpacity}
-              max={100}
-              step={1}
-              value={preferences.fadedBoardPreviewOpacity}
-              aria-valuetext={`${preferences.fadedBoardPreviewOpacity}%`}
-              onChange={(event) => onChange({
-                ...preferences,
-                fadedBoardPreviewOpacity: event.currentTarget.valueAsNumber,
-              })}
-            />
           </label>
         </fieldset>
         {sections.map(({ title, options }) => (
