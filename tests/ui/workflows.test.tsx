@@ -4207,16 +4207,19 @@ test("touchscreen board zoom pans without selecting squares and can fit again", 
   const square = await screen.findByRole("button", { name: `${coordinate(template.start, template.size)}: A, start` });
   const grid = document.querySelector<HTMLDivElement>(".board-panel .board-grid")!;
   const viewport = grid.parentElement!;
-  vi.spyOn(grid, "getBoundingClientRect").mockImplementation(() => {
-    const transform = /translate\(([^%]+)%, ([^%]+)%\) scale\(([^)]+)\)/.exec(grid.style.transform);
-    const [, x, y, scale] = transform?.map(Number) ?? [0, 0, 0, 1];
-    return new DOMRect(x * 3, y * 3, scale * 300, scale * 300);
-  });
+  const cells = grid.querySelector(".board-tile-viewport")!;
+  vi.spyOn(cells, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 300));
+  const capture = vi.fn();
+  Object.defineProperty(viewport, "setPointerCapture", { value: capture });
   const mode = () => viewport.dataset.boardTouchZoom;
-  const fit = () => screen.queryByRole("button", { name: "Fit board" });
+  const scale = () => grid.style.getPropertyValue("--board-zoom");
+  const fit = () => screen.queryByRole("button", { name: "Zoom out to fit board" });
 
   expect(mode()).toBe("fit");
   expect(fit()).toBeNull();
+  expect(grid.querySelectorAll(".board-column-labels .axis")).toHaveLength(21);
+  expect(grid.querySelectorAll(".board-row-labels .axis")).toHaveLength(21);
+  expect(cells.contains(square)).toBe(true);
   touch(square, "pointerdown");
   touch(square, "pointercancel");
   touch(square, "pointerdown", { pointerId: 2, isPrimary: false, clientX: 50 });
@@ -4224,23 +4227,28 @@ test("touchscreen board zoom pans without selecting squares and can fit again", 
   expect(mode()).toBe("fit");
 
   touch(square, "pointerdown", { clientX: 100, clientY: 120 });
+  touch(viewport, "pointerdown", { pointerId: 2, isPrimary: false, clientX: 160, clientY: 120 });
+  touch(viewport, "pointermove", { pointerId: 2, isPrimary: false, clientX: 220, clientY: 120 });
+  expect(capture).not.toHaveBeenCalled();
+  expect(mode()).toBe("fit");
   touch(square, "pointerdown", { pointerId: 2, isPrimary: false, clientX: 160, clientY: 120 });
   await new Promise((resolve) => setTimeout(resolve, 475));
   expect(current().board[template.start]).toBe("A");
-  touch(square, "pointermove", { pointerId: 2, isPrimary: false, clientX: 220, clientY: 120 });
+  expect(capture.mock.calls).toEqual([[1], [2]]);
+  touch(viewport, "pointermove", { pointerId: 2, isPrimary: false, clientX: 310, clientY: 120 });
   expect(mode()).toBe("zoomed");
-  expect(grid.style.transform).toMatch(/scale\(2\)$/);
-  touch(square, "pointerup", { pointerId: 2, isPrimary: false });
-  touch(square, "pointerup");
+  expect(scale()).toBe("3");
+  touch(viewport, "pointerup", { pointerId: 2, isPrimary: false });
+  touch(viewport, "pointerup");
   fireEvent.click(square, { detail: 1 });
   expect(selectedCell()).toBeUndefined();
 
-  const pinchView = grid.style.transform;
+  const pinchView = grid.style.getPropertyValue("--board-pan-y");
   touch(square, "pointerdown", { clientX: 150, clientY: 120 });
   touch(square, "pointermove", { clientX: 120, clientY: 80 });
   touch(square, "pointerup", { clientX: 120, clientY: 80 });
   fireEvent.click(square, { detail: 1 });
-  expect(grid.style.transform).not.toBe(pinchView);
+  expect(grid.style.getPropertyValue("--board-pan-y")).not.toBe(pinchView);
   expect(selectedCell()).toBeUndefined();
 
   touch(square, "pointerdown");
@@ -4249,7 +4257,7 @@ test("touchscreen board zoom pans without selecting squares and can fit again", 
   expect(selectedCell()).toBe(String(template.start));
   await user.click(fit()!);
   expect(mode()).toBe("fit");
-  expect(grid.style.transform).toBe("");
+  expect(scale()).toBe("1");
   expect(fit()).toBeNull();
 });
 

@@ -35,6 +35,7 @@ import {
   Undo2,
   Wifi,
   X,
+  ZoomOut,
   Archive,
 } from "lucide-react";
 import { version } from "../version.json";
@@ -372,8 +373,8 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const game = gameReplay.position ?? savedGame;
   const boardZoom = useBoardZoom(workspace === "games" ? game?.id : undefined);
   const fitBoard = boardZoom.zoomed && (
-    <button type="button" className="text-button board-fit" aria-label="Fit board" onClick={boardZoom.fit}>
-      Fit
+    <button type="button" className="icon-button board-fit" aria-label="Zoom out to fit board" title="Zoom out to fit board" onClick={boardZoom.fit}>
+      <ZoomOut size={15} aria-hidden="true" />
     </button>
   );
   const squareFilter = useMoveSquareFilter(workspace === "games" ? game : undefined);

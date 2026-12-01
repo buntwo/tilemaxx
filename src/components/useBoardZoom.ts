@@ -33,6 +33,7 @@ export type BoardZoom = ReturnType<typeof useBoardZoom>;
 export function useBoardZoom(boardKey: string | undefined) {
   const [zoomed, setZoomed] = useState(false);
   const grid = useRef<HTMLDivElement | null>(null);
+  const tiles = useRef<HTMLDivElement | null>(null);
   const view = useRef(FIT);
   const contacts = useRef(new Map<number, Point>());
   const gesture = useRef<Gesture | null>(null);
@@ -44,9 +45,11 @@ export function useBoardZoom(boardKey: string | undefined) {
     const isZoomed = next.scale > 1;
     view.current = next;
     if (grid.current) {
-      grid.current.style.transform = isZoomed
-        ? `translate(${next.x * 100}%, ${next.y * 100}%) scale(${next.scale})`
-        : "";
+      const style = grid.current.style;
+      style.setProperty("--board-zoom", String(next.scale));
+      style.setProperty("--board-label-scale", String(1 / next.scale));
+      style.setProperty("--board-pan-x", `${next.x * 100}%`);
+      style.setProperty("--board-pan-y", `${next.y * 100}%`);
     }
     if (wasZoomed !== isZoomed) setZoomed(isZoomed);
   }, []);
@@ -61,33 +64,31 @@ export function useBoardZoom(boardKey: string | undefined) {
 
   const attachGrid = useCallback((element: HTMLDivElement | null) => {
     grid.current = element;
+    tiles.current = element?.querySelector(".board-tiles") ?? null;
     contacts.current.clear();
     gesture.current = null;
     if (element) applyView(view.current);
   }, [applyView]);
 
   function startGesture() {
-    const rect = grid.current?.getBoundingClientRect();
+    const rect = tiles.current?.parentElement?.getBoundingClientRect();
     if (!rect?.width || !rect.height) return;
     const { center, distance } = measure(contacts.current);
-    const current = view.current;
-    const width = rect.width / current.scale;
-    const height = rect.height / current.scale;
-    gesture.current = {
-      start: center,
-      distance,
-      view: current,
-      frame: { left: rect.left - current.x * width, top: rect.top - current.y * height, width, height },
-    };
+    gesture.current = { start: center, distance, view: view.current, frame: rect };
   }
 
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
     if (!contacts.current.size) suppressClick.current = false;
     if (event.pointerType !== "touch" || (!event.isPrimary && !contacts.current.size)) return false;
+    if (!(event.target instanceof Node) || !grid.current?.contains(event.target)) return false;
     contacts.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     startGesture();
     if (contacts.current.size < 2) return false;
     suppressClick.current = true;
+    // Keep both contacts routed to the board after either crosses its edge.
+    for (const id of contacts.current.keys()) {
+      event.currentTarget.setPointerCapture?.(id);
+    }
     return true;
   }
 
@@ -140,7 +141,7 @@ export function useBoardZoom(boardKey: string | undefined) {
   }
 
   const reveal = useCallback((indices: readonly number[]) => {
-    const element = grid.current;
+    const element = tiles.current;
     const current = view.current;
     if (!element || current.scale === 1 || contacts.current.size || !indices.length) return;
     const rect = element.getBoundingClientRect();
