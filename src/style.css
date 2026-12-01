@@ -4807,7 +4807,12 @@ label + label {
   margin: auto;
 }
 .entry-arrow { color: #fff; }
-.square:is(.occupied, .pending-blank) > .entry-arrow {
+.square.occupied > .entry-arrow {
+  z-index: 0;
+  opacity: .35;
+}
+.square.occupied[data-entry-indicator] > .tile-face-content { z-index: 1; }
+.square.pending-blank > .entry-arrow {
   inset: -2.5% auto auto -1%;
   width: 36%;
   height: 36%;
