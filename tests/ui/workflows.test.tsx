@@ -3678,24 +3678,33 @@ test("letters and periods follow the board entry skip setting, and Backspace ret
   expect(current().board.slice(112, 116)).toEqual(["C", "Q", "t", "r"]);
 });
 
-test("board entry uses the centered arrow and blank glyph even with an old chevron preference", async () => {
+test("board entry uses outlined arrows and a blank tile face even with an old chevron preference", async () => {
   localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({ boardEntryIndicator: "chevrons" }));
   const user = await start();
   const square = cell("H8: DW, start");
   await user.click(square);
   expect(boardDirection()).toBe("Across");
+  expect(square.querySelector(".entry-arrow-outline.lucide-arrow-right")).toBeTruthy();
+  expect(square.querySelector(".entry-arrow > .lucide-arrow-right:not(.entry-arrow-outline)")).toBeTruthy();
+  expect(square.classList.contains("tile-face")).toBe(false);
   await user.click(square);
   expect(boardDirection()).toBe("Down");
   await user.keyboard(" ");
   expect(square.classList.contains("pending-blank")).toBe(true);
-  expect(square.querySelector(".entry-blank svg")).toBeTruthy();
+  expect(square.classList.contains("tile-face")).toBe(true);
+  expect(square.querySelector(".entry-blank text")?.textContent).toBe("?");
   expect(square.querySelector(".entry-arrow")).toBeNull();
   await user.keyboard(" ");
   expect(square.querySelector(".entry-blank")).toBeNull();
+  expect(square.classList.contains("tile-face")).toBe(false);
   expect(boardDirection()).toBe("Down");
   await user.keyboard(" ");
   await user.keyboard("C");
   expect(current().board[112]).toBe("c");
+  await user.click(cell("H8: C blank, start"));
+  expect(square.classList.contains("occupied")).toBe(true);
+  expect(square.querySelector(".tile-letter")?.textContent).toBe("C");
+  expect(square.querySelector(".entry-arrow-outline")).toBeTruthy();
 
   await user.click(cell("Settings"));
   const dialog = within(screen.getByRole("dialog", { name: "Settings" }));

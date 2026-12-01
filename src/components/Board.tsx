@@ -31,22 +31,20 @@ function EntryIndicator({ direction, pendingBlank }: {
 }) {
   if (pendingBlank) {
     return (
-      <span className="entry-blank" aria-hidden="true">
-        <svg viewBox="0 0 16 16">
-          <path
-            d="M4.5 5.2C4.5 3.22 6.05 1.7 8 1.7S11.5 3.22 11.5 5.2c0 1.65-.95 2.3-2.05 2.98C8.4 8.83 8 9.45 8 10.55"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2.8}
-            strokeLinecap="round"
-          />
-          <circle cx="8" cy="14.2" r="1.5" fill="currentColor" />
+      <span className="entry-marker entry-blank" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <text x="12" y="12" dy=".04em" textAnchor="middle" dominantBaseline="central">?</text>
         </svg>
       </span>
     );
   }
   const Arrow = direction === "across" ? ArrowRight : ArrowDown;
-  return <span className="entry-arrow" aria-hidden="true"><Arrow strokeWidth={3} /></span>;
+  return (
+    <span className="entry-marker entry-arrow" aria-hidden="true">
+      <Arrow className="entry-arrow-outline" strokeWidth={6} />
+      <Arrow strokeWidth={3} />
+    </span>
+  );
 }
 
 export default function Board({
@@ -170,7 +168,8 @@ export default function Board({
       ),
       bonus = template.premiums[i],
       marked = markedSquares?.has(i),
-      overlay = cellOverlay?.(i);
+      overlay = cellOverlay?.(i),
+      awaitingBlank = selected === i && pendingBlank;
     return (
       <button
         type="button"
@@ -182,7 +181,7 @@ export default function Board({
         data-definition-open={definedSquare === i || undefined}
         disabled={disabled || (defining && !board[i])}
         tabIndex={compact && !overlay ? -1 : undefined}
-        className={`square ${bonus.toLowerCase()} ${tile ? "occupied tile-face" : ""} ${ghost ? "ghost" : ""} ${archiveEdit ? "archive-edit" : ""} ${trial ? "trial-tile" : ""} ${selected === i ? "selected" : ""} ${tile && tile === tile.toLowerCase() ? "blank" : ""} ${selected === i && pendingBlank ? "pending-blank" : ""}${highlight === i ? " defense-square" : ""}${wordTiles.has(i) ? " word-hover" : ""}${marked ? " move-filter-square" : ""}`}
+        className={`square ${bonus.toLowerCase()} ${tile ? "occupied" : ""} ${tile || awaitingBlank ? "tile-face" : ""} ${ghost ? "ghost" : ""} ${archiveEdit ? "archive-edit" : ""} ${trial ? "trial-tile" : ""} ${selected === i ? "selected" : ""} ${tile && tile === tile.toLowerCase() ? "blank" : ""} ${awaitingBlank ? "pending-blank" : ""}${highlight === i ? " defense-square" : ""}${wordTiles.has(i) ? " word-hover" : ""}${marked ? " move-filter-square" : ""}`}
         aria-label={`${coordinate(i, n)}${tile ? `: ${tile.toUpperCase()}${tile === tile.toLowerCase() ? " blank" : ""}` : bonus ? `: ${bonus}` : ": empty"}${i === template.start ? ", start" : ""}${archiveEdit ? ", edited after archiving" : ""}${trial ? ", trial tile" : ""}${overlay ? `, ${overlay.label}` : ""}${marked && !selectingSquares ? ", required for move filter" : ""}${missing ? `, missing ${missing} from rack` : draft ? ", draft tile" : ""}`}
         aria-pressed={
           cellOverlay
