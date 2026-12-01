@@ -111,10 +111,11 @@ export default function Board({
   holdAction.current = onTileHold;
   const canHoldTile = !!onTileHold;
   const [hoveredTile, setHoveredTile] = useState<number | null>(null);
+  const zoomLayout = zoom?.enabled;
   const zoomAllowed = !coordinateSelection && !overlay;
-  const touchZoom = zoomAllowed && zoom?.enabled ? zoom : undefined;
+  const activeZoom = zoomAllowed && zoomLayout ? zoom : undefined;
   const fit = zoom?.fit;
-  const reveal = touchZoom?.reveal;
+  const reveal = activeZoom?.reveal;
   const previewTiles = preview?.tiles;
   useLayoutEffect(() => {
     if (!zoomAllowed) fit?.();
@@ -315,25 +316,25 @@ export default function Board({
     <div
       className={`board-wrap${compact ? " compact" : ""}${coordinateSelection ? " selecting-coordinate" : ""}`}
       style={{ "--size": n } as CSSProperties}
-      data-board-touch-zoom={touchZoom ? (touchZoom.zoomed ? "zoomed" : "fit") : undefined}
-      onPointerDownCapture={touchZoom && ((event) => {
-        if (touchZoom.pointerDown(event)) cancelPress();
+      data-board-zoom={activeZoom ? (activeZoom.zoomed ? "zoomed" : "fit") : undefined}
+      onPointerDownCapture={activeZoom && ((event) => {
+        if (activeZoom.pointerDown(event)) cancelPress();
       })}
-      onPointerMoveCapture={touchZoom && ((event) => {
-        if (touchZoom.pointerMove(event)) cancelPress();
+      onPointerMoveCapture={activeZoom && ((event) => {
+        if (activeZoom.pointerMove(event)) cancelPress();
       })}
-      onPointerUpCapture={touchZoom?.pointerUp}
-      onPointerCancelCapture={touchZoom && ((event) => {
-        if (touchZoom.pointerCancel(event)) cancelPress();
+      onPointerUpCapture={activeZoom?.pointerUp}
+      onPointerCancelCapture={activeZoom && ((event) => {
+        if (activeZoom.pointerCancel(event)) cancelPress();
       })}
-      onLostPointerCapture={touchZoom && ((event) => {
-        if (event.target === event.currentTarget && touchZoom.pointerCancel(event)) cancelPress();
+      onLostPointerCapture={activeZoom && ((event) => {
+        if (event.target === event.currentTarget && activeZoom.pointerCancel(event)) cancelPress();
       })}
-      onClickCapture={touchZoom?.click}
+      onClickCapture={activeZoom?.click}
     >
       <div
-        ref={touchZoom?.attachGrid}
-        className={`board-grid${touchZoom ? " board-grid-with-zoom" : ""} ${paint ? "paint-board" : ""} ${placed.size ? "has-move-preview" : ""}`}
+        ref={activeZoom?.attachGrid}
+        className={`board-grid${zoomLayout ? " board-grid-with-zoom" : ""} ${paint ? "paint-board" : ""} ${placed.size ? "has-move-preview" : ""}`}
         aria-label={`${template.name} board`}
         data-preview-player={placed.size ? previewPlayer : undefined}
         data-defining={defining || undefined}
@@ -368,7 +369,7 @@ export default function Board({
         } : undefined}
       >
         <span className="axis corner" />
-        {touchZoom ? (
+        {zoomLayout ? (
           <>
             <div className="board-column-labels">
               <div className="board-label-track">{columns}</div>

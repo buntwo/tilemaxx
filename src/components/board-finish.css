@@ -3,7 +3,7 @@
   isolation: isolate;
 }
 
-.board-grid:has(> .board-finish) > .square:disabled {
+.board-grid:has(> .board-finish) .square:disabled {
   opacity: 1;
 }
 

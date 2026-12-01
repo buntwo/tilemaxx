@@ -1777,10 +1777,10 @@ label + label {
   padding: 14px 18px 6px 10px;
   container-type: inline-size;
 }
-.board-wrap[data-board-touch-zoom="fit"] {
+.board-wrap[data-board-zoom="fit"] {
   touch-action: pan-y;
 }
-.board-wrap[data-board-touch-zoom="zoomed"] {
+.board-wrap[data-board-zoom="zoomed"] {
   touch-action: none;
 }
 .board-grid {
@@ -1822,22 +1822,22 @@ label + label {
 :is(.board-tiles, .board-row-labels > .board-label-track) {
   grid-template-rows: repeat(var(--size), var(--board-cell-size));
 }
-[data-board-touch-zoom="zoomed"] :is(.board-tile-viewport, .board-column-labels, .board-row-labels) {
+[data-board-zoom="zoomed"] :is(.board-tile-viewport, .board-column-labels, .board-row-labels) {
   overflow: clip;
 }
-[data-board-touch-zoom="zoomed"] .board-tiles {
+[data-board-zoom="zoomed"] .board-tiles {
   transform: translate(var(--board-pan-x), var(--board-pan-y)) scale(var(--board-zoom));
 }
-[data-board-touch-zoom="zoomed"] .board-column-labels > .board-label-track {
+[data-board-zoom="zoomed"] .board-column-labels > .board-label-track {
   transform: translateX(var(--board-pan-x)) scaleX(var(--board-zoom));
 }
-[data-board-touch-zoom="zoomed"] .board-row-labels > .board-label-track {
+[data-board-zoom="zoomed"] .board-row-labels > .board-label-track {
   transform: translateY(var(--board-pan-y)) scaleY(var(--board-zoom));
 }
-[data-board-touch-zoom="zoomed"] .board-column-labels .axis > span {
+[data-board-zoom="zoomed"] .board-column-labels .axis > span {
   transform: scaleX(var(--board-label-scale));
 }
-[data-board-touch-zoom="zoomed"] .board-row-labels .axis > span {
+[data-board-zoom="zoomed"] .board-row-labels .axis > span {
   transform: scaleY(var(--board-label-scale));
 }
 .axis {
@@ -4759,7 +4759,7 @@ label + label {
 .selecting-coordinate > .board-grid:not(.board-coordinate-grid) {
   filter: saturate(0.65) blur(0.5px);
 }
-.selecting-coordinate > .board-grid:not(.board-coordinate-grid) > .axis {
+.selecting-coordinate > .board-grid:not(.board-coordinate-grid) .axis {
   visibility: hidden;
 }
 .board-grid.board-coordinate-grid {

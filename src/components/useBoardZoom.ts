@@ -4,12 +4,13 @@ type Point = { x: number; y: number };
 // Offsets are fractions of the unscaled grid, so they remain bounded on resize.
 type View = Point & { scale: number };
 type Frame = { left: number; top: number; width: number; height: number };
-type Gesture = {
+type ZoomAnchor = {
   start: Point;
-  distance: number;
   view: View;
   frame: Frame;
 };
+type TouchGesture = ZoomAnchor & { distance: number };
+type SafariGestureEvent = Event & { clientX: number; clientY: number; scale: number };
 
 const FIT: View = { x: 0, y: 0, scale: 1 };
 const MAX_SCALE = 3;
@@ -26,6 +27,17 @@ function measure(contacts: Map<number, Point>) {
 
 function clampOffset(offset: number, scale: number) {
   return Math.max(1 - scale, Math.min(0, offset));
+}
+
+function scaleAt({ start, view, frame }: ZoomAnchor, center: Point, scale: number): View {
+  const ratio = scale / view.scale;
+  const startX = (start.x - frame.left) / frame.width - view.x;
+  const startY = (start.y - frame.top) / frame.height - view.y;
+  return {
+    scale,
+    x: clampOffset((center.x - frame.left) / frame.width - startX * ratio, scale),
+    y: clampOffset((center.y - frame.top) / frame.height - startY * ratio, scale),
+  };
 }
 
 function keepPinchOnBoard(board: HTMLElement) {
@@ -66,9 +78,10 @@ export function useBoardZoom(boardKey: string | undefined) {
   const tiles = useRef<HTMLDivElement | null>(null);
   const view = useRef(FIT);
   const contacts = useRef(new Map<number, Point>());
-  const gesture = useRef<Gesture | null>(null);
+  const gesture = useRef<TouchGesture | null>(null);
+  const safariPinch = useRef<ZoomAnchor | null>(null);
   const suppressClick = useRef(false);
-  const enabled = !!boardKey && navigator.maxTouchPoints > 0;
+  const enabled = !!boardKey;
 
   const applyView = useCallback((next: View) => {
     const wasZoomed = view.current.scale > 1;
@@ -87,6 +100,7 @@ export function useBoardZoom(boardKey: string | undefined) {
   const fit = useCallback(() => {
     contacts.current.clear();
     gesture.current = null;
+    safariPinch.current = null;
     applyView(FIT);
   }, [applyView]);
 
@@ -98,12 +112,78 @@ export function useBoardZoom(boardKey: string | undefined) {
     tiles.current = element.querySelector(".board-tiles");
     applyView(view.current);
     const detachScrollGuard = keepPinchOnBoard(element);
+
+    function zoomAnchor({ clientX, clientY }: { clientX: number; clientY: number }): ZoomAnchor | undefined {
+      const frame = tiles.current?.parentElement?.getBoundingClientRect();
+      if (frame?.width && frame.height) {
+        return { start: { x: clientX, y: clientY }, view: view.current, frame };
+      }
+    }
+
+    function onWheel(event: WheelEvent) {
+      if (!event.cancelable || event.defaultPrevented || contacts.current.size || safariPinch.current) return;
+      if (!event.ctrlKey && view.current.scale === 1) return;
+      const anchor = zoomAnchor(event);
+      if (!anchor) return;
+      event.preventDefault();
+      const { frame, view: current } = anchor;
+      const mode = event.deltaMode;
+      const dx = event.deltaX * (mode === WheelEvent.DOM_DELTA_PAGE ? frame.width : mode === WheelEvent.DOM_DELTA_LINE ? 16 : 1);
+      const dy = event.deltaY * (mode === WheelEvent.DOM_DELTA_PAGE ? frame.height : mode === WheelEvent.DOM_DELTA_LINE ? 16 : 1);
+      if (event.ctrlKey) {
+        // Chromium encodes a trackpad pinch as a Control-wheel delta of -100 * ln(scale).
+        const scale = Math.max(1, Math.min(current.scale * Math.exp(-dy / 100), MAX_SCALE));
+        applyView(scaleAt(anchor, anchor.start, scale));
+      } else {
+        applyView({
+          scale: current.scale,
+          x: clampOffset(current.x - dx / frame.width, current.scale),
+          y: clampOffset(current.y - dy / frame.height, current.scale),
+        });
+      }
+    }
+
+    function onGestureStart(event: Event) {
+      if (event.defaultPrevented) return;
+      safariPinch.current = zoomAnchor(event as SafariGestureEvent) ?? null;
+      if (safariPinch.current) event.preventDefault();
+    }
+
+    function onGestureChange(event: Event) {
+      const anchor = safariPinch.current;
+      if (!anchor) return;
+      event.preventDefault();
+      const scale = Math.max(1, Math.min(anchor.view.scale * (event as SafariGestureEvent).scale, MAX_SCALE));
+      applyView(scaleAt(anchor, anchor.start, scale));
+    }
+
+    function onGestureEnd(event: Event) {
+      if (safariPinch.current) event.preventDefault();
+      safariPinch.current = null;
+    }
+
+    element.addEventListener("wheel", onWheel, { passive: false });
+    // Safari sends GestureEvents for trackpad pinches. Touchscreen Safari can
+    // send them too, so leave those devices on the touch pointer path.
+    const useSafariGestures = !navigator.maxTouchPoints && "GestureEvent" in window;
+    if (useSafariGestures) {
+      element.addEventListener("gesturestart", onGestureStart);
+      element.ownerDocument.addEventListener("gesturechange", onGestureChange);
+      element.ownerDocument.addEventListener("gestureend", onGestureEnd);
+    }
     return () => {
       detachScrollGuard();
+      element.removeEventListener("wheel", onWheel);
+      if (useSafariGestures) {
+        element.removeEventListener("gesturestart", onGestureStart);
+        element.ownerDocument.removeEventListener("gesturechange", onGestureChange);
+        element.ownerDocument.removeEventListener("gestureend", onGestureEnd);
+      }
       grid.current = null;
       tiles.current = null;
       contacts.current.clear();
       gesture.current = null;
+      safariPinch.current = null;
     };
   }, [applyView]);
 
@@ -134,7 +214,7 @@ export function useBoardZoom(boardKey: string | undefined) {
     if (!starting || !contacts.current.has(event.pointerId)) return false;
     contacts.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const { center, distance } = measure(contacts.current);
-    const { frame, start } = starting;
+    const { start } = starting;
     const dx = center.x - start.x;
     const dy = center.y - start.y;
     const pinching = contacts.current.size >= 2;
@@ -146,14 +226,7 @@ export function useBoardZoom(boardKey: string | undefined) {
       ? starting.view.scale * distance / starting.distance
       : starting.view.scale;
     const scale = targetScale < 1.025 ? 1 : Math.min(targetScale, MAX_SCALE);
-    const ratio = scale / starting.view.scale;
-    const startX = (start.x - frame.left) / frame.width - starting.view.x;
-    const startY = (start.y - frame.top) / frame.height - starting.view.y;
-    applyView({
-      scale,
-      x: clampOffset((center.x - frame.left) / frame.width - startX * ratio, scale),
-      y: clampOffset((center.y - frame.top) / frame.height - startY * ratio, scale),
-    });
+    applyView(scaleAt(starting, center, scale));
     return true;
   }
 

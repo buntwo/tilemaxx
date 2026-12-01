@@ -4248,7 +4248,7 @@ test("touchscreen board zoom pans without selecting squares and can fit again", 
   vi.spyOn(cells, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 300));
   const capture = vi.fn();
   Object.defineProperty(viewport, "setPointerCapture", { value: capture });
-  const mode = () => viewport.dataset.boardTouchZoom;
+  const mode = () => viewport.dataset.boardZoom;
   const scale = () => grid.style.getPropertyValue("--board-zoom");
   const fit = () => screen.queryByRole("button", { name: "Zoom out to fit board" });
 
@@ -4311,6 +4311,71 @@ test("touchscreen board zoom pans without selecting squares and can fit again", 
   expect(mode()).toBe("fit");
   expect(scale()).toBe("1");
   expect(fit()).toBeNull();
+});
+
+test("desktop trackpad pinch zooms at the pointer and two-finger scroll pans the zoomed board", async () => {
+  await start(1200);
+  const square = cell("H8: DW, start");
+  const grid = square.closest<HTMLDivElement>(".board-grid")!;
+  const viewport = grid.querySelector(".board-tile-viewport")!;
+  vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 50, 400, 400));
+  const css = (property: string) => parseFloat(grid.style.getPropertyValue(property));
+  const fit = () => screen.queryByRole("button", { name: "Zoom out to fit board" });
+  const pinch = { ctrlKey: true, clientX: 200, clientY: 350 };
+
+  expect(fireEvent.wheel(square, { deltaY: 30 })).toBe(true);
+  expect(fireEvent.wheel(grid.parentElement!, { ...pinch, deltaY: -70 })).toBe(true);
+  expect(css("--board-zoom")).toBe(1);
+  expect(fit()).toBeNull();
+
+  expect(fireEvent.wheel(square, { ...pinch, deltaY: -0.5 })).toBe(false);
+  expect(css("--board-zoom")).toBeGreaterThan(1);
+  expect(fireEvent.wheel(square, { ...pinch, deltaY: 100 })).toBe(false);
+  expect(css("--board-zoom")).toBe(1);
+
+  expect(fireEvent.wheel(square, { ...pinch, deltaY: -100 * Math.log(2) })).toBe(false);
+  expect(css("--board-zoom")).toBeCloseTo(2);
+  expect(css("--board-pan-x")).toBeCloseTo(-25);
+  expect(css("--board-pan-y")).toBeCloseTo(-75);
+  expect(css("--board-label-scale")).toBeCloseTo(0.5);
+  expect(selectedCell()).toBeUndefined();
+  expect(fit()?.nextElementSibling?.contains(screen.getByRole("button", { name: "Turn actions" }))).toBe(true);
+
+  expect(fireEvent.wheel(square, { deltaX: 20, deltaY: -40 })).toBe(false);
+  expect(css("--board-pan-x")).toBeCloseTo(-30);
+  expect(css("--board-pan-y")).toBeCloseTo(-65);
+  expect(fireEvent.wheel(grid.parentElement!, { deltaY: 30 })).toBe(true);
+  fireEvent.click(fit()!);
+  expect(css("--board-zoom")).toBe(1);
+  expect(css("--board-pan-x")).toBe(0);
+  expect(fit()).toBeNull();
+  expect(fireEvent.wheel(square, { deltaY: 30 })).toBe(true);
+});
+
+test("Safari trackpad zoom keeps responding off the board after a pinch begins on it", async () => {
+  vi.stubGlobal("GestureEvent", Event);
+  await start(1200);
+  const square = cell("H8: DW, start");
+  const grid = square.closest<HTMLDivElement>(".board-grid")!;
+  const viewport = grid.querySelector(".board-tile-viewport")!;
+  vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 400));
+  const gesture = (target: Element, name: string, scale: number) =>
+    fireEvent(target, Object.assign(new Event(name, { bubbles: true, cancelable: true }), {
+      clientX: 100, clientY: 150, scale,
+    }));
+  const zoom = () => Number(grid.style.getPropertyValue("--board-zoom"));
+
+  expect(gesture(grid.parentElement!, "gesturestart", 1)).toBe(true);
+  expect(gesture(square, "gesturechange", 1.5)).toBe(true);
+  expect(zoom()).toBe(1);
+  expect(gesture(square, "gesturestart", 1)).toBe(false);
+  expect(gesture(square, "gesturechange", 1.5)).toBe(false);
+  expect(zoom()).toBe(1.5);
+  expect(gesture(grid.parentElement!, "gesturechange", 2)).toBe(false);
+  expect(zoom()).toBe(2);
+  expect(gesture(grid.parentElement!, "gestureend", 2)).toBe(false);
+  expect(gesture(square, "gesturechange", 1.5)).toBe(true);
+  expect(zoom()).toBe(2);
 });
 
 test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("looking up a board intersection with %s shows both French words without editing the tile", async (method) => {
