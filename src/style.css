@@ -4783,7 +4783,7 @@ label + label {
 .square[data-entry-indicator] > :is(.premium-label, .center-star, .start-bonus) {
   visibility: hidden;
 }
-.entry-marker {
+:is(.entry-arrow, .entry-blank) {
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -4791,35 +4791,32 @@ label + label {
   width: 82%;
   height: 82%;
   margin: auto;
-  color: #fff;
-  --entry-outline: #000;
 }
-.square.occupied > .entry-arrow {
+.entry-arrow { color: #fff; }
+.square:is(.occupied, .pending-blank) > .entry-arrow {
   inset: -2.5% auto auto -1%;
   width: 36%;
   height: 36%;
   margin: 0;
 }
-.entry-marker svg {
+.entry-arrow svg {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
 }
-.entry-arrow-outline { color: var(--entry-outline); }
-.entry-blank { max-width: 22px; max-height: 22px; }
-.entry-blank text {
-  fill: currentColor;
-  stroke: var(--entry-outline);
-  stroke-width: 2.5px;
-  stroke-linejoin: round;
-  paint-order: stroke;
+.entry-arrow-outline { color: #000; }
+.entry-blank {
+  max-width: 22px;
+  max-height: 22px;
+  fill: #000;
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 800;
 }
 @media (forced-colors: active) {
-  .entry-marker { forced-color-adjust: none; }
+  .entry-arrow { forced-color-adjust: none; }
+  .entry-blank { fill: ButtonText; }
   .square.selected[data-entry-indicator]:not(:focus-visible) { outline: 2px solid Highlight; }
 }
 @property --preview-tile-light {

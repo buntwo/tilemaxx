@@ -25,22 +25,10 @@ import type { BoardZoom } from "./useBoardZoom";
 
 const TILE_HOLD_MS = 450;
 
-function EntryIndicator({ direction, pendingBlank }: {
-  direction: "across" | "down";
-  pendingBlank: boolean;
-}) {
-  if (pendingBlank) {
-    return (
-      <span className="entry-marker entry-blank" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-          <text x="12" y="12" dy=".04em" textAnchor="middle" dominantBaseline="central">?</text>
-        </svg>
-      </span>
-    );
-  }
+function EntryArrow({ direction }: { direction: "across" | "down" }) {
   const Arrow = direction === "across" ? ArrowRight : ArrowDown;
   return (
-    <span className="entry-marker entry-arrow" aria-hidden="true">
+    <span className="entry-arrow" aria-hidden="true">
       <Arrow className="entry-arrow-outline" strokeWidth={6} />
       <Arrow strokeWidth={3} />
     </span>
@@ -286,7 +274,11 @@ export default function Board({
             aria-label="Check this square"
           />
         )}
-        {tile ? (
+        {awaitingBlank ? (
+          <svg className="entry-blank" viewBox="0 0 24 24" aria-hidden="true">
+            <text x="12" y="12" dy=".04em" textAnchor="middle" dominantBaseline="central">?</text>
+          </svg>
+        ) : tile ? (
           <TileFace tile={tile} rules={template.rules} hidePoints={!!missing} />
         ) : i === template.start ? (
           <>
@@ -313,7 +305,7 @@ export default function Board({
             </span>
           ))}
         {selected === i && entryDirection && (
-          <EntryIndicator direction={entryDirection} pendingBlank={pendingBlank} />
+          <EntryArrow direction={entryDirection} />
         )}
       </button>
     );
