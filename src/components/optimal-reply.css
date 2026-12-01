@@ -210,16 +210,15 @@
   }
   .optimal-reply-board .board-grid {
     --axis-width: 13px;
-    --square-gap: 1px;
+    --board-gap: 1px;
     grid-template-columns: var(--axis-width) repeat(var(--size), minmax(0, 1fr));
-    gap: var(--square-gap);
   }
   .optimal-reply-board .axis {
     /* Coordinate labels should fit inside the board rows, even on larger boards. */
     min-height: 0;
     font-size: min(
       8px,
-      calc((100cqi - var(--axis-width)) / var(--size) - var(--square-gap))
+      calc((100cqi - var(--axis-width)) / var(--size) - var(--board-gap))
     );
     line-height: 1;
   }

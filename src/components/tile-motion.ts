@@ -166,7 +166,6 @@ export function flyTiles(
     const dx = source.left - end.left;
     const dy = source.top - end.top;
     const delay = i * 62;
-    const edge = trial ? "var(--archive-tile-edge)" : blank ? "#9fbccc" : "var(--tile-edge)";
     const motion = tile.animate(
       [
         {
@@ -185,7 +184,7 @@ export function flyTiles(
           width: `${end.width}px`,
           height: `${end.height}px`,
           borderRadius,
-          boxShadow: `inset 0 -2px ${edge}`,
+          boxShadow: "0 4px 9px transparent",
         },
       ],
       {
@@ -201,6 +200,7 @@ export function flyTiles(
       {
         backgroundColor: "var(--archive-tile)",
         color: blank ? "var(--archive-blank-ink)" : "var(--archive-tile-ink)",
+        "--tile-face-edge": "var(--archive-tile-edge)",
       },
       { duration: 0, delay, fill: "forwards" },
     );

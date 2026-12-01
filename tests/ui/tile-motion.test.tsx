@@ -61,9 +61,9 @@ test.each([false, true])("tile flight staggers the trial color with each tile (t
     );
     const colors = animate.mock.calls.filter(([, timing]) => timing.duration === 0);
     expect(colors).toEqual(trial ? [
-      [{ backgroundColor: "var(--archive-tile)", color: "var(--archive-tile-ink)" },
+      [{ backgroundColor: "var(--archive-tile)", color: "var(--archive-tile-ink)", "--tile-face-edge": "var(--archive-tile-edge)" },
         { delay: 0, duration: 0, fill: "forwards" }],
-      [{ backgroundColor: "var(--archive-tile)", color: "var(--archive-blank-ink)" },
+      [{ backgroundColor: "var(--archive-tile)", color: "var(--archive-blank-ink)", "--tile-face-edge": "var(--archive-tile-edge)" },
         { delay: 62, duration: 0, fill: "forwards" }],
     ] : []);
     const flights = animate.mock.calls.filter(([, timing]) => timing.duration !== 0);
@@ -71,7 +71,7 @@ test.each([false, true])("tile flight staggers the trial color with each tile (t
     expect(flights[0][0]).toMatchObject([
       { width: "32px", height: "32px" },
       { offset: .52 },
-      { width: "24px", height: "24px", borderRadius: "2px" },
+      { width: "24px", height: "24px", borderRadius: "2px", boxShadow: "0 4px 9px transparent" },
     ]);
     expect([...document.querySelectorAll(".flying-tile.tile-face .tile-face-content")].map((face) => face.textContent))
       .toEqual(["A1", "T0"]);
