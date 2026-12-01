@@ -8,7 +8,7 @@ In English games, **Casual** knows the hand-picked two- and three-letter Scrabbl
 
 **Learner** knows legal spellings with a familiarity score of at least 80. Below 80, the chance of knowing a spelling halves every five familiarity points. Learner knows its short Scrabble favorites and the legal twos from installed WOW24 and CSW24 lists. If neither list is installed, it knows the active list's twos. Import WOW24 to give its threes the additional 50% study chance. Each style keeps its vocabulary decisions consistent across turns, resamples, main words, and crosses in a game. [Data source](../public/dictionaries/LINGUABASE-NOTICE.md)
 
-Casual and Learner download the same compact familiarity table for each English word list. Use either style online once with that list to cache the table for offline play.
+Offline setup downloads the compact familiarity table for each English word list used by an offline game. Casual and Learner share the table and are ready to use when the game is **Available offline**.
 
 ## Solo playing styles
 

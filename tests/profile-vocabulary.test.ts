@@ -9,8 +9,8 @@ import {
   profileDictionaryRevision,
   profileVocabularyUrl,
 } from "../shared/profile-vocabulary";
-import { fetchProfileVocabulary } from "../src/profile-vocabulary-cache";
-import type { CachedVocabulary } from "../src/word-list-cache";
+import { fetchProfileVocabulary, prepareOfflineVocabulary } from "../src/profile-vocabulary-cache";
+import { vocabularyStorage, type CachedVocabulary } from "../src/word-list-cache";
 
 test("English Learner halves every five points and keeps its short-word study rules", () => {
   const chance = (word: string, score?: number, studied?: boolean) =>
@@ -125,4 +125,38 @@ test("the shared cache revalidates unchanged scores and works offline", async (t
     fetchProfileVocabulary(updated, updatedUrl, storage),
     /Connect to Tilemaxx/,
   );
+});
+
+test("offline setup shares the vocabulary download, retries failed storage, and reuses the saved table", async (t) => {
+  const dictionary = { id: "prepare", words: ["CAT", "DOG"] };
+  const url = profileVocabularyUrl(dictionary.id, profileDictionaryRevision(dictionary.words));
+  const text = "DOG\nCAT\nCAT\n";
+  const bytes = packProfileVocabulary(dictionary.words, () => packFamiliarity(9_100));
+  let cached: CachedVocabulary | undefined;
+  let storageAvailable = false;
+  t.mock.method(vocabularyStorage, "get", async () => cached);
+  t.mock.method(vocabularyStorage, "put", async (_key: string, next: CachedVocabulary) => {
+    if (!storageAvailable) throw new Error("Storage is full.");
+    cached = next;
+  });
+  const fetch = t.mock.method(globalThis, "fetch", async (path: string) => {
+    assert.equal(path, url);
+    return new Response(bytes.slice().buffer);
+  });
+  await assert.rejects(prepareOfflineVocabulary(dictionary.id, text, false), /Connect to Tilemaxx/);
+  assert.equal(fetch.mock.callCount(), 0);
+
+  const first = prepareOfflineVocabulary(dictionary.id, text, true);
+  assert.equal(prepareOfflineVocabulary(dictionary.id, text, true), first);
+  await assert.rejects(first, /could not be stored/);
+  assert.equal(fetch.mock.callCount(), 1);
+
+  storageAvailable = true;
+  await prepareOfflineVocabulary(dictionary.id, text, true);
+  await prepareOfflineVocabulary(dictionary.id, text, false);
+  await prepareOfflineVocabulary(dictionary.id, text, true);
+  assert.equal(fetch.mock.callCount(), 2);
+  assert.equal(cached?.key, url);
+  const vocabulary = decodeProfileVocabulary(new Uint8Array(cached!.bytes), dictionary.words);
+  assert.equal(vocabulary.get("CAT"), 9_100);
 });

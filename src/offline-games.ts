@@ -1,16 +1,23 @@
 import type { GameSummary } from "../shared/game-index";
-import type { Game } from "../shared/model";
+import { gameWordLanguage, type Game } from "../shared/model";
+import { profileVocabularyVersion } from "../shared/profile-vocabulary";
+import { prepareOfflineVocabulary } from "./profile-vocabulary-cache";
 import { dictionaryUrl, loadWordList } from "./word-list-cache";
 
 export const OFFLINE_GAME_BUDGET = 25 * 1024 * 1024;
 
 type Candidate = Pick<GameSummary, "id" | "revision">;
-type Entry = Candidate & { bytes: number };
+type VocabularyKey = [version: number, englishDictionaryId: string | null];
+type Entry = Candidate & { bytes: number; vocabularyKey?: VocabularyKey };
 type LibraryStatus = { ready: number; total: number; message: string };
 
 const storeName = "library";
 const manifestKey = "manifest";
 const gameKey = (id: string) => `game:${id}`;
+const vocabularyKeyFor = (game: Game): VocabularyKey => [
+  profileVocabularyVersion,
+  gameWordLanguage(game.template.rules) === "en" ? game.dictionaryId : null,
+];
 
 export function offlineGamePlan(
   games: readonly GameSummary[],
@@ -93,6 +100,7 @@ export async function removeOfflineGame(id: string) {
 function cacheGame(
   db: IDBDatabase,
   game: Entry,
+  vocabularyKey: VocabularyKey,
   json: string,
   priority: Map<string, number>,
   signal: AbortSignal,
@@ -101,6 +109,9 @@ function cacheGame(
     if (signal.aborted) return entries;
     const existing = entries.find(({ id }) => id === game.id);
     if (existing && existing.revision >= game.revision) return entries;
+    const prepared =
+      existing?.vocabularyKey?.[0] === vocabularyKey[0] &&
+      existing.vocabularyKey[1] === vocabularyKey[1];
     const rest = entries.filter(({ id }) => id !== game.id);
     let used = rest.reduce((total, entry) => total + entry.bytes, game.bytes);
     const evicted = new Set<string>();
@@ -118,7 +129,10 @@ function cacheGame(
     }
     for (const id of evicted) store.delete(gameKey(id));
     store.put(json, gameKey(game.id));
-    return [...rest.filter(({ id }) => !evicted.has(id)), game];
+    return [
+      ...rest.filter(({ id }) => !evicted.has(id)),
+      prepared ? { ...game, vocabularyKey } : game,
+    ];
   });
 }
 
@@ -143,7 +157,7 @@ export async function prepareOfflineGames(
           if (!priority.has(id)) store.delete(gameKey(id));
         return keep;
       });
-      const wordLists = new Map<string, boolean>();
+      const wordLists = new Map<string, Awaited<ReturnType<typeof loadWordList>> | undefined>();
       let remaining = OFFLINE_GAME_BUDGET;
       for (const { id, revision } of candidates) {
         signal.throwIfAborted();
@@ -171,22 +185,62 @@ export async function prepareOfflineGames(
           const words = await loadWordList(
             dictionaryUrl(game.dictionaryId),
           ).catch(() => undefined);
-          wordLists.set(game.dictionaryId, !!words?.persisted);
+          wordLists.set(game.dictionaryId, words);
         }
         signal.throwIfAborted();
-        if (!wordLists.get(game.dictionaryId)) {
+        if (!wordLists.get(game.dictionaryId)?.persisted) {
           message = "Some games need a word list that could not be downloaded.";
           continue;
         }
         entries = await cacheGame(
           db,
           { id, revision: game.revision, bytes },
+          vocabularyKeyFor(game),
           json,
           priority,
           signal,
         );
         const saved = entries.find((entry) => entry.id === id);
         if (saved) remaining -= saved.bytes;
+      }
+
+      // Existing snapshots also need their vocabulary prepared after an update.
+      const preparedDictionaries = new Map<string, boolean>();
+      const preparedGames = new Map<string, { revision: number; key: VocabularyKey }>();
+      for (const entry of entries) {
+        if (entry.vocabularyKey?.[0] === profileVocabularyVersion) continue;
+        signal.throwIfAborted();
+        const json = await read<string>(db, gameKey(entry.id));
+        if (json === undefined) continue;
+        const game: Game = JSON.parse(json);
+        if (game.revision < entry.revision) continue;
+        const key = vocabularyKeyFor(game);
+        const dictionaryId = key[1];
+        if (dictionaryId && !preparedDictionaries.has(dictionaryId)) {
+          try {
+            const words = wordLists.get(dictionaryId) ?? await loadWordList(dictionaryUrl(dictionaryId));
+            if (!words.persisted) throw new Error("Word list storage failed.");
+            await prepareOfflineVocabulary(dictionaryId, words.text, true);
+            preparedDictionaries.set(dictionaryId, true);
+          } catch {
+            preparedDictionaries.set(dictionaryId, false);
+            message ||= "Some games need playing style vocabulary. Reconnect and retry offline setup.";
+          }
+        }
+        if (!dictionaryId || preparedDictionaries.get(dictionaryId))
+          preparedGames.set(entry.id, { revision: entry.revision, key });
+      }
+      signal.throwIfAborted();
+      if (preparedGames.size) {
+        entries = await change(db, (_store, current) => {
+          if (signal.aborted) return current;
+          return current.map((entry) => {
+            const prepared = preparedGames.get(entry.id);
+            return prepared?.revision === entry.revision
+              ? { ...entry, vocabularyKey: prepared.key }
+              : entry;
+          });
+        });
       }
     }
   } catch (error) {
@@ -199,7 +253,8 @@ export async function prepareOfflineGames(
     db.close();
   }
   return {
-    ready: entries.filter(({ id }) => priority.has(id)).length,
+    ready: entries.filter(({ id, vocabularyKey }) =>
+      priority.has(id) && vocabularyKey?.[0] === profileVocabularyVersion).length,
     total: candidates.length,
     message,
   };

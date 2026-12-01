@@ -10,6 +10,7 @@ import OfflineStatus from "../../src/components/OfflineStatus";
 import { summarizeGame } from "../../shared/game-index";
 import { prepareOfflineGames } from "../../src/offline-games";
 import { prepareOfflineApp } from "../../src/offline";
+import { prepareOfflineVocabulary } from "../../src/profile-vocabulary-cache";
 import { loadWordList } from "../../src/word-list-cache";
 import { emptyBoard, type Game } from "../../shared/model";
 import { PRESETS } from "../../shared/presets";
@@ -19,6 +20,7 @@ vi.mock("../../src/offline-games", async (importOriginal) => ({
   prepareOfflineGames: vi.fn(),
 }));
 vi.mock("../../src/offline", () => ({ prepareOfflineApp: vi.fn() }));
+vi.mock("../../src/profile-vocabulary-cache", () => ({ prepareOfflineVocabulary: vi.fn() }));
 vi.mock("../../src/word-list-cache", () => ({
   dictionaryUrl: (id: string) => `/api/dictionaries/${id}`,
   loadWordList: vi.fn(),
@@ -39,21 +41,31 @@ const game: Game = {
 };
 beforeEach(() => {
   vi.mocked(prepareOfflineApp).mockReset().mockResolvedValue();
+  vi.mocked(prepareOfflineVocabulary).mockReset().mockResolvedValue();
   vi.mocked(loadWordList)
     .mockReset()
     .mockResolvedValue({ text: "CAT", persisted: true });
 });
 
-test("offline readiness waits for assets and persisted word lists", async () => {
-  let finish!: () => void;
+test("offline readiness waits for app assets, the word list, and playing style vocabulary", async () => {
+  let finishApp!: () => void;
+  let finishVocabulary!: () => void;
   vi.mocked(prepareOfflineApp).mockReturnValue(
     new Promise((resolve) => {
-      finish = resolve;
+      finishApp = resolve;
+    }),
+  );
+  vi.mocked(prepareOfflineVocabulary).mockReturnValue(
+    new Promise((resolve) => {
+      finishVocabulary = resolve;
     }),
   );
   render(<OfflineStatus game={game} online />);
   expect(screen.getByText("Preparing offline…")).toBeTruthy();
-  await act(async () => finish());
+  await act(async () => finishApp());
+  expect(prepareOfflineVocabulary).toHaveBeenCalledWith("words", "CAT", true);
+  expect(screen.queryByText("Available offline")).toBeNull();
+  await act(async () => finishVocabulary());
   const ready = await screen.findByText("Available offline");
   expect(ready.closest("details")).toBeNull();
   fireEvent.click(ready);
@@ -63,6 +75,20 @@ test("offline readiness waits for assets and persisted word lists", async () => 
   expect(loadWordList).toHaveBeenCalledWith("/api/dictionaries/words", {
     refresh: true,
   });
+});
+
+test("vocabulary preparation follows the rules when two games use the same word list", async () => {
+  vi.mocked(prepareOfflineVocabulary).mockRejectedValue(new Error("Vocabulary is unavailable."));
+  const frenchGame: Game = { ...game, template: { ...game.template, rules: "scrabble-fr" } };
+  const view = render(<OfflineStatus game={frenchGame} online />);
+  expect(await screen.findByText("Available offline")).toBeTruthy();
+  expect(prepareOfflineVocabulary).not.toHaveBeenCalled();
+  view.rerender(<OfflineStatus game={game} online />);
+  fireEvent.click(await screen.findByText("Offline unavailable"));
+  expect(screen.getByText("Vocabulary is unavailable.")).toBeTruthy();
+  vi.mocked(prepareOfflineVocabulary).mockResolvedValue();
+  fireEvent.click(screen.getByRole("button", { name: "Retry offline setup" }));
+  expect(await screen.findByText("Available offline")).toBeTruthy();
 });
 
 test("failed preparation reports the reason and can be retried", async () => {

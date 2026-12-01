@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { HardDriveDownload, LoaderCircle, TriangleAlert } from "lucide-react";
 import type { GameSummary } from "../../shared/game-index";
-import type { Game } from "../../shared/model";
+import { gameWordLanguage, type Game } from "../../shared/model";
 import { prepareOfflineApp } from "../offline";
 import { offlineGamePlan, prepareOfflineGames } from "../offline-games";
+import { prepareOfflineVocabulary } from "../profile-vocabulary-cache";
 import { store } from "../store";
 import { dictionaryUrl, loadWordList } from "../word-list-cache";
 
@@ -21,6 +22,8 @@ export default function OfflineStatus({
   storageError?: boolean;
 }) {
   const dictionaryId = game?.archived ? undefined : game?.dictionaryId;
+  const needsVocabulary = game && gameWordLanguage(game.template.rules) === "en";
+  const statusKey = JSON.stringify([dictionaryId, needsVocabulary]);
   const plan = useMemo(
     () => games && JSON.stringify(offlineGamePlan(games, openGameId)),
     [games, openGameId],
@@ -64,7 +67,7 @@ export default function OfflineStatus({
   useEffect(() => {
     if (!dictionaryId) return;
     let cancelled = false;
-    setStatus({ key: dictionaryId, busy: true, message: "" });
+    setStatus({ key: statusKey, busy: true, message: "" });
     const words = async () => {
       const result = await loadWordList(dictionaryUrl(dictionaryId), {
         refresh: online,
@@ -73,12 +76,14 @@ export default function OfflineStatus({
         throw new Error(
           "Word lists could not be stored on this device. Free some browser storage and retry.",
         );
+      if (needsVocabulary && !cancelled)
+        await prepareOfflineVocabulary(dictionaryId, result.text, online);
     };
     void Promise.allSettled([words(), prepareOfflineApp()]).then((results) => {
       if (cancelled) return;
       const failed = results.find((result) => result.status === "rejected");
       setStatus({
-        key: dictionaryId,
+        key: statusKey,
         busy: false,
         message:
           failed?.status === "rejected"
@@ -91,10 +96,10 @@ export default function OfflineStatus({
     return () => {
       cancelled = true;
     };
-  }, [dictionaryId, online, retry]);
+  }, [dictionaryId, needsVocabulary, online, retry, statusKey]);
   if (!dictionaryId && !library?.total) return null;
   const busy =
-    (!!dictionaryId && (status.key !== dictionaryId || status.busy)) ||
+    (!!dictionaryId && (status.key !== statusKey || status.busy)) ||
     (plan !== undefined && !library);
   const currentMessage = dictionaryId ? status.message : "";
   const message = storageError
