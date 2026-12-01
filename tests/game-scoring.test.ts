@@ -317,6 +317,28 @@ test("manual game results preserve the finish timestamp through saves, undo, red
   assert.equal(unscoredArchive.endedOn, "2026-11-17");
 });
 
+test("archived move age uses the last retained turn's original timestamp", (t) => {
+  const firstAt = "2026-11-16T14:00:00.000Z";
+  const secondAt = "2026-11-17T19:00:00.000Z";
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse(firstAt) });
+  const first = recordBoardlessTurn(fixture(), "you", { kind: "pass" });
+  t.mock.timers.setTime(Date.parse(secondAt));
+  const second = recordBoardlessTurn(first, "opponent", { kind: "exchange", count: 2 });
+  t.mock.timers.setTime(Date.parse("2026-11-18T20:00:00.000Z"));
+  const edited = { ...second, ...remember(second, "Edited rack"), rack: "ABC", updatedAt: new Date().toISOString() };
+
+  assert.equal(summarizeGame(archiveGame(edited)).lastMoveAt, secondAt);
+  const undone = undo(undo(edited));
+  assert.equal(summarizeGame(archiveGame(undone)).lastMoveAt, firstAt);
+  assert.equal(summarizeGame(archiveGame(redo(undone))).lastMoveAt, secondAt);
+  assert.equal(summarizeGame(archiveGame(undo(undone))).lastMoveAt, null);
+
+  const archived = archiveGame(undone);
+  assert.equal(summarizeGame({ ...archived, trackedMoves: second.trackedMoves }).lastMoveAt, firstAt);
+  const dateOnly = { ...first, trackedMoves: first.trackedMoves?.map((move) => ({ ...move, at: "2026-11-16" })) };
+  assert.equal(summarizeGame(archiveGame(dateOnly)).lastMoveAt, null);
+});
+
 test("recording a pending turn folds separate board edits into one scored move after saving", () => {
   const game = fixture();
   const { start } = game.template;

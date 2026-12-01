@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { useEffect, useState, type ReactNode, type Ref } from "react";
 import { ArrowLeft } from "lucide-react";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
 import { gameTagsMatch } from "../../shared/game-tags";
@@ -34,12 +34,23 @@ function describeGameMoves(game: GameSummary) {
   return `${moves.count.toLocaleString()} ${moves.complete ? noun : `recorded ${noun}`}`;
 }
 
-function GameListValues({ game }: { game: GameSummary }) {
+function GameListValues({ game, now }: { game: GameSummary; now: number }) {
   const moves = describeGameMoves(game);
   if (!moves && !game.score) return null;
+  const at = game.archived ? game.lastMoveAt : undefined;
+  const totalHours = at ? Math.floor((now - Date.parse(at)) / 3_600_000) : NaN;
+  const elapsed = !Number.isFinite(totalHours) ? undefined
+    : totalHours < 1 ? "<1h ago"
+    : totalHours < 24 ? `${totalHours}h ago`
+    : `${Math.floor(totalHours / 24)}d ${totalHours % 24}h ago`;
   return (
     <span className="game-list-values">
-      {moves && <span className="game-list-move">{moves}</span>}
+      {moves && (
+        <span className="game-list-move">
+          {moves}
+          {elapsed && <time className="game-list-move-age" dateTime={at ?? undefined}>{elapsed}</time>}
+        </span>
+      )}
       <GameScoreBadge score={game.score} />
     </span>
   );
@@ -75,6 +86,12 @@ export default function GameList({
   onBack: () => void;
 }) {
   const dictionaryNames = new Map(dictionaries.map(({ id, name }) => [id, name]));
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!archived) return;
+    const interval = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(interval);
+  }, [archived]);
   const title = archived ? "Archived games" : "Active games";
   const backLabel = archived ? "Back to games" : "Back to board";
   const filterLabel = games.some((game) => game.solo) ? "Filter by name" : "Filter by opponent";
@@ -190,7 +207,7 @@ export default function GameList({
                         </small>
                         <GameTagBadges tags={game.tags} />
                       </span>
-                      <GameListValues game={game} />
+                      <GameListValues game={game} now={now} />
                     </button>
                   </li>
                 ))}

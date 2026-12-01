@@ -4201,6 +4201,11 @@ label + label {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.game-list-move-age {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+}
 .game-list-turn[data-turn="you"] { color: var(--value-good); }
 .game-list-turn[data-turn="opponent"] { color: var(--value-bad); }
 .phone-layout :is(.archive-view, .game-list-view) > .workspace-heading {

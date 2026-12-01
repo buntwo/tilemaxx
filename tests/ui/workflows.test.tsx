@@ -5407,6 +5407,38 @@ test("archive rows show saved tracked scores and outcome colors from summaries",
   expect(board().queryByRole("heading", { name: "You lose" })).toBeNull();
 });
 
+test("Archived games show elapsed time directly under the recorded move count", async () => {
+  const now = Date.now();
+  const timestamp = (hoursAgo: number) => new Date(now - hoursAgo * 3_600_000).toISOString();
+  const cases = [
+    { name: "Days since play", at: timestamp(51.5), text: "2d 3h ago" },
+    { name: "Hours since play", at: timestamp(5.5), text: "5h ago" },
+    { name: "Recent play", at: timestamp(0.5), text: "<1h ago" },
+    { name: "Date only", at: "2026-06-05", text: null },
+    { name: "Empty history", at: undefined, text: null },
+  ];
+  for (const { name, at } of cases) {
+    remote.games.push({
+      ...game(),
+      id: name,
+      name,
+      archived: true,
+      trackedMoves: at ? [{ player: "you", word: "PASS", score: 0, action: { kind: "pass" }, at }] : [],
+    });
+  }
+  const user = await start();
+  await user.click(navLink("Archived games"));
+  const archive = within(screen.getByRole("region", { name: "Archived games" }));
+  for (const { name, at, text } of cases) {
+    const row = archive.getByRole("button", { name: new RegExp(`^${name}`) });
+    const count = row.querySelector(".game-list-move");
+    const age = count?.querySelector(".game-list-move-age");
+    expect(count?.firstChild?.textContent).toMatch(/^[01] (?:recorded )?moves?$/);
+    expect(age?.textContent ?? null).toBe(text);
+    if (text) expect(age?.getAttribute("datetime")).toBe(at);
+  }
+});
+
 test("archived games sort by finishing time with date and last-move fallbacks and can filter by opponent", async () => {
   remote.dictionaries.push({
     ...remote.dictionaries[0], id: "club", name: "Club word list", builtin: false,

@@ -54,6 +54,7 @@ export type GameSummary = Pick<
   dictionaryId?: Game["dictionaryId"];
   endedOn?: string;
   endedAt?: string | null;
+  lastMoveAt?: string | null;
   archiveSortTime?: number | null;
   language?: ReturnType<typeof gameWordLanguage>;
   archiveStats?: ArchivedGameStats | null;
@@ -175,10 +176,11 @@ export function summarizeGame(game: Game): GameSummary {
   const end = archivePosition.scoring?.end ?? scoring?.end;
   const endedOn = end?.endedOn;
   const history = trackedMoveHistory(archivePosition);
+  const lastMoveAt = history.at(-1)?.at;
   // Older games may only have a date. Their final recorded move approximates
   // the finish without using a save time that edits or imports can change.
   const archiveSortTime = archived
-    ? Date.parse(end?.endedAt ?? history.at(-1)?.at ?? "")
+    ? Date.parse(end?.endedAt ?? lastMoveAt ?? "")
     : NaN;
   const fullMoveHistory = hasFullMoveHistory(archivePosition, history);
   const completeMoveCount = fullMoveHistory && !archivePosition.scoring?.incomplete;
@@ -200,6 +202,10 @@ export function summarizeGame(game: Game): GameSummary {
     language: gameWordLanguage(template.rules),
     ...(archived && {
       endedAt: end?.endedAt ?? null,
+      // Date-only legacy records do not have enough precision for elapsed hours.
+      lastMoveAt: lastMoveAt?.includes("T") && Number.isFinite(Date.parse(lastMoveAt))
+        ? lastMoveAt
+        : null,
       archiveSortTime: Number.isFinite(archiveSortTime) ? archiveSortTime : null,
       archiveStats: summarizeArchivedStats(archivePosition, fullMoveHistory),
       archiveMoves: { count: history.length, complete: completeMoveCount },
