@@ -1953,6 +1953,9 @@ label + label {
   transform: scaleX(.79);
   transform-origin: left top;
 }
+.tile-face-content[data-letter="M"] .tile-points {
+  left: 73%;
+}
 .square.selected {
   outline: 2px solid var(--primary);
   outline-offset: 1px !important;

@@ -9,10 +9,11 @@ export default function TileFace({ tile, rules, hidePoints = false }: {
   rules: Rules;
   hidePoints?: boolean;
 }) {
+  const letter = tileLetter(tile);
   const points = hidePoints ? undefined : tileScore(tile, rules);
   return (
-    <span className="tile-face-content">
-      <span className="tile-letter">{tileLetter(tile)}</span>
+    <span className="tile-face-content" data-letter={letter}>
+      <span className="tile-letter">{letter}</span>
       {points !== undefined && (
         <span className="tile-points" data-double-digit={points >= 10 ? "" : undefined}>{points}</span>
       )}
@@ -33,11 +34,13 @@ export function RackTileFace({ tile, rules, unknown }: {
 }
 
 export function createTileFaceContent(tile: string, rules: Rules) {
+  const glyph = tileLetter(tile);
   const content = document.createElement("span");
   content.className = "tile-face-content";
+  content.dataset.letter = glyph;
   const letter = document.createElement("span");
   letter.className = "tile-letter";
-  letter.textContent = tileLetter(tile);
+  letter.textContent = glyph;
   const points = document.createElement("span");
   points.className = "tile-points";
   const value = tileScore(tile, rules);

@@ -34,6 +34,24 @@ test("board and rack share tile markings while keeping blank and missing tile be
   expect(createTileFaceContent("?", template.rules).outerHTML).toBe(blankRack.innerHTML);
 });
 
+test("regular and blank M faces expose the same letter for point spacing", () => {
+  const template = PRESETS[0];
+  const board = emptyBoard(template.size);
+  board[template.start] = "M";
+  board[template.start + 1] = "m";
+  const { container } = render(
+    <>
+      <Board board={board} template={template} />
+      <RackTileFace tile="M" rules={template.rules} />
+    </>,
+  );
+  const faces = [...container.querySelectorAll(".tile-face-content[data-letter='M']")];
+  expect(faces.map((face) => face.querySelector(".tile-points")?.textContent)).toEqual(["3", "0", "3"]);
+  expect(faces[0].outerHTML).toBe(faces[2].outerHTML);
+  expect(createTileFaceContent("M", template.rules).outerHTML).toBe(faces[0].outerHTML);
+  expect(createTileFaceContent("m", template.rules).outerHTML).toBe(faces[1].outerHTML);
+});
+
 test.each([false, true])("tile flight staggers the trial color with each tile (trial=%s)", (trial) => {
   const board = document.createElement("div");
   for (const index of [0, 1]) {
