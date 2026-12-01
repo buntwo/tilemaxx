@@ -1120,8 +1120,9 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     />
   );
   const boardModeHistory = game && (
-    <div className="board-mode-history">{boardHistoryControls}</div>
+    <div className="board-mode-history">{fitBoard}{boardHistoryControls}</div>
   );
+  const boardTurnControls = <>{boardTurns.controls}{fitBoard}</>;
   const boardWarnings = warnings.length > 0 && (
     <div className="board-warnings" role="alert">
       {warnings.map((warning, index) => (
@@ -1536,7 +1537,6 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                           gameReplay.backToTurn();
                         }}>Back to move {replay.index || 1}</button>
                       )}
-                      {fitBoard}
                       {(replayRackFrame?.bag?.invalid ?? replyAnalysis.invalid) && <TileCountWarning />}
                     </div>
                   </div>
@@ -1544,7 +1544,6 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   game={activeFlight?.before ?? game}
                   bag={activeFlight?.bag ?? replyAnalysis}
                   reserveSpace={narrowLayout}
-                  fitBoard={fitBoard}
                 />}
                 {!narrowLayout && boardWarnings}
                 <BoardEntry
@@ -1629,13 +1628,13 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                             <PlayIcon className="board-review-play-icon" size={14} aria-hidden="true" />
                           </button>
                         )}
-                        {boardTurns.controls}
+                        {boardTurnControls}
                         {defineButton}
                         {boardHistoryControls}
                       </div>
                     </div>
                   ) : undefined}
-                  turnActions={moveReview.showing ? undefined : boardTurns.controls}
+                  turnActions={moveReview.showing ? undefined : boardTurnControls}
                   turnHint={boardTurns.rackExchange ? "Select tiles to exchange" : undefined}
                   statusAction={
                     compactGame && !historical && !game.archived && !boardLocked && !game.board.some(Boolean) && (

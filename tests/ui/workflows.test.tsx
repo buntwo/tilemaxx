@@ -4220,6 +4220,19 @@ test("touchscreen board zoom pans without selecting squares and can fit again", 
   expect(grid.querySelectorAll(".board-column-labels .axis")).toHaveLength(21);
   expect(grid.querySelectorAll(".board-row-labels .axis")).toHaveLength(21);
   expect(cells.contains(square)).toBe(true);
+
+  const firstContact = { target: square };
+  const outsideContact = { target: viewport };
+  const secondContact = { target: cells };
+  expect(fireEvent.touchStart(square, { touches: [firstContact] })).toBe(true);
+  expect(fireEvent.touchMove(square, { touches: [firstContact, outsideContact] })).toBe(true);
+  expect(fireEvent.touchStart(cells, { touches: [firstContact, secondContact] })).toBe(false);
+  expect(fireEvent.touchMove(square, { touches: [firstContact, secondContact] })).toBe(false);
+  fireEvent.touchEnd(cells, { touches: [firstContact] });
+  expect(fireEvent.touchMove(square, { touches: [firstContact] })).toBe(false);
+  fireEvent.touchCancel(square, { touches: [] });
+  expect(fireEvent.touchMove(square, { touches: [firstContact] })).toBe(true);
+
   touch(square, "pointerdown");
   touch(square, "pointercancel");
   touch(square, "pointerdown", { pointerId: 2, isPrimary: false, clientX: 50 });
@@ -4238,6 +4251,8 @@ test("touchscreen board zoom pans without selecting squares and can fit again", 
   touch(viewport, "pointermove", { pointerId: 2, isPrimary: false, clientX: 310, clientY: 120 });
   expect(mode()).toBe("zoomed");
   expect(scale()).toBe("3");
+  const turnActions = screen.getByRole("button", { name: "Turn actions" });
+  expect(fit()?.previousElementSibling?.contains(turnActions)).toBe(true);
   touch(viewport, "pointerup", { pointerId: 2, isPrimary: false });
   touch(viewport, "pointerup");
   fireEvent.click(square, { detail: 1 });

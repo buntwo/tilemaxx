@@ -28,6 +28,36 @@ function clampOffset(offset: number, scale: number) {
   return Math.max(1 - scale, Math.min(0, offset));
 }
 
+function keepPinchOnBoard(board: HTMLElement) {
+  let pinching = false;
+  const startedOnBoard = ({ target }: Touch) => target instanceof Node && board.contains(target);
+
+  function onTouch(event: TouchEvent) {
+    // Touch targets stay where their contacts started, even beyond the grid.
+    if (!pinching && event.touches.length >= 2) {
+      pinching = Array.from(event.touches).filter(startedOnBoard).length >= 2;
+    }
+    if (pinching && event.cancelable) event.preventDefault();
+  }
+
+  function onRelease(event: TouchEvent) {
+    if (pinching && !Array.from(event.touches).some(startedOnBoard)) pinching = false;
+  }
+
+  // At full-board size, pan-y lets a single finger scroll the page. Claim
+  // two-finger input before the browser turns its first movement into a scroll.
+  board.addEventListener("touchstart", onTouch, { passive: false });
+  board.addEventListener("touchmove", onTouch, { passive: false });
+  board.addEventListener("touchend", onRelease);
+  board.addEventListener("touchcancel", onRelease);
+  return () => {
+    board.removeEventListener("touchstart", onTouch);
+    board.removeEventListener("touchmove", onTouch);
+    board.removeEventListener("touchend", onRelease);
+    board.removeEventListener("touchcancel", onRelease);
+  };
+}
+
 export type BoardZoom = ReturnType<typeof useBoardZoom>;
 
 export function useBoardZoom(boardKey: string | undefined) {
@@ -63,11 +93,18 @@ export function useBoardZoom(boardKey: string | undefined) {
   useLayoutEffect(fit, [boardKey, fit]);
 
   const attachGrid = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return;
     grid.current = element;
-    tiles.current = element?.querySelector(".board-tiles") ?? null;
-    contacts.current.clear();
-    gesture.current = null;
-    if (element) applyView(view.current);
+    tiles.current = element.querySelector(".board-tiles");
+    applyView(view.current);
+    const detachScrollGuard = keepPinchOnBoard(element);
+    return () => {
+      detachScrollGuard();
+      grid.current = null;
+      tiles.current = null;
+      contacts.current.clear();
+      gesture.current = null;
+    };
   }, [applyView]);
 
   function startGesture() {

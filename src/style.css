@@ -6429,7 +6429,7 @@ label + label {
   border-radius: 5px;
   color: var(--existing-letter);
 }
-.direct-entry-actions > :is(.board-turn-actions + .board-define, .board-define + .board-undo) {
+.direct-entry-actions > :is(.board-turn-actions + .board-define, .board-fit + .board-define, .board-define + .board-undo) {
   margin-inline-start: calc(var(--board-tool-group-gap) - var(--board-action-gap));
 }
 .board-panel .board-define:hover:not(:disabled) { background: var(--soft); }
@@ -6848,6 +6848,8 @@ label + label {
   margin-inline-end: 7px;
 }
 .board-review-actions :is(.board-review-play, .board-turn-actions) { margin-inline-end: 6px; }
+.board-review-actions .board-turn-actions:has(+ .board-fit) { margin-inline-end: 2px; }
+.board-review-actions .board-fit { margin-inline-end: 4px; }
 .board-review-play {
   min-width: 44px;
   padding: 0 9px;
@@ -6891,6 +6893,7 @@ label + label {
   position: relative;
   container: board-turn-strip / inline-size;
 }
+.move-square-controls:has(.board-fit) { container: board-turn-strip / inline-size; }
 .board-panel .with-board-history:has(> .board-turn-hint) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -6937,6 +6940,17 @@ label + label {
   color: var(--text);
 }
 .board-turn-menu-trigger[aria-expanded="true"] { background: var(--soft); }
+.board-panel .board-fit {
+  flex: none;
+  width: var(--board-strip-control-height);
+  padding: 0;
+  color: var(--surface);
+  background: var(--primary);
+}
+.board-panel .board-fit:hover:not(:disabled) {
+  color: var(--surface);
+  background: var(--primary-hover);
+}
 @media (hover: hover) {
   .board-turn-menu-trigger:hover { background: var(--soft); }
 }
@@ -7067,6 +7081,16 @@ label + label {
   .board-turn-button,
   .board-panel .board-define,
   .board-panel :is(.board-undo, .board-redo) { width: 20px; }
+  .board-panel .board-fit,
+  :is(.with-board-history, .board-review-actions):has(.board-fit) .board-turn-menu-trigger {
+    width: 20px;
+  }
+  .board-panel .move-square-controls .text-button { min-width: 32px; }
+  .move-square-controls > [role="status"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .board-review-actions > span { margin-inline: 2px; }
   .board-review-actions .board-mode-history { margin-inline-end: 2px; }
   .board-review-actions :is(.board-review-play, .board-turn-actions) { margin-inline-end: 2px; }
@@ -7078,6 +7102,10 @@ label + label {
   .board-review-play-label { display: none; }
   .board-review-play-icon { display: block; }
   .board-review-actions:has(.board-turn-actions) .board-review-play:disabled { display: none; }
+  .board-review-actions:has(.board-fit) > span { margin-inline: 0; }
+  .board-review-actions:has(.board-fit) :is(.board-mode-history, .board-review-play, .board-turn-actions, .board-fit) {
+    margin-inline-end: 0;
+  }
 }
 .app-shell:not(.phone-layout) .board-panel:has(> .last-play-lane) { padding-top: 0; }
 .board-panel :is(.last-play-row, .board-warnings) { min-height: 24px; }
@@ -7132,28 +7160,6 @@ label + label {
   margin-inline-start: auto;
   padding-block: 2px;
   white-space: nowrap;
-}
-.last-play-row > .board-fit {
-  flex: none;
-  margin-inline-start: auto;
-  width: 27px;
-  height: 22px;
-  padding: 0;
-  color: var(--surface);
-  background: var(--primary);
-}
-.last-play-row > .board-fit:hover:not(:disabled) {
-  color: var(--surface);
-  background: var(--primary-hover);
-}
-.last-play-row:has(> .board-fit) {
-  container: zoomed-board-heading / inline-size;
-}
-@container zoomed-board-heading (max-width: 280px) {
-  .last-play-bag-details { display: none; }
-}
-.board-fit + :is(.last-play-bag, .last-play-tile-warning) {
-  margin-inline-start: 0;
 }
 .last-play-tile-warning {
   display: flex;
