@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { ArrowDown, ArrowRight, ChevronDown, ChevronRight, Star } from "lucide-react";
+import { ArrowDown, ArrowRight, Star } from "lucide-react";
 import type { boardWordsAt } from "../../shared/game-scoring";
 import {
   type Board as BoardState,
@@ -25,29 +25,28 @@ import type { BoardZoom } from "./useBoardZoom";
 
 const TILE_HOLD_MS = 450;
 
-export type BoardEntryIndicator = "arrow" | "chevrons";
-
-function EntryIndicator({ direction, mode, pendingBlank }: {
+function EntryIndicator({ direction, pendingBlank }: {
   direction: "across" | "down";
-  mode: BoardEntryIndicator;
   pendingBlank: boolean;
 }) {
-  if (mode === "chevrons") {
-    const Chevron = direction === "across" ? ChevronRight : ChevronDown;
+  if (pendingBlank) {
     return (
-      <span className="entry-chevrons" data-direction={direction} aria-hidden="true">
-        {["start", "end"].map((edge) => (
-          <span className="entry-chevron" data-edge={edge} key={edge}>
-            <Chevron className="entry-chevron-outline" strokeWidth={5} />
-            <Chevron strokeWidth={2.5} />
-          </span>
-        ))}
+      <span className="entry-blank" aria-hidden="true">
+        <svg viewBox="0 0 16 16">
+          <path
+            d="M4.5 5.2C4.5 3.22 6.05 1.7 8 1.7S11.5 3.22 11.5 5.2c0 1.65-.95 2.3-2.05 2.98C8.4 8.83 8 9.45 8 10.55"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={2.8}
+            strokeLinecap="round"
+          />
+          <circle cx="8" cy="14.2" r="1.5" fill="currentColor" />
+        </svg>
       </span>
     );
   }
-  if (pendingBlank) return null;
   const Arrow = direction === "across" ? ArrowRight : ArrowDown;
-  return <span className="entry-arrow" aria-hidden="true"><Arrow strokeWidth={4} /></span>;
+  return <span className="entry-arrow" aria-hidden="true"><Arrow strokeWidth={3} /></span>;
 }
 
 export default function Board({
@@ -68,7 +67,6 @@ export default function Board({
   paint,
   compact = false,
   entryDirection,
-  entryIndicator = "arrow",
   pendingBlank = false,
   keepInputFocus = false,
   uncertain,
@@ -99,7 +97,6 @@ export default function Board({
   paint?: boolean;
   compact?: boolean;
   entryDirection?: "across" | "down";
-  entryIndicator?: BoardEntryIndicator;
   pendingBlank?: boolean;
   keepInputFocus?: boolean;
   uncertain?: ReadonlySet<number>;
@@ -179,7 +176,7 @@ export default function Board({
         type="button"
         key={i}
         data-cell={i}
-        data-entry-indicator={selected === i && entryDirection ? entryIndicator : undefined}
+        data-entry-indicator={(selected === i && !!entryDirection) || undefined}
         data-draft-tile={draft || undefined}
         data-missing-rack={!!missing || undefined}
         data-definition-open={definedSquare === i || undefined}
@@ -290,9 +287,6 @@ export default function Board({
             aria-label="Check this square"
           />
         )}
-        {selected === i && entryDirection && (
-          <EntryIndicator direction={entryDirection} mode={entryIndicator} pendingBlank={pendingBlank} />
-        )}
         {tile ? (
           <TileFace tile={tile} rules={template.rules} hidePoints={!!missing} />
         ) : i === template.start ? (
@@ -319,6 +313,9 @@ export default function Board({
               {word.score}
             </span>
           ))}
+        {selected === i && entryDirection && (
+          <EntryIndicator direction={entryDirection} pendingBlank={pendingBlank} />
+        )}
       </button>
     );
   }

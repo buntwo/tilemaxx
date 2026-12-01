@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { computeWorkerLimit, isWorkerCount } from "../compute-workers";
-import type { BoardEntryIndicator } from "./Board";
 import Modal from "./Modal";
 
 const storageKey = "tilemaxx:workspace-preferences";
@@ -12,7 +11,6 @@ const defaults = {
   pulseMovePreviews: true,
   animatePlayedTiles: true,
   skipPlayedTiles: true,
-  boardEntryIndicator: "arrow" as BoardEntryIndicator,
   autoUpdate: true,
   limitComputeWorkers: false,
   computeWorkerCap: 1,
@@ -54,7 +52,6 @@ function readPreferences(): Preferences {
       pulseMovePreviews: saved?.pulseMovePreviews !== false,
       animatePlayedTiles: saved?.animatePlayedTiles !== false,
       skipPlayedTiles: saved?.skipPlayedTiles !== false,
-      boardEntryIndicator: saved?.boardEntryIndicator === "chevrons" ? "chevrons" : defaults.boardEntryIndicator,
       autoUpdate: saved?.autoUpdate !== false,
       limitComputeWorkers: (saved?.limitComputeWorkers ?? saved?.singleComputeWorker) === true,
       computeWorkerCap: isWorkerCount(saved?.computeWorkerCap)
@@ -164,21 +161,6 @@ export default function WorkspaceSettings({
                 {label}
               </label>
             ))}
-            {title === "Gameplay" && (
-              <label className="workspace-entry-indicator">
-                Board entry indicator
-                <select
-                  value={preferences.boardEntryIndicator}
-                  onChange={(event) => onChange({
-                    ...preferences,
-                    boardEntryIndicator: event.currentTarget.value === "chevrons" ? "chevrons" : "arrow",
-                  })}
-                >
-                  <option value="arrow">Centered arrow</option>
-                  <option value="chevrons">Edge chevrons</option>
-                </select>
-              </label>
-            )}
           </fieldset>
         ))}
         <fieldset>

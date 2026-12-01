@@ -3678,40 +3678,29 @@ test("letters and periods follow the board entry skip setting, and Backspace ret
   expect(current().board.slice(112, 116)).toEqual(["C", "Q", "t", "r"]);
 });
 
-test("board entry indicator settings persist and edge chevrons stay visible for blanks", async () => {
-  const user = userEvent.setup();
-  const app = render(<App />);
-  await screen.findByRole("heading", { name: /First game/ });
+test("board entry uses the centered arrow and blank glyph even with an old chevron preference", async () => {
+  localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({ boardEntryIndicator: "chevrons" }));
+  const user = await start();
   const square = cell("H8: DW, start");
   await user.click(square);
   expect(boardDirection()).toBe("Across");
+  await user.click(square);
+  expect(boardDirection()).toBe("Down");
   await user.keyboard(" ");
   expect(square.classList.contains("pending-blank")).toBe(true);
+  expect(square.querySelector(".entry-blank svg")).toBeTruthy();
   expect(square.querySelector(".entry-arrow")).toBeNull();
-
-  const dialog = () => within(screen.getByRole("dialog", { name: "Settings" }));
-  const setting = () => dialog().getByRole<HTMLSelectElement>("combobox", { name: "Board entry indicator" });
-  await user.click(cell("Settings"));
-  expect(setting().value).toBe("arrow");
-  await user.selectOptions(setting(), "chevrons");
-  await user.click(dialog().getByRole("button", { name: "Close dialog" }));
-
-  await user.click(square);
-  const chevrons = () => square.querySelector(".entry-chevrons");
-  expect(chevrons()?.getAttribute("data-direction")).toBe("across");
-  await user.click(square);
-  expect(chevrons()?.getAttribute("data-direction")).toBe("down");
   await user.keyboard(" ");
-  expect(square.classList.contains("pending-blank")).toBe(true);
-  expect(chevrons()?.querySelectorAll(".entry-chevron")).toHaveLength(2);
+  expect(square.querySelector(".entry-blank")).toBeNull();
+  expect(boardDirection()).toBe("Down");
+  await user.keyboard(" ");
   await user.keyboard("C");
   expect(current().board[112]).toBe("c");
 
-  app.unmount();
-  render(<App />);
-  await screen.findByRole("heading", { name: /First game/ });
   await user.click(cell("Settings"));
-  expect(setting().value).toBe("chevrons");
+  const dialog = within(screen.getByRole("dialog", { name: "Settings" }));
+  expect(dialog.queryByRole("combobox", { name: "Board entry indicator" })).toBeNull();
+  expect(JSON.parse(localStorage.getItem("tilemaxx:workspace-preferences")!)).not.toHaveProperty("boardEntryIndicator");
 });
 
 test("skipping a played run down to the edge stops pasted entry in that column", async () => {

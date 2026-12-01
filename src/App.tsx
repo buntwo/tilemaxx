@@ -1552,7 +1552,6 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   key={`${game.id}:${enteringOwnPlay ? "own-play" : "board"}`}
                   game={game}
                   skipPlayedTiles={preferences.skipPlayedTiles}
-                  entryIndicator={preferences.boardEntryIndicator}
                   phoneLayout={narrowLayout}
                   hideHelp
                   zoom={boardZoom}
@@ -1908,7 +1907,6 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       {dialog === "screenshot" && importBase.current && (
         <ScreenshotImport
           template={importBase.current.template}
-          entryIndicator={preferences.boardEntryIndicator}
           onClose={() => setDialog(null)}
           onApply={(board, premiums, clearBoard) => {
             const base = importBase.current!;
@@ -1934,7 +1932,6 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       )}
       {dialog === "new" && (
         <NewGameDialog
-          entryIndicator={preferences.boardEntryIndicator}
           profileId={profileId}
           profileName={profile?.name}
           templates={data.templates}

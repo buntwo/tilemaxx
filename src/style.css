@@ -1864,7 +1864,8 @@ label + label {
   outline-offset: 0 !important;
   transition: box-shadow 0.1s;
 }
-.square:not(.occupied):hover {
+.square:not(.occupied):hover,
+.square[data-entry-indicator]:not(.pending-blank):hover {
   box-shadow: inset 0 0 0 2px #718b7f88;
 }
 .premium-label {
@@ -3602,11 +3603,6 @@ label + label {
   flex: none;
   accent-color: var(--primary);
 }
-.workspace-preference-list .workspace-entry-indicator {
-  flex-wrap: wrap;
-  justify-content: space-between;
-}
-.workspace-entry-indicator select { min-height: 36px; padding-block: 5px; }
 .workspace-turn-border {
   margin-top: 12px;
 }
@@ -4794,22 +4790,18 @@ label + label {
 .square.selected[data-entry-indicator]:not(.pending-blank) {
   background: light-dark(#b9e6ad, #b3dfad);
   color: var(--entry-ink);
+}
+.square.selected[data-entry-indicator]:not(.pending-blank):not(:hover) {
   box-shadow: none;
 }
-.square[data-entry-indicator] > :is(.premium-label, .start-bonus) {
-  color: var(--entry-ink);
-}
-.square[data-entry-indicator="arrow"] > :is(.premium-label, .center-star, .start-bonus) {
+.square[data-entry-indicator] > :is(.premium-label, .center-star, .start-bonus) {
   visibility: hidden;
 }
-.entry-arrow,
-.entry-chevrons {
+.entry-arrow {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
-}
-.entry-arrow {
   width: 82%;
   height: 82%;
   margin: auto;
@@ -4821,31 +4813,14 @@ label + label {
   height: 36%;
   margin: 0;
 }
-.square.occupied[data-entry-indicator="arrow"] .tile-letter { transform: translateX(12%); }
-.entry-arrow svg,
-.entry-chevron svg {
+.square.occupied[data-entry-indicator] .tile-letter { transform: translateX(12%); }
+.entry-arrow svg {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
 }
-.entry-chevrons { color: #111; forced-color-adjust: none; }
-.entry-chevron { position: absolute; width: 100%; height: 100%; }
-.entry-chevron-outline { color: #fff; }
-/* The chevron tips are at (15, 12) and (12, 15) in Lucide's 24-unit view box. */
-.entry-chevrons[data-direction="across"] .entry-chevron {
-  left: 50%;
-  transform: translate(-62.5%, -50%);
-}
-.entry-chevrons[data-direction="across"] .entry-chevron[data-edge="start"] { top: -6%; }
-.entry-chevrons[data-direction="across"] .entry-chevron[data-edge="end"] { top: 106%; }
-.entry-chevrons[data-direction="down"] .entry-chevron {
-  top: 50%;
-  transform: translate(-50%, -62.5%);
-}
-.entry-chevrons[data-direction="down"] .entry-chevron[data-edge="start"] { left: -6%; }
-.entry-chevrons[data-direction="down"] .entry-chevron[data-edge="end"] { left: 106%; }
 @media (forced-colors: active) {
   .square.selected[data-entry-indicator]:not(:focus-visible) { outline: 2px solid Highlight; }
 }
@@ -4995,18 +4970,23 @@ label + label {
   left: clamp(25%, calc(100% - var(--badge-size) + 2px), 50%);
 }
 .square.pending-blank {
-  background: #d1e5f2;
+  background: var(--blank-tile);
 }
-.square.pending-blank::after {
-  content: "?";
+.entry-blank {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  background: #d1e5f2;
-  color: #294c67;
-  font-size: clamp(10px, 3.7cqw, 23px);
+  background: var(--blank-tile);
+  color: var(--blank-ink);
   border-radius: inherit;
+  pointer-events: none;
+}
+.entry-blank svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: min(82%, 22px);
+  height: min(82%, 22px);
+  margin: auto;
 }
 .square.move-filter-square::after {
   content: "";
@@ -5017,7 +4997,6 @@ label + label {
   box-shadow: inset 0 0 0 1px #fff9;
   pointer-events: none;
 }
-.square.pending-blank.move-filter-square::after { content: "?"; }
 .square.move-filter-square:focus-visible { outline-offset: 1px !important; }
 .selecting-move-squares .direct-entry-tools { display: none; }
 .move-square-controls {

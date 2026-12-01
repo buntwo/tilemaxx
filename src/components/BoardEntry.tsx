@@ -12,7 +12,7 @@ import {
   type Ref,
 } from "react";
 import { BookOpenText, Trash2, X } from "lucide-react";
-import Board, { type BoardEntryIndicator } from "./Board";
+import Board from "./Board";
 import type { BoardZoom } from "./useBoardZoom";
 import BoardHistoryControls from "./BoardHistoryControls";
 import MoveWord from "./MoveWord";
@@ -72,7 +72,6 @@ export default function BoardEntry({
   ref,
   game,
   skipPlayedTiles,
-  entryIndicator,
   phoneLayout,
   hideHelp,
   readOnly,
@@ -99,7 +98,6 @@ export default function BoardEntry({
   ref?: Ref<BoardEntryHandle>;
   game: Game;
   skipPlayedTiles: boolean;
-  entryIndicator?: BoardEntryIndicator;
   phoneLayout?: boolean;
   hideHelp?: boolean;
   readOnly?: boolean;
@@ -205,7 +203,6 @@ export default function BoardEntry({
         }
         hideHelp={hideHelp}
         skipPlayedTiles={skipPlayedTiles}
-        entryIndicator={entryIndicator}
         phoneLayout={phoneLayout}
         readOnly={readOnly}
         archivedBoard={game.archived ? game.archivedBoard : undefined}
@@ -326,7 +323,6 @@ export function BoardInput({
   hideHelp = false,
   readOnly = false,
   skipPlayedTiles = false,
-  entryIndicator,
   phoneLayout = false,
   showTileEditButtons = false,
   wordScores,
@@ -362,7 +358,6 @@ export function BoardInput({
   hideHelp?: boolean;
   readOnly?: boolean;
   skipPlayedTiles?: boolean;
-  entryIndicator?: BoardEntryIndicator;
   phoneLayout?: boolean;
   showTileEditButtons?: boolean;
   wordScores?: (index: number) => ReturnType<typeof boardWordsAt>;
@@ -776,7 +771,6 @@ export function BoardInput({
           togglePlacedBlank(index);
         }}
         entryDirection={direction}
-        entryIndicator={entryIndicator}
         pendingBlank={pendingBlank}
         uncertain={uncertain}
         wordScores={readOnly || toggleMark || locating ? undefined : wordScores}

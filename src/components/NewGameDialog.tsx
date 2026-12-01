@@ -19,7 +19,6 @@ import { importBoard } from "../../shared/screenshot";
 import { FirstPlayerSelect, GameDetailFields, readGameDetails } from "./GameDetails";
 import Modal from "./Modal";
 import ScreenshotImport from "./ScreenshotImport";
-import type { BoardEntryIndicator } from "./Board";
 
 const wordListsByLanguage: Record<GameLanguage, string> = {
   en: "an English word list",
@@ -52,7 +51,6 @@ export default function NewGameDialog({
   currentDictionaryId,
   opponentSuggestions,
   phoneLayout,
-  entryIndicator,
   online,
   onCreate,
   onClose,
@@ -64,7 +62,6 @@ export default function NewGameDialog({
   currentDictionaryId?: string;
   opponentSuggestions: readonly string[];
   phoneLayout: boolean;
-  entryIndicator?: BoardEntryIndicator;
   online: boolean;
   onCreate: (game: NewGameInput) => Promise<void>;
   onClose: () => void;
@@ -337,7 +334,6 @@ export default function NewGameDialog({
         <ScreenshotImport
           template={screenshotTemplate}
           forNewGame
-          entryIndicator={entryIndicator}
           onClose={() => setScreenshotTemplate(undefined)}
           onApply={(board, premiums, layoutOnly) => {
             setScreenshot({ board, premiums, layoutOnly, at: new Date().toISOString() });
