@@ -111,7 +111,7 @@ export interface GameScoring {
   // The score can cover only a suffix of the saved move log after a reset.
   historyStart?: number;
   incomplete?: boolean;
-  end?: ({ out: Player; rackPoints: number } | ManualGameEnd) & {
+  end?: ({ out: Player; rackPoints: number } | { finalRound: true } | ManualGameEnd) & {
     endedOn?: string;
     endedAt?: string;
   };

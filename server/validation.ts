@@ -135,6 +135,7 @@ const scoringSchema = z.object({
         rackPoints: z.number().int().nonnegative(),
         ...finishTime,
       }),
+      z.object({ finalRound: z.literal(true), ...finishTime }),
       z
         .object({
           manual: z.literal(true),

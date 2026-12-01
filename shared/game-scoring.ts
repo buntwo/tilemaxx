@@ -93,7 +93,7 @@ export function gameScoreTotals(scoring: GameScoring | undefined) {
 export function displayedGameScoring(game: Game): GameScoring | undefined {
   const archivedScore = game.archived ? game.archivedState?.scoring : undefined;
   const end = archivedScore?.end;
-  return end && ("out" in end || end.scores) ? archivedScore : game.scoring;
+  return end && (!("manual" in end) || end.scores) ? archivedScore : game.scoring;
 }
 
 export type GameScoreSummary = {
@@ -827,6 +827,48 @@ function finishTime() {
   return { endedOn: localDate(now), endedAt: now.toISOString() };
 }
 
+function finishCrossplayFinalRound(game: Game): Game {
+  const { scoring, template } = game;
+  if (
+    template.rules !== "crossplay" || game.solo || game.archived ||
+    !scoring || scoring.incomplete || scoring.end
+  ) return game;
+
+  const moves = trackedMoveHistory(game);
+  const [first, last] = moves.slice(-2);
+  if (!first?.review || !last?.review || first.player === last.player) return game;
+  if (
+    first.action?.kind === "exchange" || last.action?.kind === "exchange" ||
+    !placementMatchesBoard(first.review, last.review.board) ||
+    !placementMatchesBoard(last.review, game.board)
+  ) return game;
+
+  // While tiles remain in the bag, draws keep both racks full. Once all the
+  // tiles off the board fit on those racks, the bag has been exhausted.
+  const beforeFinalRound = unseenTiles({ board: first.review.board, rack: "" }, template);
+  const rackCapacity = 2 * template.rackSize;
+  if (beforeFinalRound.excess.length || beforeFinalRound.total > rackCapacity)
+    return game;
+  if (unseenTiles({ board: game.board, rack: "" }, template).excess.length)
+    return game;
+
+  // Require the actual move that emptied the bag, or an empty bag at the
+  // start of a custom game. A partial history may start mid-round.
+  const trigger = moves.at(-3);
+  if (trigger?.review) {
+    const before = unseenTiles({ board: trigger.review.board, rack: "" }, template);
+    if (
+      trigger.player !== last.player ||
+      before.excess.length || before.total <= rackCapacity ||
+      !placementMatchesBoard(trigger.review, first.review.board)
+    ) return game;
+  } else if (moves.length !== 2 || first.review.board.some(Boolean)) {
+    return game;
+  }
+
+  return { ...game, scoring: { ...scoring, end: { finalRound: true, ...finishTime() } } };
+}
+
 function opponentRackOut(game: Game) {
   if (game.scoring?.pendingBase && canRecordRackOut(game)) {
     const end = rackOutResult(game, "opponent");
@@ -968,7 +1010,7 @@ export function recordBoardlessTurn(
     }
   }
   const word = action.kind === "pass" ? "PASS" : "EXCHANGE";
-  return {
+  return finishCrossplayFinalRound({
     ...next,
     ...remember(previous, word, 0, player, false, {
       board: previous.board,
@@ -984,7 +1026,7 @@ export function recordBoardlessTurn(
       tiles: [],
     }, action, styleExplanation),
     scoring: addScore(previous.scoring ?? emptyScoring(), player, { word, score: 0, bingo: false }),
-  };
+  });
 }
 
 export function recordOpponentPlay(
@@ -993,7 +1035,7 @@ export function recordOpponentPlay(
 ): Game {
   const [first, second] = pendingOpponentTurns(game);
   if (!first) return game;
-  if (!second) return recordOpponentTurn(game, first, end);
+  if (!second) return finishCrossplayFinalRound(recordOpponentTurn(game, first, end));
 
   const boundary = game.past[second.split];
   const recorded = recordOpponentTurn(
@@ -1007,6 +1049,7 @@ export function recordOpponentPlay(
     },
     first,
   );
+  // Two consecutive opponent placements cannot be the two final turns.
   return recordOpponentTurn(
     {
       ...game,
@@ -1268,10 +1311,10 @@ export function playTrackedMove(
     const end = rackOutResult(result, "you");
     if (end) scoring.end = { ...end, ...finishTime() };
   }
-  return {
+  return finishCrossplayFinalRound({
     ...result,
     scoring,
-  };
+  });
 }
 
 function recoverFinishedPosition(game: Game): Game {

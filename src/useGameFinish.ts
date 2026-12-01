@@ -92,7 +92,7 @@ export function useGameFinish(
         previous.scoring?.end ||
         next.archived ||
         !end ||
-        !("out" in end)
+        "manual" in end
       )
         return false;
       const score = summarizeGameScore(next);

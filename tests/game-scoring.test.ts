@@ -572,6 +572,73 @@ test("entering an opponent rack-out records their play and finish in one undo st
   assert.deepEqual(stored.archivedState?.scoring?.end, finished.scoring?.end);
 });
 
+function crossplayFinalRoundFixture(rack: string): Game {
+  const game = fixture();
+  const template = PRESETS.find(({ id }) => id === "crossplay")!;
+  const tiles = [..."CATSSEEEEEEERRRRRR"];
+  game.template = {
+    ...template,
+    tileCounts: Object.fromEntries(
+      TILE_SYMBOLS.map((tile) => [tile, tiles.filter((letter) => letter === tile).length]),
+    ),
+  };
+  game.rack = rack;
+  game.board.splice(template.start - 1, 3, ..."CAT");
+  return { ...game, scoring: emptyScoring() };
+}
+
+test("Crossplay waits for two final turns after your draw empties the bag", () => {
+  const game = crossplayFinalRoundFixture("SS");
+  const board = [...game.board];
+  board[game.template.start + 2] = "S";
+  const { placement } = prepareOwnPlay(game, board, "across");
+  const started = playTrackedMove(game, placement!, 1);
+  assert.equal(started.scoring?.end, undefined);
+
+  const passed = recordBoardlessTurn(started, "opponent", { kind: "pass" });
+  assert.equal(passed.scoring?.end, undefined);
+  const finished = recordBoardlessTurn(passed, "you", { kind: "pass" });
+  assert.ok(finished.scoring?.end && "finalRound" in finished.scoring.end);
+  assert.deepEqual(gameScoreTotals(finished.scoring), { you: placement!.score, opponent: 0 });
+  assert.equal(summarizeGameScore(finished)?.outcome, "win");
+  assert.equal(nextPlayerToMove(finished), undefined);
+
+  const saved = gameSchema.parse(archiveGame(finished));
+  assert.deepEqual(displayedGameScoring(saved)?.end, finished.scoring?.end);
+  assert.equal(undo(finished).scoring?.end, undefined);
+  assert.deepEqual(redo(undo(finished)).scoring?.end, finished.scoring?.end);
+  const resumed = resumeFinishedGame(finished);
+  assert.equal(recordBoardlessTurn(resumed, "opponent", { kind: "pass" }).scoring?.end, undefined);
+});
+
+test("Crossplay can finish when the opponent records the final placement", () => {
+  const game = crossplayFinalRoundFixture("E");
+  const edits = new BoardEditHistory();
+  const board = [...game.board];
+  board[game.template.start + 2] = "S";
+  const exhausted = recordOpponentPlay(edits.apply(game, board, "enter"));
+  assert.equal(exhausted.scoring?.end, undefined);
+  const passed = recordBoardlessTurn(exhausted, "you", { kind: "pass" });
+  assert.equal(passed.scoring?.end, undefined);
+
+  const finalBoard = [...board];
+  finalBoard[game.template.start - 2] = "S";
+  const pending = edits.apply(passed, finalBoard, "enter");
+  assert.equal(pending.scoring?.end, undefined);
+  const finished = recordOpponentPlayForSearch(pending);
+  assert.ok(finished.scoring?.end && "finalRound" in finished.scoring.end);
+  assert.equal(summarizeGameScore(finished)?.outcome, "loss");
+  assert.equal(finished.scoring?.opponent.moves, 2);
+  assert.equal(finished.scoring?.opponent.points, trackedMoveHistory(finished)
+    .reduce((total, move) => total + move.score, 0));
+  assert.equal(recordOpponentPlay(finished), finished);
+  assert.equal(undo(finished).scoring?.end, undefined);
+
+  const partialHistory = { ...passed, past: [], trackedMoves: trackedMoveHistory(passed).slice(1) };
+  const partial = recordOpponentPlay(edits.apply(partialHistory, finalBoard, "enter"));
+  assert.equal(partial.scoring?.end, undefined);
+});
+
 test("opponent rack-out waits for complete valid counts and a scoreable play", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: rackOutTime });
   const game = rackOutFixture("");
