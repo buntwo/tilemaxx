@@ -6929,6 +6929,7 @@ label + label {
 .replay-rack-incomplete { color: var(--muted); margin-inline-start: 6px; }
 .app-shell:not(.phone-layout) .board-panel { padding-top: 5px; }
 .app-shell:not(.phone-layout) .board-panel .board-wrap { padding: 1px 14px 2px 9px; }
+.app-shell:not(.phone-layout) .board-panel .board-entry .axis.corner { min-height: 11px; }
 .board-column { --board-define-height: 24px; }
 .board-panel {
   --board-strip-height: 33px;
