@@ -4808,12 +4808,11 @@ label + label {
   color: var(--entry-ink);
 }
 .square.occupied > .entry-arrow {
-  inset: 6% auto auto 6%;
+  inset: -3% -3% auto auto;
   width: 36%;
   height: 36%;
   margin: 0;
 }
-.square.occupied[data-entry-indicator] .tile-letter { transform: translateX(12%); }
 .entry-arrow svg {
   position: absolute;
   inset: 0;
