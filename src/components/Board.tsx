@@ -143,7 +143,7 @@ export default function Board({
     <span className="axis" key={column}><span>{String.fromCharCode(65 + column)}</span></span>
   ));
   const rows = Array.from({ length: n }, (_, row) => (
-    <span className="axis" key={row}><span>{row + 1}</span></span>
+    <span className="axis board-row-label" key={row}><span>{row + 1}</span></span>
   ));
 
   function renderSquare(i: number) {

@@ -48,7 +48,7 @@ export default function BoardCoordinates({
       ))}
       {axes.map((r) => (
         <Fragment key={r}>
-          <span className="axis" data-match={r === row || undefined}>
+          <span className="axis board-row-label" data-match={r === row || undefined}>
             {r + 1}
           </span>
           {axes.map((c) => (

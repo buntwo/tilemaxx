@@ -1808,7 +1808,10 @@ label + label {
   grid-template-columns: var(--axis-width) minmax(0, 1fr);
   grid-template-rows: auto auto;
 }
-.board-column-labels { grid-area: 1 / 2; }
+.board-column-labels {
+  grid-area: 1 / 2;
+  display: grid;
+}
 .board-row-labels { grid-area: 2 / 1; }
 .board-tile-viewport { grid-area: 2 / 2; }
 :is(.board-tiles, .board-label-track) {
@@ -1849,6 +1852,7 @@ label + label {
   min-height: 15px;
   font-weight: 550;
 }
+.axis.board-row-label { justify-content: flex-end; }
 .square {
   aspect-ratio: 1;
   min-width: 0;

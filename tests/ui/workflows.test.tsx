@@ -4255,7 +4255,7 @@ test("touchscreen board zoom pans without selecting squares and can fit again", 
   expect(mode()).toBe("fit");
   expect(fit()).toBeNull();
   expect(grid.querySelectorAll(".board-column-labels .axis")).toHaveLength(21);
-  expect(grid.querySelectorAll(".board-row-labels .axis")).toHaveLength(21);
+  expect(grid.querySelectorAll(".board-row-labels .board-row-label")).toHaveLength(21);
   expect(cells.contains(square)).toBe(true);
 
   const firstContact = { target: square };
@@ -8508,6 +8508,7 @@ test("Alt+B defaults to across on an empty board and groups the entered word", a
   fireEvent.keyDown(rack, { key: "∫", code: "KeyB", altKey: true });
   expect(document.activeElement).toBe(entry());
   expect(overlay()?.querySelectorAll(".board-coordinate-label")).toHaveLength(225);
+  expect(overlay()?.querySelectorAll(".board-row-label")).toHaveLength(15);
   expect(selectedCell()).toBeUndefined();
 
   await user.keyboard("f{ArrowRight}{ArrowRight}{ArrowDown}");
