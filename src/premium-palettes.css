@@ -56,9 +56,7 @@
   --tile: #305e9c;
   --tile-edge: #224573;
   --tile-text: #fff;
-  --blank-tile: #274a76;
-  --blank-edge: #1c3555;
-  --blank-ink: #fff;
+  --opponent-blank-tile: var(--opponent-tile);
   --tile-word-highlight: #2b645e;
   --drawn-tile: #326986;
   --drawn-tile-edge: #254c61;
@@ -68,6 +66,15 @@
 :where(:root:not([data-standard-game-colors])) .app-shell[data-premium-palette="crossplay"] .board-grid {
   --tile: #3c72bb;
   --tile-edge: #2c5389;
+}
+
+:where(:root:not([data-standard-game-colors])) :is(
+  .app-shell[data-premium-palette="crossplay"] :is(.workspace-grid, .board-grid),
+  .tile-flight-layer[data-premium-palette="crossplay"]
+) {
+  --blank-tile: var(--tile);
+  --blank-edge: var(--tile-edge);
+  --blank-ink: var(--tile-text);
 }
 
 :where(:root:not([data-standard-game-colors])) [data-premium-palette="lexulous"] {

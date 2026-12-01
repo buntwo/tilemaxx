@@ -29,6 +29,7 @@
   --tile-text: #26332a;
   --blank-tile: #d1e5f2;
   --blank-ink: #294c67;
+  --opponent-tile: light-dark(#dde8e9, #bacdd0);
   --archive-tile: #8054a5;
   --archive-tile-edge: #5b357c;
   --archive-tile-ink: #fff9ff;
@@ -5557,7 +5558,7 @@ label + label {
 .opponent-rack-tiles span,
 .mini-tiles.opponent > span {
   border: 1px solid light-dark(#aebfc3, #849fa5);
-  background: light-dark(#dde8e9, #bacdd0);
+  background: var(--opponent-tile);
   color: #28464b;
 }
 .opponent-rack-tiles span {
@@ -5565,7 +5566,7 @@ label + label {
 }
 .opponent-rack-tiles .blank,
 .mini-tiles.opponent > .blank {
-  background: var(--blank-tile);
+  background: var(--opponent-blank-tile, var(--blank-tile));
 }
 .tile-pool {
   container-type: inline-size;
