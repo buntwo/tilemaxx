@@ -610,6 +610,10 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-standard-game-colors", !preferences.usePlatformThemes);
+    return () => document.documentElement.removeAttribute("data-standard-game-colors");
+  }, [preferences.usePlatformThemes]);
   function changeTheme(nextTheme: string) {
     setTheme(nextTheme);
     try {
@@ -1147,6 +1151,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       data-static-previews={preferences.pulseMovePreviews ? undefined : true}
       data-premium-palette={premiumPalette(
         workspace === "games" ? game?.platform : undefined,
+        workspace === "games" ? game?.template.rules : undefined,
       )}
     >
       {sidebarOverlay && sidebarVisible && (

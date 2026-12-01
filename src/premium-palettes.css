@@ -16,7 +16,7 @@
   --ql-label: #3d3d3d;
 }
 
-[data-premium-palette="wordfeud"] {
+:where(:root:not([data-standard-game-colors])) [data-premium-palette="wordfeud"] {
   --dl: #6b8e50;
   --tl: #1f6091;
   --dw: #c8730e;
@@ -27,7 +27,7 @@
   --tw-label: #fff;
 }
 
-[data-premium-palette="words-with-friends"] {
+:where(:root:not([data-standard-game-colors])) [data-premium-palette="words-with-friends"] {
   --dl: #46a4d5;
   --tl: #a2bc62;
   --dw: #ed6e61;
@@ -38,7 +38,7 @@
   --tw-label: #3d3d3d;
 }
 
-[data-premium-palette="crossplay"] {
+:where(:root:not([data-standard-game-colors])) [data-premium-palette="crossplay"] {
   --dl-label: #3d3d3d;
   --tl-label: #3d3d3d;
   --dw-label: #3d3d3d;
@@ -49,7 +49,28 @@
   --tw: #e5d9ec;
 }
 
-[data-premium-palette="lexulous"] {
+:where(:root:not([data-standard-game-colors])) :is(
+  .app-shell[data-premium-palette="crossplay"] .workspace-grid,
+  .tile-flight-layer[data-premium-palette="crossplay"]
+) {
+  --tile: #305e9c;
+  --tile-edge: #224573;
+  --tile-text: #fff;
+  --blank-tile: #274a76;
+  --blank-edge: #1c3555;
+  --blank-ink: #fff;
+  --tile-word-highlight: #2b645e;
+  --drawn-tile: #326986;
+  --drawn-tile-edge: #254c61;
+  --drawn-tile-ink: #fff;
+}
+
+:where(:root:not([data-standard-game-colors])) .app-shell[data-premium-palette="crossplay"] .board-grid {
+  --tile: #3c72bb;
+  --tile-edge: #2c5389;
+}
+
+:where(:root:not([data-standard-game-colors])) [data-premium-palette="lexulous"] {
   --dl: #b5d1ff;
   --tl: #3066c6;
   --dw: #ffb7b8;
@@ -60,7 +81,7 @@
   --tw-label: #fff;
 }
 
-:is([data-premium-palette="scrabble-go"], [data-premium-palette="in-person"]) {
+:where(:root:not([data-standard-game-colors])) :is([data-premium-palette="scrabble-go"], [data-premium-palette="in-person"]) {
   --dl: #b5d7ed;
   --tl: #3575a9;
   --dw: #ffa390;

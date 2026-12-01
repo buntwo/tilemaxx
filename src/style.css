@@ -1923,7 +1923,7 @@ label + label {
 }
 .tile-face:not(.square) { border-radius: min(6px, 18%); }
 .tile-face:is(.blank, .pending-blank) {
-  --tile-face-edge: #9fbccc;
+  --tile-face-edge: var(--blank-edge, #9fbccc);
   background: var(--blank-tile);
   color: var(--blank-ink);
 }
@@ -4943,7 +4943,7 @@ label + label {
   color: var(--archive-blank-ink);
 }
 .square.occupied.word-hover {
-  --word-highlight: light-dark(#dceccf, #b5d1a5);
+  --word-highlight: var(--tile-word-highlight, light-dark(#dceccf, #b5d1a5));
   background-color: var(--word-highlight);
 }
 .square.occupied[data-definition-open] {
@@ -7643,9 +7643,9 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
   gap: var(--replay-tile-gap);
 }
 .replay-draw-shelf .rack-face {
-  background: #acd2e7;
-  color: #122d3d;
-  box-shadow: inset 0 var(--tile-face-shadow-offset) #6e96ab;
+  background: var(--drawn-tile, #acd2e7);
+  color: var(--drawn-tile-ink, #122d3d);
+  box-shadow: inset 0 var(--tile-face-shadow-offset) var(--drawn-tile-edge, #6e96ab);
 }
 .rack-tile .rack-face.unknown {
   border: 1px dashed #90b6ca;

@@ -54,6 +54,7 @@ test("regular and blank M faces expose the same letter for point spacing", () =>
 
 test.each([false, true])("tile flight staggers the trial color with each tile (trial=%s)", (trial) => {
   const board = document.createElement("div");
+  board.dataset.premiumPalette = "crossplay";
   for (const index of [0, 1]) {
     const target = document.createElement("button");
     target.dataset.cell = String(index);
@@ -79,6 +80,8 @@ test.each([false, true])("tile flight staggers the trial color with each tile (t
       () => {},
       trial,
     );
+    expect(document.querySelector(".tile-flight-layer")?.getAttribute("data-premium-palette"))
+      .toBe("crossplay");
     const colors = animate.mock.calls.filter(([, timing]) => timing.duration === 0);
     expect(colors).toEqual(trial ? [
       [{ backgroundColor: "var(--archive-tile)", color: "var(--archive-tile-ink)", "--tile-face-edge": "var(--archive-tile-edge)" },

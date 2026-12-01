@@ -8182,6 +8182,35 @@ test("Dark replaces the old System default and a new System selection persists",
   expect(document.documentElement.dataset.theme).toBe("system");
 });
 
+test("platform themes default on for a saved Crossplay game and can be disabled across reloads", async () => {
+  const template = PRESETS.find(({ id }) => id === "crossplay")!;
+  remote.games[0] = { ...game(), revision: 1, template, board: emptyBoard(template.size) };
+  localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({ autoUpdate: false }));
+  const user = userEvent.setup();
+  const app = render(<App />);
+  const standardColors = () => document.documentElement.hasAttribute("data-standard-game-colors");
+  const settings = () => within(screen.getByRole("dialog", { name: "Settings" }));
+  const option = () => settings().getByRole<HTMLInputElement>("checkbox", { name: "Use platform themes" });
+  const openSettings = () => user.click(cell("Settings"));
+
+  await waitFor(() => expect(document.querySelector(".app-shell")?.getAttribute("data-premium-palette"))
+    .toBe("crossplay"));
+  await openSettings();
+  expect(option().checked).toBe(true);
+  expect(standardColors()).toBe(false);
+  await user.click(option());
+  expect(standardColors()).toBe(true);
+
+  app.unmount();
+  render(<App />);
+  await screen.findByRole("heading", { name: /First game/ });
+  expect(standardColors()).toBe(true);
+  await openSettings();
+  expect(option().checked).toBe(false);
+  await user.click(option());
+  expect(standardColors()).toBe(false);
+});
+
 test("workspace settings keep board previews visible with plain rack tiles and persist across reloads", async () => {
   const hardware = vi.spyOn(navigator, "hardwareConcurrency", "get").mockReturnValue(8);
   const user = userEvent.setup();

@@ -7,6 +7,7 @@ const storageKey = "tilemaxx:workspace-preferences";
 type TurnBorder = "panel-and-divider" | "panel-only";
 const defaults = {
   boardTurnBorder: "panel-only" as TurnBorder,
+  usePlatformThemes: true,
   highlightRackPreview: true,
   pulseMovePreviews: true,
   animatePlayedTiles: true,
@@ -48,6 +49,7 @@ function readPreferences(): Preferences {
       boardTurnBorder: saved?.boardTurnBorder === "panel-and-divider"
         ? "panel-and-divider"
         : defaults.boardTurnBorder,
+      usePlatformThemes: saved?.usePlatformThemes !== false,
       highlightRackPreview: saved?.highlightRackPreview !== false,
       pulseMovePreviews: saved?.pulseMovePreviews !== false,
       animatePlayedTiles: saved?.animatePlayedTiles !== false,
@@ -121,6 +123,16 @@ export default function WorkspaceSettings({
               </button>
             ))}
           </div>
+          <label>
+            <input
+              type="checkbox"
+              checked={preferences.usePlatformThemes}
+              onChange={(event) =>
+                onChange({ ...preferences, usePlatformThemes: event.target.checked })
+              }
+            />
+            Use platform themes
+          </label>
           <div className="workspace-turn-border">
             <span id="turn-border-label">Turn border</span>
             <div className="theme-switch" role="group" aria-labelledby="turn-border-label">

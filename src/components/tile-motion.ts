@@ -148,6 +148,8 @@ export function flyTiles(
   const layer = document.createElement("div");
   layer.className = "tile-flight-layer";
   layer.setAttribute("aria-hidden", "true");
+  const palette = board.closest<HTMLElement>("[data-premium-palette]")?.dataset.premiumPalette;
+  if (palette) layer.dataset.premiumPalette = palette;
   document.body.append(layer);
   let cancelled = false;
   let finished = false;

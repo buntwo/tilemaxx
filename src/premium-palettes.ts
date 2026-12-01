@@ -1,4 +1,4 @@
-import { RULE_NAMES } from "../shared/model";
+import { RULE_NAMES, type Rules } from "../shared/model";
 
 export const gamePlatforms = [
   { name: "Scrabble GO", palette: "scrabble-go", board: "scrabble", aliases: ["scrabblego"] },
@@ -27,8 +27,8 @@ export function matchGamePlatform(platform?: string) {
   );
 }
 
-export function premiumPalette(platform?: string) {
-  return (
-    matchGamePlatform(platform)?.palette ?? "default"
+export function premiumPalette(platform?: string, rules?: Rules) {
+  return matchGamePlatform(platform)?.palette ?? (
+    !platform?.trim() && rules === "crossplay" ? "crossplay" : "default"
   );
 }
