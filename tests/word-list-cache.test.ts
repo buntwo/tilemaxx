@@ -16,21 +16,24 @@ test("word lists persist across worker loads and refresh only when requested", a
   const storage = memory();
   const original = globalThis.fetch;
   let calls = 0;
+  let downloads = 0;
+  const onDownload = () => { downloads++; };
   try {
     globalThis.fetch = async () => {
       calls++;
       return new Response("CAT\nDOG\n");
     };
-    assert.equal((await loadWordList("/words", { storage })).persisted, true);
+    assert.equal((await loadWordList("/words", { storage, onDownload })).persisted, true);
     globalThis.fetch = async () => {
       calls++;
       throw new Error("Offline");
     };
     assert.equal(
-      (await loadWordList("/words", { storage })).text,
+      (await loadWordList("/words", { storage, onDownload })).text,
       "CAT\nDOG\n",
     );
     assert.equal(calls, 1);
+    assert.equal(downloads, 1);
     assert.equal(
       (await loadWordList("/words", { storage, refresh: true })).text,
       "CAT\nDOG\n",

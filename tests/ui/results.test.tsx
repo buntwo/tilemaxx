@@ -31,7 +31,7 @@ import {
   type MoveStyle,
   type RequiredSquares,
 } from "../../shared/move-results";
-import { PLAYER_PROFILES } from "../../shared/player-profiles";
+import { PLAYER_PROFILES, PLAYER_PROFILE_LABELS } from "../../shared/player-profiles";
 import { moveRowHeight, type FetchMovePage } from "../../src/useMoveResults";
 import { useReplyAnalysis } from "../../src/useReplyAnalysis";
 import type { RankEndgame } from "../../src/useSolver";
@@ -312,7 +312,7 @@ test.each(PLAYER_PROFILES)("%s badges count all legal moves before and after ran
     return index.page(query);
   });
   setup(false, { playingStyle, rackSize: 4, fetchPage });
-  expect(screen.getByText("Loading move list…")).toBeTruthy();
+  expect(screen.getByText(`Ranking moves with ${PLAYER_PROFILE_LABELS[playingStyle]}…`)).toBeTruthy();
   expect(screen.getByTitle("All legal moves").textContent).toBe("3");
   const badge = screen.getByRole("img", { name: "1 bingo" });
   expect(fetchPage).toHaveBeenCalledWith(0, expect.objectContaining({ profile: playingStyle }));

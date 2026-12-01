@@ -57,12 +57,13 @@ export const dictionaryUrl = (id: string) =>
 
 export async function loadWordList(
   url: string,
-  options: { refresh?: boolean; storage?: WordListStorage } = {},
+  options: { refresh?: boolean; storage?: WordListStorage; onDownload?: () => void } = {},
 ): Promise<{ text: string; persisted: boolean }> {
   const cache = options.storage ?? storage;
   const cached = await cache.get(url).catch(() => undefined);
   if (cached !== undefined && !options.refresh)
     return { text: cached, persisted: true };
+  options.onDownload?.();
   let response: Response;
   try {
     response = await fetch(url);

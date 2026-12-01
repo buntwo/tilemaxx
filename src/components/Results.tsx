@@ -1553,7 +1553,9 @@ export default function Results({
       ) : pagePending ? (
         <div className="results-empty" role="status">
           <LoaderCircle className="spin" size={24} />
-          <p>Loading move list…</p>
+          <p>{profile && !isSimulatedStyle(profile) && !profileRanking
+            ? `Ranking moves with ${PLAYER_PROFILE_LABELS[profile]}…`
+            : "Loading move list…"}</p>
         </div>
       ) : !total ? (
         <div className="results-empty">

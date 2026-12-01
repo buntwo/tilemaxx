@@ -2,7 +2,7 @@ import { unseenTiles } from "../shared/tile-pool";
 import { SIMULATED_STYLE_LABELS, isSimulatedStyle, isSoloSimulatedStyle, type SimulatedStyle } from "../shared/simulated-styles";
 import { createMasterSession } from "./parallel-master";
 import { BINGO_HUNTER_SLICE_MS, createBingoHunterSession } from "./parallel-bingo-hunter";
-import { dictionaryText } from "./word-list-cache";
+import { dictionaryUrl, loadWordList } from "./word-list-cache";
 import { Lexicon, parseWords } from "../shared/lexicon";
 import {
   solvePositionWithBaseline,
@@ -430,10 +430,15 @@ self.onmessage = async (event: MessageEvent<SolverRequest>) => {
     let dictionaryElapsed: number | undefined;
     if (index?.id !== dictionaryId) {
       const started = performance.now();
-      if (request.kind === "solve")
-        post({ id, kind: "solve-status", status: "Loading dictionary…" });
-      const text = await dictionaryText(dictionaryId);
+      const { text } = await loadWordList(dictionaryUrl(dictionaryId), {
+        onDownload: () => {
+          if (request.kind === "solve" && !abort?.signal.aborted)
+            post({ id, kind: "solve-status", status: "Downloading word list…" });
+        },
+      });
       if (abort?.signal.aborted) return;
+      if (request.kind === "solve")
+        post({ id, kind: "solve-status", status: "Indexing word list…" });
       const words = parseWords(text);
       dictionary = index = {
         id: dictionaryId,
