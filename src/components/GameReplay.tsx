@@ -174,7 +174,7 @@ export function ReplayControls({
     <>
       {alternativePreview && (
         <div className="replay-alternative-status" role="status">
-          Alternative · {moveNotation(alternativePreview, frame.template.size, frame.board)}
+          Alternative · <span className="move-notation">{moveNotation(alternativePreview, frame.template.size, frame.board)}</span>
           {" · "}{moveLocation(alternativePreview)} {alternativePreview.direction}
           {" · "}{alternativePreview.score} pts
         </div>

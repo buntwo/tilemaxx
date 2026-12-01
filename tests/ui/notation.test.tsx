@@ -51,6 +51,10 @@ test("plain word labels keep ordinary spelling and preserve bingo markers", () =
   );
   expect(container.textContent).toBe("CATS ");
   expect(screen.getByRole("img", { name: "Bingo" })).toBeTruthy();
+  expect(container.querySelector(".move-notation")).toBeNull();
+  rerender(<MoveWord word="ALMOST" notation="AlMO(S)T" bingo />);
+  expect(container.querySelector(".move-notation")?.textContent).toBe("AlMO(S)T");
+  expect(screen.getByRole("img", { name: "Bingo" })).toBeTruthy();
   rerender(<MoveWord word="CATS" />);
   expect(container.textContent).toBe("CATS");
 });
@@ -157,8 +161,8 @@ test.each(["you", "opponent"] as const)(
       name: "Tracked moves",
       hidden: true,
     });
-    expect(history.textContent).toContain("C(a)tS");
-    expect(history.textContent).toContain("UNKNOWN");
+    expect([...history.querySelectorAll(".move-notation")].map((word) => word.textContent))
+      .toEqual(["UNKNOWN", "C(a)tS"]);
     // The stored word remains untouched for edits, scoring, and solver input.
     expect(game.trackedMoves![0].word).toBe("CATS");
   },

@@ -2565,15 +2565,17 @@ test.each([1200, 390])("older replay placements can be reanalyzed and previewed 
   expect([...work[0].request.rack].sort().join("")).toBe("ACEINST");
   finish(work[0]);
   expect(explanation().getByRole("heading", { name: "Reanalysis" })).toBeTruthy();
-  expect(explanation().getByText(/Strong ranked ACT first in this run/)).toBeTruthy();
+  expect(explanation().getByText("ACT", { selector: "p .move-notation" }).parentElement?.textContent)
+    .toContain("Strong ranked ACT first in this run");
   await user.click(explanation().getByText("Style breakdown"));
   expect(explanation().getByText("-1.25").classList.contains("value-bad")).toBe(true);
   await user.click(explanation().getByRole("button", { name: /^Preview alternative ACT/ }));
-  expect(screen.getByText(/Alternative · ACT/)).toBeTruthy();
+  const alternativeNotation = { selector: ".replay-alternative-status .move-notation" };
+  expect(screen.getByText("ACT", alternativeNotation)).toBeTruthy();
   expect(document.querySelector(".board-panel")?.hasAttribute("data-alternative-preview")).toBe(true);
   expect(location.search).toBe("?move=1");
   await user.click(cell("Preview recorded move CAT"));
-  expect(screen.queryByText(/Alternative · ACT/)).toBeNull();
+  expect(screen.queryByText("ACT", alternativeNotation)).toBeNull();
   expect(current().trackedMoves?.[0].styleExplanation).toBeUndefined();
 
   await user.selectOptions(explanation().getByRole("combobox", { name: "Playing style" }), "learner");

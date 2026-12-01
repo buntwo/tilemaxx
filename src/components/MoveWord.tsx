@@ -72,16 +72,15 @@ type MoveWordProps =
 
 export default function MoveWord(props: MoveWordProps) {
   const word = "move" in props ? props.move.word : props.word;
-  const notation = "notation" in props ? props.notation ?? word : word;
+  const notation = "notation" in props ? props.notation : undefined;
   const bingo =
     "move" in props
       ? isBingo(props.rules, props.move.tiles.length)
       : props.bingo;
-  return bingo ? (
-    <DefinitionWord word={word} className="bingo-move-word">
-      {notation} <BingoBadge />
+  return (
+    <DefinitionWord word={word} className={bingo ? "bingo-move-word" : undefined}>
+      {notation === undefined ? word : <span className="move-notation">{notation}</span>}
+      {bingo && <> <BingoBadge /></>}
     </DefinitionWord>
-  ) : (
-    <DefinitionWord word={word}>{notation}</DefinitionWord>
   );
 }

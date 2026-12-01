@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { isBingo, type BoardTemplate, type TurnPosition } from "../../shared/model";
 import { moveLocation, moveNotation } from "../../shared/notation";
 import { PLAYER_PROFILE_LABELS } from "../../shared/player-profiles";
@@ -15,35 +16,35 @@ function styleLabel({ style }: StyleExplanation) {
   return isSimulatedStyle(style) ? SIMULATED_STYLE_LABELS[style] : PLAYER_PROFILE_LABELS[style];
 }
 
-function explain(explanation: StyleExplanation, word: (candidate: StyleCandidate) => string) {
+function explain(explanation: StyleExplanation, word: (candidate: StyleCandidate) => ReactNode) {
   const style = styleLabel(explanation);
   const alternative = explanation.alternative;
   if (explanation.kind === "exchange") {
     const trade = `Exchange ${explanation.tiles}`;
     if (!alternative) return `${trade} because ${style} spotted no playable move.`;
     if (explanation.edge !== undefined) {
-      return `${trade} for an estimated ${points(explanation.edge)} more than ${word(alternative)} through your next turn.`;
+      return <>{trade} for an estimated {points(explanation.edge)} more than {word(alternative)} through your next turn.</>;
     }
     const reason = {
       balance: "balance the rack", duplicates: "shed duplicates",
       awkward: "shed awkward tiles", leave: "improve the next rack",
     }[explanation.problem];
-    return `${trade} to ${reason}. ${style} also considered ${word(alternative)} for ${points(alternative.move.score)}.`;
+    return <>{trade} to {reason}. {style} also considered {word(alternative)} for {points(alternative.move.score)}.</>;
   }
   if (explanation.kind === "pass")
-    return alternative ? `${style} favored passing over ${word(alternative)} for ${points(alternative.move.score)}.`
+    return alternative ? <>{style} favored passing over {word(alternative)} for {points(alternative.move.score)}.</>
       : `${style} favored passing among the actions it checked.`;
 
   const { played, preferred, recommended } = explanation;
-  if (preferred) return `You played ${word(played)} for ${points(played.move.score)}. ${style} recommended ${preferred === "pass" ? "passing" : "an exchange"}.`;
-  if (!recommended) return `You chose ${word(played)} for ${points(played.move.score)} from the ${style} suggestions.`;
+  if (preferred) return <>You played {word(played)} for {points(played.move.score)}. {style} recommended {preferred === "pass" ? "passing" : "an exchange"}.</>;
+  if (!recommended) return <>You chose {word(played)} for {points(played.move.score)} from the {style} suggestions.</>;
   const evaluation = played.evaluation;
   if (evaluation.selection === "winning-rack-out")
-    return `${word(played)} used the remaining rack. ${style} saw that going out would win after the final rack adjustment.`;
+    return <>{word(played)} used the remaining rack. {style} saw that going out would win after the final rack adjustment.</>;
   if (evaluation.selection === "known-rack")
-    return `${style} checked both remaining racks and preferred ${word(played)} among the endgame moves it considered.`;
+    return <>{style} checked both remaining racks and preferred {word(played)} among the endgame moves it considered.</>;
   if (!alternative)
-    return `${style} recommended ${word(played)} for ${points(played.move.score)}${played.move.leave ? `, keeping ${played.move.leave}` : ""}.`;
+    return <>{style} recommended {word(played)} for {points(played.move.score)}{played.move.leave ? `, keeping ${played.move.leave}` : ""}.</>;
 
   const other = alternative.evaluation;
   const sacrifice = alternative.move.score - played.move.score;
@@ -55,28 +56,29 @@ function explain(explanation: StyleExplanation, word: (candidate: StyleCandidate
   if (better("Rack leave")) gains.push("better rack leave");
   if (better("Premium lane risk")) gains.push("lower premium risk");
   if (reply !== undefined && otherReply !== undefined && otherReply - reply >= 0.01 && sacrifice > 0) {
-    return `${word(played)} gave up ${points(sacrifice)} now and cut the modeled reply by ${formatUtility(otherReply - reply)}. ` +
-      (gains.length ? `Its ${gains.join(" and ")} helped it come out ahead of ${word(alternative)}.` :
-        `${style} preferred it to ${word(alternative)}.`);
+    const comparison = gains.length
+      ? `Its ${gains.join(" and ")} helped it come out ahead of`
+      : `${style} preferred it to`;
+    return <>{word(played)} gave up {points(sacrifice)} now and cut the modeled reply by {formatUtility(otherReply - reply)}. {comparison} {word(alternative)}.</>;
   }
   if (evaluation.factors["Visibility weight"] !== undefined && evaluation.samples === undefined &&
     evaluation.factors["Endgame lookahead"] === undefined)
-    return `${word(played)} came first in ${style}’s weighted draw. It scored ${points(played.move.score)}${played.move.leave ? ` and kept ${played.move.leave}` : ""}.`;
+    return <>{word(played)} came first in {style}’s weighted draw. It scored {points(played.move.score)}{played.move.leave ? ` and kept ${played.move.leave}` : ""}.</>;
   const followUp = evaluation.modeledFollowUp;
   const otherFollowUp = other.modeledFollowUp;
   if (followUp !== undefined && otherFollowUp !== undefined && followUp - otherFollowUp >= 0.01)
-    return `${word(played)} scored ${points(played.move.score)} and led to a modeled follow-up ${points(followUp - otherFollowUp)} higher than ${word(alternative)}.`;
+    return <>{word(played)} scored {points(played.move.score)} and led to a modeled follow-up {points(followUp - otherFollowUp)} higher than {word(alternative)}.</>;
   const bingoChance = evaluation.factors["Next-turn bingo chance"];
   const otherBingoChance = other.factors["Next-turn bingo chance"];
   if (bingoChance !== undefined && otherBingoChance !== undefined && bingoChance - otherBingoChance >= 0.01)
-    return `${word(played)} gave ${style} a ${formatUtility(bingoChance)}% next-turn bingo chance, compared with ${formatUtility(otherBingoChance)}% after ${word(alternative)}.`;
-  return `${style} preferred ${word(played)} for ${points(played.move.score)} over ${word(alternative)} for ${points(alternative.move.score)}.`;
+    return <>{word(played)} gave {style} a {formatUtility(bingoChance)}% next-turn bingo chance, compared with {formatUtility(otherBingoChance)}% after {word(alternative)}.</>;
+  return <>{style} preferred {word(played)} for {points(played.move.score)} over {word(alternative)} for {points(alternative.move.score)}.</>;
 }
 
 function explainReanalysis(
   explanation: StyleExplanation,
   availablePlacement: boolean,
-  word: (candidate: StyleCandidate) => string,
+  word: (candidate: StyleCandidate) => ReactNode,
 ) {
   if (explanation.kind !== "play") return explain(explanation, word);
   const style = styleLabel(explanation);
@@ -85,11 +87,11 @@ function explainReanalysis(
   const rank = played.evaluation.rank;
   const recorded = !availablePlacement ? "The current word list and rack settings excluded the recorded placement."
     : rank === undefined ? "The recorded placement fell outside this run’s ranking."
-    : `This run ranked the recorded ${word(played)} #${rank}.`;
+    : <>This run ranked the recorded {word(played)} #{rank}.</>;
   const result = preferred ? `${style} favored ${preferred === "pass" ? "passing" : "an exchange"} in this run.`
-    : alternative ? `${style} ranked ${word(alternative)} first in this run.`
+    : alternative ? <>{style} ranked {word(alternative)} first in this run.</>
     : `${style} returned no ranked placement in this run.`;
-  return `${recorded} ${result}`;
+  return <>{recorded} {result}</>;
 }
 
 function FactorValue({ label, value }: { label: string; value: number }) {
@@ -108,7 +110,7 @@ function StyleBreakdown({ evaluation, exchangeEdge, word }: { evaluation?: Style
   if (!entries.length) return null;
   return (
     <details className="replay-style-breakdown">
-      <summary>Style breakdown{word && ` · ${word}`}</summary>
+      <summary>Style breakdown{word && <> · <span className="move-notation">{word}</span></>}</summary>
       <dl>
         {entries.map(({ label, value }) => (
           <div key={label}><dt>{label}</dt><FactorValue {...{ label, value }} /></div>
@@ -147,6 +149,9 @@ export default function ReplayMoveExplanation({
   const alternativeBreakdown = !!(reanalysis && alternative && !Object.keys(evaluation?.factors ?? {}).length);
   const breakdown = alternativeBreakdown ? alternative?.evaluation : evaluation;
   const notation = (candidate: StyleCandidate) => moveNotation(candidate.move, template.size, position?.board);
+  const formattedNotation = (candidate: StyleCandidate) => (
+    <span className="move-notation">{notation(candidate)}</span>
+  );
   const showReply = [played, alternative].some((candidate) => candidate?.evaluation.modeledReply !== undefined);
   const showUtility = [played, alternative].some((candidate) => candidate?.evaluation.total !== undefined);
   const word = (candidate: StyleCandidate) => (
@@ -168,7 +173,9 @@ export default function ReplayMoveExplanation({
             : ` · ${evaluation.samples} replies${evaluation.followUpSamples ? ` · ${evaluation.followUpSamples} follow-up draws` : ""}`
         ) : ""}
       </p>
-      <p>{reanalysis ? explainReanalysis(explanation, reanalysis.availablePlacement, notation) : explain(explanation, notation)}</p>
+      <p>{reanalysis
+        ? explainReanalysis(explanation, reanalysis.availablePlacement, formattedNotation)
+        : explain(explanation, formattedNotation)}</p>
       {alternative && (
         <table className="replay-style-comparison" aria-label="Move comparison">
           <thead><tr>

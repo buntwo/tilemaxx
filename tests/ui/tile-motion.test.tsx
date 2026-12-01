@@ -34,22 +34,22 @@ test("board and rack share tile markings while keeping blank and missing tile be
   expect(createTileFaceContent("?", template.rules).outerHTML).toBe(blankRack.innerHTML);
 });
 
-test("regular and blank M faces expose the same letter for point spacing", () => {
+test.each([["M", 3], ["N", 1]])("regular and blank %s faces expose the same letter for point spacing", (letter, value) => {
   const template = PRESETS[0];
   const board = emptyBoard(template.size);
-  board[template.start] = "M";
-  board[template.start + 1] = "m";
+  board[template.start] = letter;
+  board[template.start + 1] = letter.toLowerCase();
   const { container } = render(
     <>
       <Board board={board} template={template} />
-      <RackTileFace tile="M" rules={template.rules} />
+      <RackTileFace tile={letter} rules={template.rules} />
     </>,
   );
-  const faces = [...container.querySelectorAll(".tile-face-content[data-letter='M']")];
-  expect(faces.map((face) => face.querySelector(".tile-points")?.textContent)).toEqual(["3", "0", "3"]);
+  const faces = [...container.querySelectorAll(`.tile-face-content[data-letter='${letter}']`)];
+  expect(faces.map((face) => face.querySelector(".tile-points")?.textContent)).toEqual([String(value), "0", String(value)]);
   expect(faces[0].outerHTML).toBe(faces[2].outerHTML);
-  expect(createTileFaceContent("M", template.rules).outerHTML).toBe(faces[0].outerHTML);
-  expect(createTileFaceContent("m", template.rules).outerHTML).toBe(faces[1].outerHTML);
+  expect(createTileFaceContent(letter, template.rules).outerHTML).toBe(faces[0].outerHTML);
+  expect(createTileFaceContent(letter.toLowerCase(), template.rules).outerHTML).toBe(faces[1].outerHTML);
 });
 
 test.each([false, true])("tile flight staggers the trial color with each tile (trial=%s)", (trial) => {

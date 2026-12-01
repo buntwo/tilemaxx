@@ -36,7 +36,7 @@ function MoveCell({
         onClick={() => onSelect(move.number)}
       >
         {move.action ? <span className="score-history-action">{trackedTurnLabel(move, "compact")}</span> :
-        <DefinitionWord word={move.word} className="score-history-word">
+        <DefinitionWord word={move.word} className="score-history-word move-notation">
           {move.notation}
         </DefinitionWord>}
       </button>

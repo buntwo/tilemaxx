@@ -2006,6 +2006,9 @@ label + label {
 .tile-face-content[data-letter="M"] .tile-points {
   left: 73%;
 }
+.tile-face-content[data-letter="N"] .tile-points {
+  left: calc(67% + 1px);
+}
 .square.selected {
   outline: 2px solid var(--primary);
   outline-offset: 1px !important;
@@ -3154,6 +3157,7 @@ label + label {
   color: #62460b;
   background: #f5df9e;
 }
+.move-notation { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .bingo-move-word { color: #8a6418; }
 .bingo-move-word .bingo-badge { margin-right: 0; }
 :root[data-theme="dark"] .bingo-move-word { color: #f5df9e; }
