@@ -6848,8 +6848,7 @@ label + label {
   margin-inline-end: 7px;
 }
 .board-review-actions :is(.board-review-play, .board-turn-actions) { margin-inline-end: 6px; }
-.board-review-actions .board-turn-actions:has(+ .board-fit) { margin-inline-end: 2px; }
-.board-review-actions .board-fit { margin-inline-end: 4px; }
+.board-review-actions .board-mode-history > .board-fit { margin-inline-end: 4px; }
 .board-review-play {
   min-width: 44px;
   padding: 0 9px;
@@ -6943,6 +6942,7 @@ label + label {
 .board-panel .board-fit {
   flex: none;
   width: var(--board-strip-control-height);
+  height: var(--board-strip-control-height);
   padding: 0;
   color: var(--surface);
   background: var(--primary);
@@ -7103,7 +7103,7 @@ label + label {
   .board-review-play-icon { display: block; }
   .board-review-actions:has(.board-turn-actions) .board-review-play:disabled { display: none; }
   .board-review-actions:has(.board-fit) > span { margin-inline: 0; }
-  .board-review-actions:has(.board-fit) :is(.board-mode-history, .board-review-play, .board-turn-actions, .board-fit) {
+  .board-review-actions:has(.board-fit) :is(.board-mode-history, .board-review-play, .board-turn-actions, .board-mode-history > .board-fit) {
     margin-inline-end: 0;
   }
 }

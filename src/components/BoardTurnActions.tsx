@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Ellipsis, SkipForward, UserRound, UsersRound } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { boardActionPlayer } from "../../shared/game-scoring";
 import type { BoardlessTurn, Game, Player } from "../../shared/model";
 import { rackLetters } from "../../shared/rack-entry";
@@ -16,6 +16,7 @@ export function useBoardTurnActions(
   showControls: boolean,
   onStart: () => void,
   onRecord: (player: Player, action: BoardlessTurn) => boolean,
+  beforeMenu: ReactNode,
 ) {
   const [opening, setOpening] = useState<{ gameId: string; player: Player }>();
   const [draft, setDraft] = useState<{ key: string; slots: number[]; count?: number }>();
@@ -99,6 +100,7 @@ export function useBoardTurnActions(
           {player === "you" ? <UserRound size={14} aria-hidden="true" /> : <UsersRound size={14} aria-hidden="true" />}
         </button>
       )}
+      {beforeMenu}
       <div
         ref={menu}
         className="board-turn-overflow"

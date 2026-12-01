@@ -4252,7 +4252,7 @@ test("touchscreen board zoom pans without selecting squares and can fit again", 
   expect(mode()).toBe("zoomed");
   expect(scale()).toBe("3");
   const turnActions = screen.getByRole("button", { name: "Turn actions" });
-  expect(fit()?.previousElementSibling?.contains(turnActions)).toBe(true);
+  expect(fit()?.nextElementSibling?.contains(turnActions)).toBe(true);
   touch(viewport, "pointerup", { pointerId: 2, isPrimary: false });
   touch(viewport, "pointerup");
   fireEvent.click(square, { detail: 1 });

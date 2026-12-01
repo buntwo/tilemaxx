@@ -521,6 +521,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     canEnterOwnPlay && !enteringOwnPlay && !squareFilter.selecting,
     editPosition,
     commitBoardTurn,
+    fitBoard,
   );
   useLayoutEffect(() => {
     if (!flight) return;
@@ -1122,7 +1123,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const boardModeHistory = game && (
     <div className="board-mode-history">{fitBoard}{boardHistoryControls}</div>
   );
-  const boardTurnControls = <>{boardTurns.controls}{fitBoard}</>;
+  const boardTurnControls = boardTurns.controls ?? fitBoard;
   const boardWarnings = warnings.length > 0 && (
     <div className="board-warnings" role="alert">
       {warnings.map((warning, index) => (
