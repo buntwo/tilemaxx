@@ -4166,7 +4166,7 @@ label + label {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 8px;
+  padding: 8px;
   border: 0;
   border-radius: 5px;
   background: transparent;
@@ -4175,6 +4175,9 @@ label + label {
 }
 .game-list-open:hover {
   background: var(--soft);
+}
+.game-list-open .game-picker-label {
+  gap: 2px;
 }
 .game-tags {
   display: flex;
@@ -4267,77 +4270,47 @@ label + label {
 .phone-layout .game-list-open {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) auto;
-  gap: 5px 8px;
-}
-.phone-layout .game-list-open .board-thumbnail {
-  grid-column: 1;
-  grid-row: 1 / span 2;
-}
-.phone-layout .game-list-open .game-picker-label {
-  display: contents;
-}
-.phone-layout .game-list-open .game-picker-label > strong {
-  grid-column: 2 / -1;
-  grid-row: 1;
-}
-.phone-layout .game-list-open .game-picker-label > small {
-  grid-column: 2;
-  grid-row: 2;
-}
-.phone-layout .game-list-open .game-tags {
-  grid-column: 2 / -1;
-  grid-row: 3;
+  align-items: start;
+  gap: 3px 8px;
 }
 .phone-layout .game-list-values {
-  grid-column: 3;
-  grid-row: 2;
   flex-direction: column;
   align-items: flex-end;
-  gap: 4px;
+  gap: 2px;
 }
-.phone-layout .game-list-values .game-title-score { order: -1; }
+.phone-layout .game-list-values .game-title-score {
+  order: -1;
+  padding: 3px 6px;
+}
 @media (max-width: 350px) {
-  .phone-layout .game-list-open .game-picker-label > small {
-    grid-column: 2 / -1;
-  }
-  .phone-layout .game-list-open .game-tags {
-    grid-row: 4;
-  }
+  .phone-layout .game-list-open { grid-template-columns: 36px minmax(0, 1fr); }
   .phone-layout .game-list-values {
-    grid-column: 2 / -1;
-    grid-row: 3;
+    grid-column: 2;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: flex-end;
     justify-self: end;
-  }
-  .phone-layout .game-list-open .board-thumbnail {
-    grid-row: 1 / span 3;
+    gap: 3px 8px;
   }
 }
 @supports (grid-template-columns: subgrid) {
-  .game-list-rows[data-active] {
+  .app-shell:not(.phone-layout) .game-list-rows[data-active] {
     display: grid;
     /* Include 8px of row padding alongside the 36px thumbnail. */
     grid-template-columns: 44px minmax(0, 1fr) max-content max-content;
     column-gap: 8px;
   }
-  .game-list-rows[data-active] > li,
-  .game-list-rows[data-active] .game-list-open {
+  .app-shell:not(.phone-layout) .game-list-rows[data-active] > li,
+  .app-shell:not(.phone-layout) .game-list-rows[data-active] .game-list-open {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
   }
-  .game-list-rows[data-active] .game-list-values { display: contents; }
-  .game-list-rows[data-active] .game-list-move { grid-column: 3; }
-  .game-list-rows[data-active] .game-title-score {
+  .app-shell:not(.phone-layout) .game-list-rows[data-active] .game-list-values { display: contents; }
+  .app-shell:not(.phone-layout) .game-list-rows[data-active] .game-list-move { grid-column: 3; }
+  .app-shell:not(.phone-layout) .game-list-rows[data-active] .game-title-score {
     grid-column: 4;
     justify-self: end;
-  }
-  .phone-layout .game-list-rows[data-active] {
-    grid-template-columns: 44px minmax(0, 1fr) max-content;
-  }
-  .phone-layout .game-list-rows[data-active] .game-list-values {
-    display: flex;
-    grid-column: 3;
-    justify-self: stretch;
   }
 }
 .sidebar-overlay .sidebar {
