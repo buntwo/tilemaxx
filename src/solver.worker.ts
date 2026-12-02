@@ -1,5 +1,5 @@
 import { unseenTiles } from "../shared/tile-pool";
-import { SIMULATED_STYLE_LABELS, isSimulatedStyle, isSoloSimulatedStyle, type SimulatedStyle } from "../shared/simulated-styles";
+import { SIMULATED_STYLE_LABELS, isSimulatedStyle, isSoloSimulatedStyle, supportsSimulatedStyle, type SimulatedStyle } from "../shared/simulated-styles";
 import { createMasterSession } from "./parallel-master";
 import { BINGO_HUNTER_SLICE_MS, createBingoHunterSession } from "./parallel-bingo-hunter";
 import { dictionaryUrl, loadWordList } from "./word-list-cache";
@@ -36,6 +36,7 @@ import { createLearnerLookahead } from "../shared/learner-lookahead";
 import { loadProfileVocabulary } from "./word-frequencies";
 import { rackComposition } from "../shared/rack-entry";
 import { createSoloStyleSearch } from "../shared/solo-styles";
+import { createPremiumLookaheadSearch } from "../shared/premium-lookahead";
 import type { HunterProgress } from "./parallel-bingo-hunter";
 import { timingNow } from "./move-timing";
 import { prepareOwnPlay } from "../shared/own-play";
@@ -43,7 +44,7 @@ import { screenPlayerExchange, samplePlayerExchange, type PlayerExchangeAdvice }
 import { sameStylePlacement, styleCandidate, stylePlacement } from "../shared/style-explanation";
 
 let activeHunter: { id: number; searchId: number; abort: AbortController; finished: Promise<unknown> } | undefined;
-const hunterSessions = new Map<SimulatedStyle, { searchId: number; key: string; lastId?: number; session: ReturnType<typeof createBingoHunterSession> | ReturnType<typeof createMasterSession> | ReturnType<typeof soloSession> }>();
+const hunterSessions = new Map<SimulatedStyle, { searchId: number; key: string; lastId?: number; session: ReturnType<typeof createBingoHunterSession> | ReturnType<typeof createMasterSession> | ReturnType<typeof stagedSession> }>();
 type SolveRequest = Extract<SolverRequest, { kind: "solve" }>;
 type SolverResult = MoveResultIndex & {
   position: Omit<SolveRequest, "kind">;
@@ -233,7 +234,7 @@ async function boardBingoOdds(
   return { byMove, checked, total, bagSize };
 }
 
-function soloSession(search: ReturnType<typeof createSoloStyleSearch>) {
+function stagedSession(search: ReturnType<typeof createSoloStyleSearch> | ReturnType<typeof createPremiumLookaheadSearch>) {
   let done = false;
   return {
     async run(signal: AbortSignal, progress: (value: HunterProgress) => void, budget: number) {
@@ -266,8 +267,10 @@ function prepareHunter(result: SolverResult, style: SimulatedStyle,
 ) {
   const { position, lexicon, moves, odds } = result;
   const workerLimit = computeWorkerLimit(settings.workerLimit);
+  if (style === "premium-lookahead")
+    return stagedSession(createPremiumLookaheadSearch(lexicon, { ...position, ...settings }, moves));
   if (isSoloSimulatedStyle(style))
-    return soloSession(createSoloStyleSearch(lexicon, position, moves, style));
+    return stagedSession(createSoloStyleSearch(lexicon, position, moves, style));
   return style === "master"
     ? createMasterSession(lexicon, { ...position, ...settings }, moves, workerLimit)
     : createBingoHunterSession(lexicon, { ...position, ...settings }, moves, odds, workerLimit, style);
@@ -288,7 +291,7 @@ async function analyzeReplayStyle(
   let preferred: "pass" | "exchange" | undefined;
   let provisional: boolean | undefined;
   if (isSimulatedStyle(style)) {
-    if (isSoloSimulatedStyle(style) !== !!request.solo)
+    if (!supportsSimulatedStyle(style, !!request.solo))
       throw new Error("This playing style is unavailable for this game.");
     if (style === "bingo-hunter")
       Object.assign(position, { odds: bingo.calculate(lexicon, request, template, moves, bagSize) });
@@ -341,7 +344,7 @@ async function hunt(request: Extract<SolverRequest, { kind: "bingo-hunter" }>) {
     post({ id, kind: "bingo-hunter", error: "Find moves again to reload this position." });
     return;
   }
-  if (isSoloSimulatedStyle(style) !== !!result.position.solo) {
+  if (!supportsSimulatedStyle(style, !!result.position.solo)) {
     post({ id, kind: "bingo-hunter", error: "This playing style is unavailable for this game." });
     return;
   }

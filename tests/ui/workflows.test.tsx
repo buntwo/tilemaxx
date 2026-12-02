@@ -38,6 +38,7 @@ import { MoveResultIndex } from "../../shared/move-results";
 import { createPlayerProfiles } from "../../shared/player-profiles";
 import { isSoloSimulatedStyle } from "../../shared/simulated-styles";
 import { createSoloStyleSearch } from "../../shared/solo-styles";
+import { createPremiumLookaheadSearch } from "../../shared/premium-lookahead";
 import { prepareEndgameEstimate } from "../../shared/endgame-estimate";
 import { moveRowHeight } from "../../src/useMoveResults";
 import type { ReplayStyleRequest, SolverMessage, SolverRequest } from "../../src/solver-messages";
@@ -781,7 +782,7 @@ test("Bingo styles run manually while Master starts on selection and reuses its 
   const allMovesTime = (await timer()).textContent;
   const select = await screen.findByRole("combobox", { name: "Playing style" });
   expect(Array.from(select.querySelectorAll("option"), (option) => option.textContent)).toEqual([
-    "No style", "Casual", "Learner", "Strong", "Bingo Mercenary", "Bingo Tactician", "Master",
+    "No style", "Casual", "Learner", "Strong", "Bingo Mercenary", "Bingo Tactician", "Master", "Premium Lookahead",
   ]);
   await user.selectOptions(select, "tactician");
   expect(requests).toHaveLength(0);
@@ -5260,9 +5261,12 @@ test("solo games show their playing styles and load each sampled utility breakdo
       const position = this.position;
       const result = this.results.get(request.searchId);
       const style = request.style;
-      if (!position?.solo || !result || !isSoloSimulatedStyle(style)) return;
+      if (!position?.solo || !result || !(style === "premium-lookahead" || isSoloSimulatedStyle(style))) return;
       const words = ["AT", "CAT", "CATS", "ACT", "DOG", "RAT", "ART", "TAR"];
-      const search = createSoloStyleSearch(new Lexicon(words), position, result.moves, style);
+      const lexicon = new Lexicon(words);
+      const search = style === "premium-lookahead"
+        ? createPremiumLookaheadSearch(lexicon, { ...position, bagSize: request.bagSize, scorelessTurns: 0 }, result.moves)
+        : createSoloStyleSearch(lexicon, position, result.moves, style);
       for (const _ of search.steps) { /* complete the search */ }
       const { ranked, limited } = search.result();
       result.setProfile({ profile: style, profileBagSize: request.bagSize, profileSeed: request.id }, ranked);
@@ -5278,7 +5282,7 @@ test("solo games show their playing styles and load each sampled utility breakdo
   await user.keyboard("{Enter}");
   const picker = await screen.findByRole("combobox", { name: "Playing style" });
   expect(within(picker).getAllByRole("option").map((option) => option.textContent)).toEqual([
-    "No style", "Casual", "Learner", "Strong", "Greedy Bingo", "Score Lookahead", "Bingo & Triple Words",
+    "No style", "Casual", "Learner", "Strong", "Greedy Bingo", "Score Lookahead", "Bingo & Triple Words", "Premium Lookahead",
   ]);
   await user.selectOptions(picker, "greedy-bingo");
   await user.click(screen.getByRole("button", { name: "Run Greedy Bingo" }));
@@ -5303,6 +5307,16 @@ test("solo games show their playing styles and load each sampled utility breakdo
   expect(tripleWords.getByText("Next-turn bingo chance")).toBeTruthy();
   expect(tripleWords.getByText("Triple-word lane adjustment")).toBeTruthy();
   expect(localStorage.getItem("tilemaxx:playing-style:g")).toBe("triple-threat");
+  await user.keyboard("{Escape}");
+  await user.selectOptions(picker, "premium-lookahead");
+  await user.click(screen.getByRole("button", { name: "Run Premium Lookahead" }));
+  await user.click((await screen.findAllByRole("button", { name: /^Utility breakdown for/ }))[0]);
+  const premium = within(screen.getByRole("tooltip"));
+  expect(premium.getByText("Premium Lookahead · Rank 1")).toBeTruthy();
+  expect(premium.getByText(/^Expected best play over/)).toBeTruthy();
+  expect(premium.getByText("Highest play found")).toBeTruthy();
+  expect(premium.queryByText("Expected opponent points")).toBeNull();
+  expect(localStorage.getItem("tilemaxx:playing-style:g")).toBe("premium-lookahead");
 });
 
 test("game options show the saved start time and keep an edited start date", async () => {

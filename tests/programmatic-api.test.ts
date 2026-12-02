@@ -777,3 +777,26 @@ test("OCR runs in a server worker and leaves the game unchanged", async (t) => {
   assert.equal(result.sourceWidth, 750);
   assert(result.board.some(Boolean));
 });
+
+test("Premium Lookahead returns a single-play estimate for head-to-head analysis", async (t) => {
+  const { store, endpoint } = await fixture(t);
+  const words = store.importDictionary("Premium test", "AT\nCAT\nCATS\nQAT\nQATS\nART\nRAT\n");
+  const template: BoardTemplate = { ...PRESETS[0], premiums: PRESETS[0].premiums.map(() => "") };
+  const board = emptyBoard(template.size);
+  board[template.start] = "A";
+  template.premiums[template.start - 1] = "TL";
+  template.premiums[template.start + 1] = "TW";
+  const response = await endpoint("/analysis", {
+    position: { template, board, rack: "CQSTNER", dictionaryId: words.id },
+    operation: { kind: "moves", style: "premium-lookahead" },
+  });
+  const result = await response.json();
+  assert.equal(response.status, 200, JSON.stringify(result));
+  const top = result.rows[0];
+  assert.equal(top.utility.kind, "premium-lookahead");
+  assert.equal(top.utility.opponentPoints >= 0, true);
+  assert.ok(top.utility.total >= top.score);
+  assert.ok(top.utility.total <= top.utility.highest);
+  assert.equal(top.styleExplanation.style, "premium-lookahead");
+  assert.equal(top.styleExplanation.played.evaluation.factors["Highest play found"], top.utility.highest);
+});

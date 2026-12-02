@@ -16,7 +16,7 @@ import { moveLocation, moveNotation, recordedMoveDetails, trackedTurnLabel } fro
 import type { StylePlacement } from "../../shared/style-explanation";
 import type { MoveStyle } from "../../shared/move-results";
 import { PLAYER_PROFILES, PLAYER_PROFILE_LABELS } from "../../shared/player-profiles";
-import { OPPONENT_SIMULATED_STYLES, SIMULATED_STYLE_LABELS, SOLO_SIMULATED_STYLES } from "../../shared/simulated-styles";
+import { SIMULATED_STYLE_LABELS, simulatedStylesFor } from "../../shared/simulated-styles";
 import type { useReplayStyleAnalysis } from "../useReplayStyleAnalysis";
 import ReplayMoveExplanation from "./ReplayMoveExplanation";
 import { ScorePlayers, ScoreReviewActions } from "./GameScores";
@@ -136,7 +136,7 @@ export function ReplayControls({
   const explanation = storedExplanation ?? fresh?.explanation;
   const showWhy = !!(explanation || reanalysis);
   const reserveWhy = frames.some(({ move }) => move && (!move.action || move.styleExplanation));
-  const simulated = reanalysis?.solo ? SOLO_SIMULATED_STYLES : OPPONENT_SIMULATED_STYLES;
+  const simulated = simulatedStylesFor(!!reanalysis?.solo);
   const selectedStyle = PLAYER_PROFILES.some((profile) => profile === style) || simulated.some((item) => item === style)
     ? style : "learner";
   const reanalysisControls = reanalysis && (reanalysis.unavailable ? (

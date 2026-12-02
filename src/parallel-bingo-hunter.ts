@@ -33,7 +33,7 @@ import { createCandidatePool } from "./candidate-analysis-pool";
 import { createBingoCeilingSearch } from "./parallel-bingo-ceilings";
 
 export type HunterStageProgress = {
-  phase: "exact" | "screen" | "screen-replies" | "sample" | "follow-up" | "checkpoint" | "refine" | "ceiling-discovery" | "ceiling-replies" | "master-screen" | "master-refine" | "master-endgame" | "solo-bingo" | "solo-points" | "solo-follow-up";
+  phase: "exact" | "screen" | "screen-replies" | "sample" | "follow-up" | "checkpoint" | "refine" | "ceiling-discovery" | "ceiling-replies" | "master-screen" | "master-refine" | "master-endgame" | "solo-bingo" | "solo-points" | "solo-follow-up" | "premium-screen" | "premium-refine";
   done: number;
   total: number;
 };
@@ -49,7 +49,7 @@ export type HunterSummary = {
   ceilings?: BingoCeilingResult[];
 };
 
-type BingoSimulationStyle = Exclude<SimulatedStyle, "master" | SoloSimulatedStyle>;
+type BingoSimulationStyle = Exclude<SimulatedStyle, "master" | "premium-lookahead" | SoloSimulatedStyle>;
 
 export const BINGO_HUNTER_SLICE_MS = 10_000;
 const SCREEN_DEALS = 48;

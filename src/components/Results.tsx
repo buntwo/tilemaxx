@@ -1,4 +1,4 @@
-import { OPPONENT_SIMULATED_STYLES, SOLO_SIMULATED_STYLES, SIMULATED_STYLE_LABELS, isSimulatedStyle } from "../../shared/simulated-styles";
+import { SIMULATED_STYLE_LABELS, isSimulatedStyle, simulatedStylesFor } from "../../shared/simulated-styles";
 import { useBingoHunter } from "../useBingoHunter";
 import type { HunterProgress } from "../parallel-bingo-hunter";
 import type { RunBingoHunter } from "../useSolver";
@@ -141,6 +141,8 @@ const hunterStageLabels: Record<HunterProgress["phase"], string> = {
   "solo-bingo": "Checking next-turn bingos",
   "solo-points": "Checking the next turn",
   "solo-follow-up": "Checking the second future turn",
+  "premium-screen": "Comparing scores and premium setups",
+  "premium-refine": "Checking more tile draws",
 };
 
 function formatOdds(chance: number, exact: boolean) {
@@ -1115,7 +1117,7 @@ export default function Results({
         {PLAYER_PROFILES.map((profile) => (
           <option key={profile} value={profile}>{PLAYER_PROFILE_LABELS[profile]}</option>
         ))}
-        {runBingoHunter && (analysisGame.solo ? SOLO_SIMULATED_STYLES : OPPONENT_SIMULATED_STYLES).map(style => (
+        {runBingoHunter && simulatedStylesFor(!!analysisGame.solo).map(style => (
           <option key={style} value={style}>{SIMULATED_STYLE_LABELS[style]}</option>
         ))}
       </select>
@@ -1530,7 +1532,9 @@ export default function Results({
                         ? "Rank by points now plus expected points over your next two turns."
                         : bingoStyle === "triple-threat"
                           ? "Take a bingo when available, then weigh points now, the next-turn bingo chance, and open triple-word lanes."
-                          : bingoStyle === "master"
+                          : bingoStyle === "premium-lookahead"
+                            ? "Rank by the expected score of your best single play over the next few turns, including this play."
+                            : bingoStyle === "master"
                             ? masterIdleStatus
                             : "Rank moves by weighted play points now and expected bingo points after the reply. Bingos count in full.")}</p>
               {hunterAction ?? ((!autoMaster || hunter.current?.error || hunter.current?.canceled) && (

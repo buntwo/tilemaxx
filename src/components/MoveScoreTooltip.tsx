@@ -30,6 +30,37 @@ type UtilityDetails = {
 };
 
 function UtilityBreakdown({ profile, utility, checksDefense }: UtilityDetails) {
+  if ("kind" in utility && utility.kind === "premium-lookahead") {
+    const labels = ["Expected points next turn", "Expected points two turns ahead", "Expected points three turns ahead"];
+    return (
+      <div className="score-breakdown-content">
+        <div>Premium Lookahead · Rank {utility.rank}</div>
+        <ul>
+          <li className="score-breakdown-line"><span>Play points now</span><span>{utility.score}</span></li>
+          {utility.future.map((value, index) => (
+            <li className="score-breakdown-line" key={labels[index]}>
+              <span>{labels[index]}</span><span>{formatUtility(value)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="score-breakdown-line score-breakdown-total">
+          <strong>Expected best play over {utility.future.length + 1} turns</strong>
+          <strong>{formatUtility(utility.total)}</strong>
+        </div>
+        <div className="score-breakdown-line">
+          <span>Highest play found</span><span>{utility.highest}</span>
+        </div>
+        {utility.opponentPoints !== undefined && (
+          <div className="score-breakdown-line">
+            <span>Expected opponent points</span><span className={scoreTone(-utility.opponentPoints)}>{formatUtility(utility.opponentPoints)}</span>
+          </div>
+        )}
+        <div className="move-score-adjustment">
+          {utility.exact ? "All possible tile deals" : `${utility.samples} shared tile deals`}
+        </div>
+      </div>
+    );
+  }
   if ("kind" in utility && utility.kind !== "master") {
     const bingo = utility.kind !== "solo-points";
     return (

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { isSimulatedStyle, isSoloSimulatedStyle } from "../shared/simulated-styles";
+import { isSimulatedStyle, supportsSimulatedStyle } from "../shared/simulated-styles";
 import type { MoveStyle } from "../shared/move-results";
 import { PLAYER_PROFILES, type PlayerProfile } from "../shared/player-profiles";
 
@@ -13,7 +13,7 @@ export function useGamePlayingStyle(gameId?: string, solo = false) {
     try {
       const value = localStorage.getItem(key) ?? undefined;
       return isSimulatedStyle(value)
-        ? (isSoloSimulatedStyle(value) === solo ? value : undefined)
+        ? (supportsSimulatedStyle(value, solo) ? value : undefined)
         : PLAYER_PROFILES.find((profile) => profile === value);
     } catch {
       return undefined;
@@ -21,7 +21,7 @@ export function useGamePlayingStyle(gameId?: string, solo = false) {
   }, [key, solo]);
 
   function select(style?: MoveStyle) {
-    if (!gameId || !key || (isSimulatedStyle(style) && isSoloSimulatedStyle(style) !== solo)) return;
+    if (!gameId || !key || (isSimulatedStyle(style) && !supportsSimulatedStyle(style, solo))) return;
     setSelections((current) => new Map(current).set(gameId, style));
     try {
       if (style) localStorage.setItem(key, style);

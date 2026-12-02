@@ -8,6 +8,7 @@ import { usesLearnerPolicy, type PlayerProfile, type ProfileUtility, type Ranked
 import type { MasterUtility } from "./master-evaluation";
 import type { PlayerExchangeAdvice } from "./player-exchange";
 import type { RankedSoloMove, SoloStyleUtility } from "./solo-styles";
+import type { PremiumLookaheadUtility } from "./premium-lookahead";
 import type { HunterUtility, RankedHunterMove } from "./bingo-hunter";
 import { compileMoveWordFilter } from "./move-word-filter";
 import { styleCandidate, type StyleCandidate } from "./style-explanation";
@@ -97,8 +98,8 @@ export function profileQueryKey({
   return JSON.stringify([profile, profileBagSize, profileSeed, profileSample, profileScorelessTurns, profileScoreSpread]);
 }
 
-type RankedMove = RankedProfileMove | RankedHunterMove | RankedSoloMove | { move: Move; utility: MasterUtility };
-export type MoveUtility = (ProfileUtility | HunterUtility | MasterUtility | SoloStyleUtility) & { rank: number };
+type RankedMove = RankedProfileMove | RankedHunterMove | RankedSoloMove | { move: Move; utility: MasterUtility | PremiumLookaheadUtility };
+export type MoveUtility = (ProfileUtility | HunterUtility | MasterUtility | SoloStyleUtility | PremiumLookaheadUtility) & { rank: number };
 type StyleExchange = { rack: string; advice?: PlayerExchangeAdvice };
 
 export interface MovePage {

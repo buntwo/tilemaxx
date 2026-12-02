@@ -48,6 +48,8 @@ function explain(explanation: StyleExplanation, word: (candidate: StyleCandidate
 
   const other = alternative.evaluation;
   const sacrifice = alternative.move.score - played.move.score;
+  if (explanation.style === "premium-lookahead" && evaluation.total !== undefined && other.total !== undefined)
+    return <>{word(played)} had an expected best play of {points(evaluation.total)}, compared with {points(other.total)} after {word(alternative)}.</>;
   const reply = evaluation.modeledReply;
   const otherReply = other.modeledReply;
   const gains: string[] = [];
@@ -98,7 +100,7 @@ function FactorValue({ label, value }: { label: string; value: number }) {
   const weight = label === "Visibility weight" || label === "Appeal multiplier";
   const unit = label === "Next-turn bingo chance" ? "%" : "";
   const prefix = label === "Appeal multiplier" ? "×" : "";
-  return <dd className={weight ? undefined : scoreTone(value)}>{prefix}{weight ? formatStyleWeight(value) : formatUtility(value)}{unit}</dd>;
+  return <dd className={weight ? undefined : scoreTone(label === "Modeled opponent points" ? -value : value)}>{prefix}{weight ? formatStyleWeight(value) : formatUtility(value)}{unit}</dd>;
 }
 
 function StyleBreakdown({ evaluation, exchangeEdge, word }: { evaluation?: StyleEvaluation; exchangeEdge?: number; word?: string }) {
@@ -123,7 +125,7 @@ function StyleBreakdown({ evaluation, exchangeEdge, word }: { evaluation?: Style
         )}
         {evaluation?.total !== undefined && (
           <div className="replay-style-total">
-            <dt>{evaluation.factors["Visibility weight"] !== undefined ? "Appeal points" : "Utility"}</dt>
+            <dt>{evaluation.factors["Highest play found"] !== undefined ? "Expected best play" : evaluation.factors["Visibility weight"] !== undefined ? "Appeal points" : "Utility"}</dt>
             <dd className={scoreTone(evaluation.total)}>{formatUtility(evaluation.total)}</dd>
           </div>
         )}

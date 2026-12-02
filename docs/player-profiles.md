@@ -36,6 +36,18 @@ candidates and count every possible draw order with up to two tiles in the bag.
 Use **Utility breakdown** for an individual recommendation.
 If the search pauses, **Run another 10 seconds** continues it.
 
+## Premium Lookahead
+
+In solo and two-player games, choose **Premium Lookahead** under **Playing style**
+and select **Run Premium Lookahead**. It compares high-scoring plays, plays with
+different rack leaves, and placements that open a lane through multiple unused
+premium squares. It uses the premiums and tile values on the current board.
+
+For each sampled tile deal, it records your highest single-play score over the
+current turn and your next two turns. In two-player games it simulates intervening
+replies. The ranking averages those peaks across deals. The **Utility breakdown**
+also shows the highest single play the simulations found.
+
 ## Bingo Mercenary
 
 Choose **Bingo Mercenary** in Possible moves and select **Run Bingo Mercenary** for the current position. While Bingo Mercenary stays selected, a new **Find moves** search in the same game starts it automatically. The progress counter shows the stage number followed by the number of moves checked. Utility adds 75% of the current score for an ordinary play or the full score for a bingo, plus the average score of the best legal bingo on the following turn. The current score already includes any bingo bonus. Each future turn without a bingo contributes zero. Each run has a 10-second budget. **Run another 10 seconds** resumes the same search, keeping completed deals and any provisional rankings.

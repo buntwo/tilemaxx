@@ -54,8 +54,10 @@ import {
 import {
   isSimulatedStyle,
   isSoloSimulatedStyle,
+  supportsSimulatedStyle,
 } from "../shared/simulated-styles";
 import { createSoloStyleSearch } from "../shared/solo-styles";
+import { createPremiumLookaheadSearch } from "../shared/premium-lookahead";
 import {
   inspectBoard,
   SearchLimitError,
@@ -358,13 +360,15 @@ export async function analyzePosition(
         index.setProfile(profileQuery, ranking.considered ?? []);
       }
     } else if (style) {
-      if (isSoloSimulatedStyle(style) !== !!solo)
+      if (!supportsSimulatedStyle(style, !!solo))
         throw new ApiError(
           422,
           "This playing style is unavailable for this game.",
         );
-      if (isSoloSimulatedStyle(style)) {
-        const search = createSoloStyleSearch(lexicon, settings, moves, style);
+      if (style === "premium-lookahead" || isSoloSimulatedStyle(style)) {
+        const search = style === "premium-lookahead"
+          ? createPremiumLookaheadSearch(lexicon, { ...settings, solo }, moves)
+          : createSoloStyleSearch(lexicon, settings, moves, style);
         const deadline = performance.now() + budgetMs;
         let done = false;
         while (!done && performance.now() < deadline)

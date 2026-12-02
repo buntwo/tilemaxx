@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Lexicon } from "../shared/lexicon";
+import { emptyBoard, type BoardTemplate, type Premium } from "../shared/model";
+import { createPremiumSetupScorer } from "../shared/premium-lookahead-lanes";
+import { createPremiumLookaheadSearch, PREMIUM_LOOKAHEAD } from "../shared/premium-lookahead";
+import { PRESETS } from "../shared/presets";
+import { solvePosition } from "../shared/solver";
+import { TILE_SYMBOLS } from "../shared/tile-pool";
+
+function fixture(opponent = "") {
+  const preset = PRESETS[0];
+  const template: BoardTemplate = {
+    ...preset, rackSize: 2, bingo: 0,
+    premiums: preset.premiums.map<Premium>(() => ""),
+    tileCounts: Object.fromEntries(TILE_SYMBOLS.map((tile) =>
+      [tile, [..."ABCDE" + opponent].filter((letter) => letter === tile).length])),
+  };
+  template.premiums[template.start + 2] = "TL";
+  template.premiums[template.start + 3] = "TW";
+  const board = emptyBoard(template.size);
+  board[template.start] = "A";
+  return { board, rack: "BC", template, scorelessTurns: 0, bagSize: 2, solo: !opponent };
+}
+
+function finish(search: ReturnType<typeof createPremiumLookaheadSearch>) {
+  for (const _ of search.steps) { /* finish the search */ }
+  const result = search.result();
+  assert.equal(result.limited, false);
+  return result.ranked;
+}
+
+test("Premium Lookahead compares legal scores when a play preserves custom letter and word premiums", () => {
+  const position = fixture();
+  const lexicon = new Lexicon(["AB", "ABC", "ABCD", "ABCDE"]);
+  const moves = solvePosition(lexicon, position, position.template);
+  const setup = moves.find((move) => move.word === "AB" && move.direction === "across")!;
+  const cash = moves.find((move) => move.word === "ABC" && move.direction === "across")!;
+  const setupValue = createPremiumSetupScorer(position.board, position.template);
+  assert.ok(setupValue(setup) > setupValue(cash));
+
+  const ranked = finish(createPremiumLookaheadSearch(lexicon, position, moves));
+  assert.equal(ranked[0].move.id, setup.id);
+  assert.ok(ranked[0].move.score < cash.score);
+  assert.equal(ranked[0].utility.exact, true);
+  assert.equal(ranked[0].utility.samples, 2);
+  const { total, highest, future } = ranked[0].utility;
+  assert.deepEqual(future, [29, 20]);
+  assert.equal(highest, 45);
+  assert.equal(total, (45 + 30) / 2);
+  assert.equal(ranked[0].utility.opponentPoints, undefined);
+});
+
+test("Premium Lookahead models opponent points and keeps one entry for each placement", () => {
+  const position = fixture("XY");
+  const lexicon = new Lexicon(["AB", "ABC", "ABCD", "ABCDE", "AX", "BY", "BCX"]);
+  const moves = solvePosition(lexicon, position, position.template);
+  const search = createPremiumLookaheadSearch(lexicon, position, moves, { ...PREMIUM_LOOKAHEAD, turns: 4 });
+  const ranked = finish(search);
+  assert.ok(ranked.length > 1);
+  assert.equal(ranked[0].utility.future.length, 3);
+  assert.ok(ranked.some(({ utility }) => utility.opponentPoints! > 0));
+  assert.equal(new Set(ranked.map(({ move }) => move.id)).size, ranked.length);
+  assert.ok(ranked.every(({ utility }) => utility.exact && utility.samples === ranked[0].utility.samples));
+});
