@@ -17,6 +17,8 @@ import { readOfflineGame, removeOfflineGame } from "./offline-games";
 import { correctSuperLexulousCenter } from "../shared/game-scoring";
 import { carrySavedMoveVersions } from "../shared/move-server-versions";
 import { repairDraftPlayExplanations } from "../shared/style-explanation";
+import { builtInWordListDefaults } from "../shared/dictionaries";
+import { gameLanguages, type GameLanguage } from "../shared/presets";
 import {
   summarizeGame,
   type GameIndex,
@@ -463,6 +465,15 @@ export class GameStore {
           ({ id }) => !removed.has(id),
         );
       }
+      const earlierDefaults = before?.wordListDefaults ?? builtInWordListDefaults;
+      const localDefaults = this.snapshot.data?.wordListDefaults ?? builtInWordListDefaults;
+      if (localDefaults !== earlierDefaults) {
+        for (const language of gameLanguages) {
+          if (localDefaults[language] === earlierDefaults[language]) continue;
+          remote.wordListDefaults ??= { ...builtInWordListDefaults };
+          remote.wordListDefaults[language] = localDefaults[language];
+        }
+      }
       remote.profiles = remote.profiles.filter(
         (p) => !this.deletedProfiles.has(p.id),
       );
@@ -824,6 +835,23 @@ export class GameStore {
     this.persist();
     this.emit();
     return dictionary;
+  }
+  async setWordListDefault(language: GameLanguage, dictionaryId: string | null) {
+    const saved = await api<{ dictionaryId: string | null }>(
+      `/settings/word-list-defaults/${language}`,
+      "PUT",
+      { dictionaryId },
+    );
+    const data = this.snapshot.data!;
+    this.snapshot.data = {
+      ...data,
+      wordListDefaults: {
+        ...(data.wordListDefaults ?? builtInWordListDefaults),
+        [language]: saved.dictionaryId,
+      },
+    };
+    this.persist();
+    this.emit();
   }
   async deleteDictionary(id: string) {
     await api(`/dictionaries/${encodeURIComponent(id)}`, "DELETE", {});

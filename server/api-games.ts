@@ -18,6 +18,7 @@ import {
 import {
   archiveGame,
   emptyBoard,
+  gameWordLanguage,
   newGameFromSettings,
   redo,
   remember,
@@ -31,7 +32,7 @@ import {
   prepareOwnPlay,
   prepareOwnPlayRackCorrection,
 } from "../shared/own-play";
-import { boardLanguages, templateForLanguage } from "../shared/presets";
+import { boardLanguages, gameLanguages, templateForLanguage } from "../shared/presets";
 import {
   rackSlotsForMove,
   reorderRack,
@@ -173,7 +174,7 @@ export const newGameRequest = z.strictObject({
   ...details,
   name: nameSchema,
   dictionaryId: id.optional(),
-  language: z.enum(["en", "en-US", "en-GB", "fr", "it"]).optional(),
+  language: z.enum(gameLanguages).optional(),
   solo: z.boolean().default(false),
   firstPlayer: playerSchema.optional(),
   trackScores: z.boolean().default(true),
@@ -459,7 +460,7 @@ export function createGameCommands(store: Store) {
       firstPlayer,
       trackScores,
     } = request;
-    const { templates, dictionaries } = store.index();
+    const { templates, dictionaries, wordListDefaults } = store.index();
     const layout = templates.find(({ id }) => id === templateId);
     if (!layout || !store.hasProfile(profileId))
       throw new ApiError(422, "Unknown profile or board template.");
@@ -477,9 +478,8 @@ export function createGameCommands(store: Store) {
       request.dictionaryId ??
       defaultDictionary(
         dictionaries,
-        undefined,
-        template.rules,
-        selectedLanguage,
+        selectedLanguage ?? gameWordLanguage(template.rules),
+        wordListDefaults,
       )?.id;
     if (!dictionaryId || !dictionaries.some(({ id }) => id === dictionaryId))
       throw new ApiError(422, "Select an installed word list.");

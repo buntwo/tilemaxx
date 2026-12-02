@@ -1384,27 +1384,51 @@ test.each(["wordfeud", "crossplay"] as const)(
   },
 );
 
-test("a new game defaults to imported WOW24 even from another dictionary", async () => {
-  const user = await start();
-  const wow = {
-    id: "imported-wow",
-    name: "FINAL-WOW24-Full-Alphabetical",
-    count: 195383,
-    builtin: false,
-    description: "",
+test("Server settings saves shared word list defaults and handles a removed list", async () => {
+  const base = remote.dictionaries[0];
+  remote.dictionaries.push(
+    { ...base, id: "imported-wow", name: "FINAL-WOW24-Full-Alphabetical", builtin: false },
+    { ...base, id: "my-list", name: "My list", builtin: false },
+  );
+  const user = userEvent.setup();
+  const app = render(<App />);
+  const openNewGame = async () => {
+    await user.click(cell("New game"));
+    return within(screen.getByRole("dialog", { name: "New game" }));
   };
-  remote.dictionaries.push(wow);
-  await act(() => store.refresh());
-  await user.click(screen.getByRole("button", { name: "New game" }));
-  const dialog = screen.getByRole("dialog");
-  expect(
-    (
-      within(dialog).getByRole("combobox", {
-        name: "Word list",
-      }) as HTMLSelectElement
-    ).value,
-  ).toBe(wow.id);
+  const wordList = (dialog: ReturnType<typeof within>) =>
+    dialog.getByRole("combobox", { name: "Word list" }) as HTMLSelectElement;
+  await screen.findByRole("heading", { name: /First game/ });
+  let dialog = await openNewGame();
+  expect(wordList(dialog).value).toBe("test");
+  await user.click(dialog.getByRole("button", { name: "Close dialog" }));
+
+  await user.click(cell("Settings"));
+  const settings = within(screen.getByRole("dialog", { name: "Settings" }));
+  await user.click(settings.getByRole("tab", { name: "Server" }));
+  const defaults = within(settings.getByRole("group", { name: "Default word lists" }));
+  await user.selectOptions(defaults.getByRole("combobox", { name: "English" }), "my-list");
+  await waitFor(() => expect(remote.wordListDefaults?.en).toBe("my-list"));
+  await user.selectOptions(defaults.getByRole("combobox", { name: "US English" }), "");
+  await waitFor(() => expect(remote.wordListDefaults?.["en-US"]).toBeNull());
+  expect(JSON.parse(localStorage.getItem("tilemaxx:workspace-preferences")!)).not.toHaveProperty("wordListDefaults");
+  await user.click(settings.getByRole("button", { name: "Close dialog" }));
+
+  app.unmount();
+  render(<App />);
+  await screen.findByRole("heading", { name: /First game/ });
+  dialog = await openNewGame();
+  expect(wordList(dialog).value).toBe("my-list");
   expect(current().dictionaryId).toBe("test");
+  const layout = dialog.getByRole("combobox", { name: "Board layout" });
+  await user.selectOptions(layout, "lexulous");
+  expect(wordList(dialog).value).toBe("");
+  await user.selectOptions(layout, "scrabble");
+  expect(wordList(dialog).value).toBe("my-list");
+  remote.dictionaries = remote.dictionaries.filter(({ id }) => id !== "my-list");
+  await act(() => store.refresh());
+  expect(wordList(dialog).value).toBe("");
+  expect(dialog.getByRole("button", { name: "Create game" })).toHaveProperty("disabled", true);
 });
 
 test("the retired French Scrabble board opens as a saved game and stays out of New game", async () => {
@@ -1452,7 +1476,7 @@ test("a custom board using French Scrabble scoring still prompts for a French wo
   await user.selectOptions(layout, "custom-fr");
   expect(dictionary.value).toBe("");
   expect(create.disabled).toBe(true);
-  expect(dialog.getByText(/import Grammalecte under Word lists/i)).toBeTruthy();
+  expect(dialog.getByText(/set a French default under Settings/i)).toBeTruthy();
   await user.selectOptions(dictionary, "test");
   expect(create.disabled).toBe(false);
 });
@@ -1465,6 +1489,7 @@ test.each(["lexulous", "super-lexulous"])(
       { id: "grammalecte", name: "Grammalecte 7.7", count: 8, builtin: false, description: "" },
       { id: "morph-it", name: "italian_it_it_morphit", count: 8, builtin: false, description: "" },
     );
+    setWordListDefaults({ "en-GB": "csw", fr: "grammalecte", it: "morph-it" });
     const user = await start();
     await user.click(screen.getByRole("button", { name: "New game" }));
     const dialog = within(screen.getByRole("dialog", { name: "New game" }));
@@ -1496,11 +1521,12 @@ test.each(["lexulous", "super-lexulous"])(
   },
 );
 
-test("Wordfeud chooses a French list for its own tile set and allows an override", async () => {
+test("Wordfeud uses the configured French list and allows a per-game override", async () => {
   const imported = (id: string, name: string) => ({
     id, name, count: 8, builtin: false, description: "",
   });
-  remote.dictionaries.push(imported("lexulous-fr", "Lexulous French"));
+  remote.dictionaries.push(imported("my-french-list", "My list"));
+  setWordListDefaults({ fr: "my-french-list" });
   const user = await start();
   await user.click(screen.getByRole("button", { name: "New game" }));
   const dialog = within(screen.getByRole("dialog", { name: "New game" }));
@@ -1511,14 +1537,11 @@ test("Wordfeud chooses a French list for its own tile set and allows an override
   expect(picker.value).toBe("en");
   expect(dictionary.value).toBe("test");
   await user.selectOptions(picker, "fr");
-  expect(dictionary.value).toBe("");
+  expect(dictionary.value).toBe("my-french-list");
 
   remote.dictionaries.push(imported("grammalecte", "Grammalecte 7.7"));
   await act(() => store.refresh());
-  expect(dictionary.value).toBe("grammalecte");
-  remote.dictionaries.push(imported("wordfeud-fr", "Wordfeud Français"));
-  await act(() => store.refresh());
-  expect(dictionary.value).toBe("wordfeud-fr");
+  expect(dictionary.value).toBe("my-french-list");
   await user.selectOptions(layout, "lexulous");
   expect(dialog.getByRole<HTMLSelectElement>("combobox", { name: "Language" }).value).toBe("en-US");
   await user.selectOptions(layout, "wordfeud");
@@ -1674,6 +1697,7 @@ test.each([
   remote.dictionaries.push({
     id: "grammalecte", name: "Grammalecte 7.7", count: 8, builtin: false, description: "",
   });
+  setWordListDefaults({ fr: "grammalecte" });
   const user = await start();
   await user.click(screen.getByRole("button", { name: "New game" }));
   const setup = within(screen.getByRole("dialog", { name: "New game" }));
@@ -2216,6 +2240,10 @@ test.each(["narrow", "wide"])("bingo odds controls in %s results and streaming i
   expect(checks[1].request.bagSize).toBe(request.bagSize + 1);
 });
 
+function setWordListDefaults(defaults: AppState["wordListDefaults"]) {
+  remote.wordListDefaults = { ...remote.wordListDefaults, ...defaults };
+}
+
 beforeEach(() => {
   shellWidth = 1200;
   vi.stubGlobal("matchMedia", () => ({
@@ -2230,6 +2258,7 @@ beforeEach(() => {
     profiles: [{ id: "p", name: "My profile" }],
     games: [game()],
     templates: structuredClone(PRESETS),
+    wordListDefaults: { en: "test", "en-US": "test" },
     dictionaries: [
       {
         id: "test",
@@ -2263,6 +2292,10 @@ beforeEach(() => {
       const body = options?.body ? JSON.parse(options.body as string) : null;
       if (url === "/api/state/index") {
         value = { ...remote, games: remote.games.map(summarizeGame) };
+      } else if (url.startsWith("/api/settings/word-list-defaults/") && options?.method === "PUT") {
+        const language = url.split("/").at(-1)!;
+        setWordListDefaults({ [language]: body.dictionaryId });
+        value = body;
       } else if (
         url.endsWith("/archive-and-start") &&
         options?.method === "POST"
@@ -6251,6 +6284,7 @@ test("Word list checker shows lookup progress and defines only words found in a 
     { ...base, id: "french-list", name: "Grammalecte 7.7", builtin: false },
     { ...base, id: "english-list", name: "CSW24", builtin: false },
   );
+  setWordListDefaults({ fr: "french-list", "en-GB": "english-list" });
   class CheckerWorker extends SolverWorker {
     postMessage(request: SolverRequest | WordListCheckRequest) {
       if (!("source" in request)) return super.postMessage(request);

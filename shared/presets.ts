@@ -6,14 +6,22 @@ import {
 } from "./model";
 import { getTileCounts } from "./tile-pool";
 
-export type GameLanguage = "en" | "en-US" | "en-GB" | "fr" | "it";
+export const gameLanguageLabels = {
+  en: "English",
+  "en-US": "US English",
+  "en-GB": "UK English",
+  fr: "French",
+  it: "Italian",
+} as const;
+export type GameLanguage = keyof typeof gameLanguageLabels;
+export const gameLanguages = Object.keys(gameLanguageLabels) as GameLanguage[];
 type LanguageOption = { id: GameLanguage; label: string; rules: Rules };
 
 const lexulousLanguages: readonly LanguageOption[] = [
-  { id: "en-US", label: "US English", rules: "lexulous" },
-  { id: "en-GB", label: "UK English", rules: "lexulous" },
-  { id: "fr", label: "French", rules: "lexulous-fr" },
-  { id: "it", label: "Italian", rules: "lexulous-it" },
+  { id: "en-US", label: gameLanguageLabels["en-US"], rules: "lexulous" },
+  { id: "en-GB", label: gameLanguageLabels["en-GB"], rules: "lexulous" },
+  { id: "fr", label: gameLanguageLabels.fr, rules: "lexulous-fr" },
+  { id: "it", label: gameLanguageLabels.it, rules: "lexulous-it" },
 ];
 
 export const boardLanguages: ReadonlyMap<string, readonly LanguageOption[]> =
@@ -23,8 +31,8 @@ export const boardLanguages: ReadonlyMap<string, readonly LanguageOption[]> =
     [
       "wordfeud",
       [
-        { id: "en", label: "English", rules: "wordfeud" },
-        { id: "fr", label: "French", rules: "wordfeud-fr" },
+        { id: "en", label: gameLanguageLabels.en, rules: "wordfeud" },
+        { id: "fr", label: gameLanguageLabels.fr, rules: "wordfeud-fr" },
       ],
     ],
   ]);

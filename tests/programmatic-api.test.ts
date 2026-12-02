@@ -273,6 +273,31 @@ test("an API layout import adds custom-premiums even when the other tag slots ar
   assert.equal(rejected.status, 422);
 });
 
+test("the API creates games using a saved server default or an explicit override", async (t) => {
+  const { endpoint, store } = await fixture(t);
+  const profile = store.createProfile("French game test");
+  const list = store.importDictionary("Wordfeud French", "ET\nKIWI\n");
+  const defaultList = store.importDictionary("Custom word list", "ET\nKIWI\n");
+  const input = { profileId: profile.id, name: "French game", templateId: "wordfeud", language: "fr" };
+  const setDefault = (dictionaryId: string | null) =>
+    endpoint("/settings/word-list-defaults/fr", { dictionaryId }, { method: "PUT" });
+
+  assert.equal((await endpoint("/games/new", input)).status, 422);
+  assert.equal((await setDefault("unknown")).status, 422);
+  assert.equal((await setDefault(defaultList.id)).status, 200);
+  assert.equal((await (await endpoint("/state/index")).json()).wordListDefaults.fr, defaultList.id);
+  const response = await endpoint("/games/new", input);
+  assert.equal(response.status, 201);
+  const saved: Game = await response.json();
+  assert.equal(saved.dictionaryId, defaultList.id);
+  assert.equal(saved.template.rules, "wordfeud-fr");
+  const override = await endpoint("/games/new", { ...input, dictionaryId: list.id });
+  assert.equal(override.status, 201);
+  assert.equal((await override.json()).dictionaryId, list.id);
+  assert.equal((await setDefault(null)).status, 200);
+  assert.equal((await endpoint("/games/new", input)).status, 422);
+});
+
 test("the API records passes and exchanges and undoes them with the original rack", async (t) => {
   const { endpoint, store } = await fixture(t);
   const profile = store.createProfile("Turn recording test");

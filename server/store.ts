@@ -38,13 +38,15 @@ import {
   backfillGameResult,
   correctSuperLexulousCenter,
 } from "../shared/game-scoring";
-import { PRESETS } from "../shared/presets";
+import { PRESETS, type GameLanguage } from "../shared/presets";
 import { tagCustomPremiums } from "../shared/screenshot";
 import { parseWords } from "../shared/lexicon";
 import {
+  builtInWordListDefaults,
   defaultDictionary,
   grammalecteDownloadName,
   isGrammalecte,
+  type WordListDefaults,
 } from "../shared/dictionaries";
 import { type z } from "zod";
 import { type screenshotExampleSchema } from "./validation";
@@ -90,7 +92,8 @@ export function createStore(directory: string, root: string) {
       BEGIN DELETE FROM game_summaries WHERE id=OLD.id; END;
     CREATE TABLE IF NOT EXISTS profile_game_order (profile_id TEXT PRIMARY KEY,game_ids TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS templates (id TEXT PRIMARY KEY,data TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS dictionaries (id TEXT PRIMARY KEY,data TEXT NOT NULL,file TEXT NOT NULL);`);
+    CREATE TABLE IF NOT EXISTS dictionaries (id TEXT PRIMARY KEY,data TEXT NOT NULL,file TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS word_list_defaults (language TEXT PRIMARY KEY,dictionary_id TEXT);`);
   function registerDictionary(
     id: string,
     name: string,
@@ -245,6 +248,11 @@ export function createStore(directory: string, root: string) {
       .prepare("SELECT data FROM dictionaries")
       .all()
       .map((row) => JSON.parse(row.data as string) as Dictionary);
+  const wordListDefaults = (): WordListDefaults => ({
+    ...builtInWordListDefaults,
+    ...Object.fromEntries(db.prepare("SELECT language,dictionary_id FROM word_list_defaults").all()
+      .map(({ language, dictionary_id }) => [language as string, dictionary_id])),
+  });
   const getGame = (id: string) => {
     const row = db.prepare("SELECT data FROM games WHERE id=?").get(id);
     return row ? (JSON.parse(row.data as string) as Game) : undefined;
@@ -277,6 +285,7 @@ export function createStore(directory: string, root: string) {
         .map((row) => JSON.parse(row.data as string) as BoardTemplate),
     ],
     dictionaries: dictionaries(),
+    wordListDefaults: wordListDefaults(),
   });
   function insertGame(
     input: Omit<Game, "id" | "revision" | "updatedAt">,
@@ -350,7 +359,7 @@ export function createStore(directory: string, root: string) {
         profileId: id,
         name: "First game",
         template: PRESETS[0],
-        dictionaryId: defaultDictionary(dictionaries())?.id || "wordnik",
+        dictionaryId: defaultDictionary(dictionaries(), "en")?.id ?? "wordnik",
         board: emptyBoard(15),
         rack: "",
         past: [],
@@ -487,6 +496,15 @@ export function createStore(directory: string, root: string) {
     createGame,
     createGameOnce,
     dictionaries,
+    setWordListDefault(language: GameLanguage, dictionaryId: string | null) {
+      return transaction(() => {
+        if (dictionaryId !== null && !dictionaryFile(dictionaryId)) return false;
+        db.prepare(`INSERT INTO word_list_defaults VALUES (?, ?)
+          ON CONFLICT(language) DO UPDATE SET dictionary_id=excluded.dictionary_id`)
+          .run(language, dictionaryId);
+        return true;
+      });
+    },
     hasProfile(id: string) {
       return !!db.prepare("SELECT 1 FROM profiles WHERE id=?").get(id);
     },
@@ -660,6 +678,7 @@ export function createStore(directory: string, root: string) {
             staged = { from: path, to: next };
           }
           db.prepare("DELETE FROM dictionaries WHERE id=?").run(id);
+          db.prepare("UPDATE word_list_defaults SET dictionary_id=NULL WHERE dictionary_id=?").run(id);
           return { status: "deleted" } as const;
         });
       } catch (error) {

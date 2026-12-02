@@ -68,6 +68,7 @@ test.each([false, true])("New game stages a screenshot before saving (layout onl
   const user = userEvent.setup();
   render(<NewGameDialog profileId="profile" profileName="Example" templates={[template, small]}
     dictionaries={[{ id: "words", name: "Example words", count: 1, description: "", builtin: false }]}
+    wordListDefaults={{ en: "words" }}
     opponentSuggestions={[]} phoneLayout={false} online onCreate={onCreate} onClose={vi.fn()} />);
   const form = within(screen.getByRole("dialog", { name: "New game" }));
   const opponent = form.getByRole("combobox", { name: "Opponent" });

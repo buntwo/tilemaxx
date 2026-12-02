@@ -1,8 +1,9 @@
 import { useId, useRef, useState } from "react";
 import { ArrowRight, ImagePlus } from "lucide-react";
-import { defaultDictionary } from "../../shared/dictionaries";
+import { defaultDictionary, type WordListDefaults } from "../../shared/dictionaries";
 import {
   emptyBoard,
+  gameWordLanguage,
   type BoardTemplate,
   type Dictionary,
   type Game,
@@ -11,6 +12,7 @@ import {
 } from "../../shared/model";
 import {
   boardLanguages,
+  gameLanguageLabels,
   templateForLanguage,
   type GameLanguage,
 } from "../../shared/presets";
@@ -19,14 +21,6 @@ import { importBoard } from "../../shared/screenshot";
 import { FirstPlayerSelect, GameDetailFields, readGameDetails } from "./GameDetails";
 import Modal from "./Modal";
 import ScreenshotImport from "./ScreenshotImport";
-
-const wordListsByLanguage: Record<GameLanguage, string> = {
-  en: "an English word list",
-  "en-US": "a US English word list",
-  "en-GB": "a UK English word list",
-  fr: "Grammalecte or a French word list",
-  it: "an Italian word list",
-};
 
 type NewGameInput = Omit<Game, "id" | "revision" | "updatedAt">;
 type ScreenshotDraft = { board: Game["board"]; premiums?: Premium[]; layoutOnly?: boolean; at: string };
@@ -48,7 +42,7 @@ export default function NewGameDialog({
   profileName,
   templates,
   dictionaries,
-  currentDictionaryId,
+  wordListDefaults,
   opponentSuggestions,
   phoneLayout,
   online,
@@ -59,7 +53,7 @@ export default function NewGameDialog({
   profileName?: string;
   templates: readonly BoardTemplate[];
   dictionaries: readonly Dictionary[];
-  currentDictionaryId?: string;
+  wordListDefaults: Readonly<WordListDefaults>;
   opponentSuggestions: readonly string[];
   phoneLayout: boolean;
   online: boolean;
@@ -93,22 +87,11 @@ export default function NewGameDialog({
     boardLayout && language
       ? templateForLanguage(boardLayout, language)
       : boardLayout;
-  const french =
-    template?.rules === "scrabble-fr" || template?.rules === "wordfeud-fr";
+  const wordListLanguage = language ?? (template ? gameWordLanguage(template.rules) : "en");
   const dictionaryGroup = language
     ? `${templateId}:${language}`
-    : french
-      ? template.rules
-      : "other";
-  const preferred = defaultDictionary(
-    dictionaries,
-    currentDictionaryId,
-    template?.rules,
-    language,
-  );
-  const missingWordList =
-    !preferred &&
-    (language ? wordListsByLanguage[language] : french && "Grammalecte");
+    : wordListLanguage;
+  const preferred = defaultDictionary(dictionaries, wordListLanguage, wordListDefaults);
   const chosen = dictionaryChoices[dictionaryGroup];
   const dictionaryId =
     dictionaries.find(({ id }) => id === chosen)?.id ?? preferred?.id ?? "";
@@ -257,7 +240,7 @@ export default function NewGameDialog({
               <select
                 aria-labelledby={dictionaryLabelId}
                 aria-describedby={
-                  missingWordList ? dictionaryHelpId : undefined
+                  !dictionaryId ? dictionaryHelpId : undefined
                 }
                 required
                 value={dictionaryId}
@@ -280,10 +263,9 @@ export default function NewGameDialog({
                   </option>
                 ))}
               </select>
-              {missingWordList && (
+              {!dictionaryId && (
                 <small id={dictionaryHelpId} className="muted">
-                  Import {missingWordList} under Word lists, or choose an
-                  installed list for this game.
+                  Choose a list for this game or set a {gameLanguageLabels[wordListLanguage]} default under Settings → Server.
                 </small>
               )}
             </label>

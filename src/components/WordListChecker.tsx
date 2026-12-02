@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { CircleCheck, CircleX, Upload } from "lucide-react";
 import { definitionTileKey } from "../../shared/definitions";
-import { dictionaryDefinitionLanguage } from "../../shared/dictionaries";
+import { dictionaryDefinitionLanguage, type WordListDefaults } from "../../shared/dictionaries";
 import type { Dictionary } from "../../shared/model";
 import type {
   WordListCheckReply,
@@ -19,11 +19,13 @@ type Check = {
 
 export default function WordListChecker({
   dictionaries,
+  wordListDefaults,
   selectedId,
   onSelectList,
   onClose,
 }: {
   dictionaries: Dictionary[];
+  wordListDefaults: Readonly<WordListDefaults>;
   selectedId?: string;
   onSelectList: (id: string) => void;
   onClose: () => void;
@@ -43,7 +45,7 @@ export default function WordListChecker({
   const listName = local?.name ?? dictionary?.name;
   const current = check?.source === source ? check : undefined;
   const result = current?.result;
-  const language = !local && dictionary ? dictionaryDefinitionLanguage(dictionary) : undefined;
+  const language = !local && dictionary ? dictionaryDefinitionLanguage(dictionary.id, wordListDefaults) : undefined;
   const definitionWords = useMemo(() => {
     if (current?.result === "found") return [{ word: current.word }];
   }, [current]);

@@ -21,7 +21,7 @@ import { type GameIndex, summarizeGame } from "../shared/game-index";
 import { templateForLanguage, PRESETS } from "../shared/presets";
 import { defaultDictionary } from "../shared/dictionaries";
 
-test("a manual Grammalecte import is recognized and keeps its identity after restart", () => {
+test("word list defaults persist across restart and clear when an assigned list is removed", () => {
   const dir = mkdtempSync(join(tmpdir(), "tilemaxx-grammalecte-"));
   let store = createStore(dir, process.cwd());
   try {
@@ -29,11 +29,20 @@ test("a manual Grammalecte import is recognized and keeps its identity after res
     assert.equal(french.name, "Grammalecte 7.7");
     assert.equal(french.builtin, false);
     assert.equal(french.count, 2);
+    assert.equal(store.index().wordListDefaults?.fr, undefined);
+    assert.equal(store.setWordListDefault("fr", french.id), true);
+    assert.equal(store.setWordListDefault("en-GB", french.id), true);
+    assert.equal(store.setWordListDefault("en-US", null), true);
     store.db.close();
     store = createStore(dir, process.cwd());
-    assert.deepEqual(defaultDictionary(store.dictionaries(), undefined, "scrabble-fr"), french);
-    assert.equal(defaultDictionary(store.dictionaries(), french.id)?.id, "wordnik");
+    const { dictionaries, wordListDefaults } = store.index();
+    assert.equal(defaultDictionary(dictionaries, "fr", wordListDefaults)?.id, french.id);
+    assert.equal(defaultDictionary(dictionaries, "en-US", wordListDefaults), undefined);
+    assert.equal(defaultDictionary(dictionaries, "en", wordListDefaults)?.id, "wordnik");
     assert.equal(store.dictionaryText(french.id), "ETE\nKIWI\n");
+    assert.equal(store.deleteDictionary(french.id).status, "deleted");
+    assert.equal(store.index().wordListDefaults?.fr, null);
+    assert.equal(store.index().wordListDefaults?.["en-GB"], null);
   } finally {
     store.db.close();
     rmSync(dir, { recursive: true, force: true });

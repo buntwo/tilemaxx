@@ -56,10 +56,10 @@ are additionally checked at runtime.
 
 | Request | Purpose |
 | --- | --- |
-| `GET /state/index` | Get profiles, templates, word lists, and compact game summaries, including game tags, active-game turn status and move number when known, and archived move counts with a history-completeness flag. |
+| `GET /state/index` | Get profiles, templates, word lists, server word list defaults, and compact game summaries, including game tags, active-game turn status and move number when known, and archived move counts with a history-completeness flag. |
 | `GET /state` | Get the workspace with every full game. Prefer the index for polling. |
 | `GET /games/:id` | Read a full game, including its current revision, position and history. |
-| `POST /games/new` | Create a game with `profileId`, `templateId`, and `name`. Optional fields include `dictionaryId`, `language`, `solo`, `trackScores`, `platform`, `startedOn`, `notes`, and `firstPlayer` (`you` or `opponent`). |
+| `POST /games/new` | Create a game with `profileId`, `templateId`, and `name`. Optional fields include `dictionaryId`, `language`, `solo`, `trackScores`, `platform`, `startedOn`, `notes`, and `firstPlayer` (`you` or `opponent`). Omit `dictionaryId` to use the server default for the selected language. Supply an installed `dictionaryId` if the language has no default. |
 | `POST /games` | Create from a full game snapshot. The server assigns its ID and revision. |
 | `PUT /games/:id` | Replace a full game with the current revision. The game ID, owner profile and solo setting are fixed. |
 | `POST /games/:id/actions` | Apply a game command with revision checking. |
@@ -70,6 +70,7 @@ are additionally checked at runtime.
 | `POST /profiles` · `PUT /profiles/:id` · `DELETE /profiles/:id` | Create, rename or delete with `{"name":"…"}`. Deleting requires the current exact name and also deletes that profile's games. |
 | `PUT /profiles/:id/game-order` | Set `{"gameIds":[…]}` to a permutation of the profile's active games. |
 | `POST /templates` · `PUT /templates/:id` · `DELETE /templates/:id` | Manage custom board templates. A new template receives a server-generated ID. |
+| `PUT /settings/word-list-defaults/:language` | Set the server default for `en`, `en-US`, `en-GB`, `fr`, or `it`. Send `{"dictionaryId":"installed-id"}` or `{"dictionaryId":null}` to clear it. |
 | `GET /dictionaries/:id` · `POST /dictionaries` · `DELETE /dictionaries/:id` | Download plain text, import `{"name":"…","text":"…"}`, or remove an unused custom word list. |
 | `POST /word-check` | Check up to 100 `words` against `dictionary: {"id":"…"}` or `dictionary: {"text":"…"}`. Inline lists are transient. |
 | `GET /definitions?language=en&word=CAT` | Look up English or French definitions, with up to two `word` parameters. |

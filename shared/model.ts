@@ -1,5 +1,6 @@
 import { rackAfterMove } from "./rack-entry";
 import type { StyleExplanation } from "./style-explanation";
+import type { WordListDefaults } from "./dictionaries";
 
 export type Premium = "" | "DL" | "TL" | "QL" | "DW" | "TW" | "QW";
 export const RULE_NAMES = {
@@ -323,6 +324,7 @@ export interface AppState {
   games: Game[];
   templates: BoardTemplate[];
   dictionaries: Dictionary[];
+  wordListDefaults?: WordListDefaults;
 }
 export interface Placement {
   index: number;

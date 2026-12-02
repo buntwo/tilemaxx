@@ -10,7 +10,7 @@ import {
   screenshotExampleSchema,
   templateSchema,
 } from "./validation";
-import { PRESETS } from "../shared/presets";
+import { gameLanguages, PRESETS } from "../shared/presets";
 import { createDebugRouter } from "./debug";
 import { apiAuthentication, type ApiCredentials } from "./api-auth";
 import { createProgrammaticRouter } from "./programmatic";
@@ -64,6 +64,15 @@ function createDataRouter(
   router.get("/state/index", (_req, res) =>
     res.json({ ...store.index(), version }),
   );
+  router.put("/settings/word-list-defaults/:language", (req, res) => {
+    const language = z.enum(gameLanguages).parse(req.params.language);
+    const { dictionaryId } = z.strictObject({
+      dictionaryId: z.string().min(1).max(100).nullable(),
+    }).parse(req.body);
+    if (!store.setWordListDefault(language, dictionaryId))
+      throw new ApiError(422, "Select an installed word list.");
+    res.json({ dictionaryId });
+  });
   router.post("/screenshot-examples", (req, res) => {
     const example = screenshotExampleSchema.parse(req.body);
     const header = Buffer.from(example.croppedPng.slice(0, 32), "base64");

@@ -1,6 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
+import { defaultDictionary, type WordListDefaults } from "../../shared/dictionaries";
+import type { Dictionary } from "../../shared/model";
+import { gameLanguageLabels, gameLanguages, type GameLanguage } from "../../shared/presets";
 import { computeWorkerLimit, isWorkerCount } from "../compute-workers";
+import { store } from "../store";
 import Modal from "./Modal";
 
 const storageKey = "tilemaxx:workspace-preferences";
@@ -76,6 +80,9 @@ export default function WorkspaceSettings({
   theme,
   onThemeChange,
   preferences,
+  dictionaries,
+  wordListDefaults,
+  online,
   concurrencyHint,
   workerLimit,
   onChange,
@@ -84,6 +91,9 @@ export default function WorkspaceSettings({
   theme: string;
   onThemeChange: (theme: string) => void;
   preferences: Preferences;
+  dictionaries: readonly Dictionary[];
+  wordListDefaults: Readonly<WordListDefaults>;
+  online: boolean;
   concurrencyHint: number | undefined;
   workerLimit: number;
   onChange: (preferences: Preferences) => void;
@@ -91,14 +101,39 @@ export default function WorkspaceSettings({
 }) {
   const availableWorkers = computeWorkerLimit(undefined, concurrencyHint);
   const [capDraft, setCapDraft] = useState<string>();
+  const [section, setSection] = useState<"Browser" | "Server">("Browser");
+  const tabsId = useId();
   const cap = Math.min(preferences.computeWorkerCap, availableWorkers);
   return (
     <Modal
       title="Settings"
-      subtitle="Applies to all games in this browser only."
       onClose={onClose}
     >
-      <div className="workspace-preference-list">
+      <div className="theme-switch" role="tablist" aria-label="Settings scope"
+        onKeyDown={(event) => {
+          const { key } = event;
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+          event.preventDefault();
+          const next = key === "Home" ? "Browser" : key === "End" ? "Server" :
+            section === "Browser" ? "Server" : "Browser";
+          setSection(next);
+          document.getElementById(`${tabsId}-${next}`)?.focus();
+        }}
+      >
+        {(["Browser", "Server"] as const).map((tab) => (
+          <button key={tab} id={`${tabsId}-${tab}`} type="button" role="tab"
+            aria-selected={section === tab} aria-controls={`${tabsId}-${tab}-panel`}
+            tabIndex={section === tab ? 0 : -1} className={section === tab ? "active" : ""}
+            onClick={() => setSection(tab)}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+      <div className="workspace-preference-list" role="tabpanel" id={`${tabsId}-Browser-panel`}
+        aria-labelledby={`${tabsId}-Browser`} hidden={section !== "Browser"}
+      >
+        <p className="small muted workspace-settings-scope">Applies to all games in this browser only.</p>
         <fieldset>
           <legend>Appearance</legend>
           <div className="theme-switch" role="group" aria-label="Color theme">
@@ -201,6 +236,55 @@ export default function WorkspaceSettings({
           </p>
         </fieldset>
       </div>
+      <div className="workspace-preference-list" role="tabpanel" id={`${tabsId}-Server-panel`}
+        aria-labelledby={`${tabsId}-Server`} hidden={section !== "Server"}
+      >
+        <p className="small muted workspace-settings-scope">Applies to all profiles and devices using this server.</p>
+        <ServerWordListSettings {...{ dictionaries, wordListDefaults, online }} />
+      </div>
     </Modal>
+  );
+}
+
+function ServerWordListSettings({ dictionaries, wordListDefaults, online }: {
+  dictionaries: readonly Dictionary[];
+  wordListDefaults: Readonly<WordListDefaults>;
+  online: boolean;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save(language: GameLanguage, dictionaryId: string | null) {
+    setSaving(true);
+    setError("");
+    try {
+      await store.setWordListDefault(language, dictionaryId);
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <fieldset className="workspace-word-list-defaults" disabled={!online || saving}>
+      <legend>Default word lists</legend>
+      <p className="small muted">Preselects the word list when you start a new game.</p>
+      {gameLanguages.map((language) => (
+        <label key={language}>
+          <span>{gameLanguageLabels[language]}</span>
+          <select
+            value={defaultDictionary(dictionaries, language, wordListDefaults)?.id ?? ""}
+            onChange={(event) => void save(language, event.currentTarget.value || null)}
+          >
+            <option value="">No default</option>
+            {dictionaries.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        </label>
+      ))}
+      {!online && <p className="small muted">Connect to the server to change word list defaults.</p>}
+      {saving && <p className="small muted" role="status">Saving…</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </fieldset>
   );
 }

@@ -83,6 +83,7 @@ import UiGuide from "./components/UiGuide";
 import WorkspaceSettings, {
   useWorkspacePreferences,
 } from "./components/WorkspaceSettings";
+import { builtInWordListDefaults } from "../shared/dictionaries";
 import { browserConcurrency, computeWorkerLimit } from "./compute-workers";
 import { ComputeWorkerLimit } from "./components/ComputeWorkerLimit";
 import Results from "./components/Results";
@@ -283,6 +284,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const rackRefill = useRef<{ position: string; from: Element | null } | null>(null);
   const state = useStore(),
     data = state.data;
+  const wordListDefaults = data?.wordListDefaults ?? builtInWordListDefaults;
   const { shell, narrowLayout, sidebarOverlay } = useWorkspaceLayout(!!data);
   const [preferredProfile] = useState(() => saved("tilewise:profile"));
   const [localDialog, setDialog] = useState<Dialog>(null),
@@ -1945,7 +1947,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           profileName={profile?.name}
           templates={data.templates}
           dictionaries={data.dictionaries}
-          currentDictionaryId={game?.dictionaryId}
+          wordListDefaults={wordListDefaults}
           opponentSuggestions={recentOpponentNames(data.games, profileId)}
           phoneLayout={narrowLayout}
           online={state.online}
@@ -2226,6 +2228,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       {dialog === "word-list-checker" && (
         <WordListChecker
           dictionaries={data.dictionaries}
+          wordListDefaults={wordListDefaults}
           selectedId={route.wordList ?? game?.dictionaryId}
           onSelectList={(wordList) => navigate({ ...route, wordList })}
           onClose={closeTool}
@@ -2247,6 +2250,9 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           theme={theme}
           onThemeChange={changeTheme}
           preferences={preferences}
+          dictionaries={data.dictionaries}
+          wordListDefaults={wordListDefaults}
+          online={state.online}
           concurrencyHint={concurrencyHint}
           workerLimit={workerLimit}
           onChange={setPreferences}
