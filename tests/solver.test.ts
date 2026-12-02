@@ -11,6 +11,7 @@ import {
   solvePositionWithBaseline,
 } from "../shared/solver";
 import { bestStrongReply } from "../shared/move-analysis";
+import { leaveValue } from "../shared/rack-leave";
 import { templateForLanguage, PRESETS } from "../shared/presets";
 import { scorePlacement } from "../shared/game-scoring";
 import {
@@ -852,6 +853,9 @@ test("direct replies preserve score-and-leave choices and ties on every preset",
             `${template.id} ${rack} ${rankLeave}`,
           );
         }
+        const value = (move: (typeof all)[number]) => move.score + leaveValue(move.leave);
+        const expected = [...all].sort((a, b) => value(b) - value(a)).slice(0, 5);
+        assert.deepEqual(solver.bestReplies(rack, 5), expected, `${template.id} ${rack}`);
       }
     }
   }

@@ -1533,7 +1533,7 @@ export default function Results({
                         : bingoStyle === "triple-threat"
                           ? "Take a bingo when available, then weigh points now, the next-turn bingo chance, and open triple-word lanes."
                           : bingoStyle === "premium-lookahead"
-                            ? "Rank by the expected score of your best single play over the next few turns, including this play."
+                            ? "Rank setups by the expected score of your best play over your next two turns."
                             : bingoStyle === "master"
                             ? masterIdleStatus
                             : "Rank moves by weighted play points now and expected bingo points after the reply. Bingos count in full.")}</p>

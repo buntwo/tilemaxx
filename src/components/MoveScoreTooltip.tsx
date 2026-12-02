@@ -44,11 +44,11 @@ function UtilityBreakdown({ profile, utility, checksDefense }: UtilityDetails) {
           ))}
         </ul>
         <div className="score-breakdown-line score-breakdown-total">
-          <strong>Expected best play over {utility.future.length + 1} turns</strong>
+          <strong>Expected best play over your next {utility.future.length} turns</strong>
           <strong>{formatUtility(utility.total)}</strong>
         </div>
         <div className="score-breakdown-line">
-          <span>Highest play found</span><span>{utility.highest}</span>
+          <span>Highest future play found</span><span>{utility.highest}</span>
         </div>
         {utility.opponentPoints !== undefined && (
           <div className="score-breakdown-line">

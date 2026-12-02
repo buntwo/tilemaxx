@@ -33,6 +33,7 @@ type Options = {
   unsorted?: boolean;
   requiredTiles?: string;
   rankLeave?: boolean;
+  replyCount?: number;
 };
 type SearchMode = "moves" | "score" | "score-and-bingo" | "reply";
 export const BIG_REPLY_SCORE = 40;
@@ -463,6 +464,8 @@ function prepareBoardSolver(
         )
       : rack.length;
     const moves: Move[] = [];
+    const replyCount = options.replyCount ?? 1;
+    const replyValues = replyCount > 1 ? [] as number[] : undefined;
     let bestScore = 0,
       scoreToBeat = replyOnly ? -Infinity : 0,
       hasBingo = false;
@@ -724,19 +727,19 @@ function prepareBoardSolver(
           return;
         }
         let leave: string | undefined;
+        let replyValue = score;
         if (replyOnly) {
-          let value = score;
           if (leaveCache) {
             let cached = leaveCache[leaveKey];
             if (Number.isNaN(cached)) {
               leave = remainingLeave(available, blanks);
               cached = leaveCache[leaveKey] = leaveValue(leave);
             }
-            value += cached;
+            replyValue += cached;
           }
           // Reply ties follow the same anchor traversal as the full move list.
-          if (value <= scoreToBeat) return;
-          scoreToBeat = value;
+          if (replyValue <= scoreToBeat) return;
+          if (!replyValues) scoreToBeat = replyValue;
         }
         const tiles: Placement[] = [];
         const keys: string[] = [];
@@ -764,8 +767,20 @@ function prepareBoardSolver(
           blanks: blankCount - blanks,
           crosses,
         };
-        if (replyOnly) moves[0] = move;
-        else moves.push(move);
+        if (!replyOnly) moves.push(move);
+        else if (!replyValues) moves[0] = move;
+        else {
+          const before = replyValues.findIndex((value) => value < replyValue);
+          const index = before < 0 ? replyValues.length : before;
+          replyValues.splice(index, 0, replyValue);
+          moves.splice(index, 0, move);
+          if (moves.length > replyCount) {
+            replyValues.pop();
+            moves.pop();
+          }
+          // The pruning threshold is the last accepted reply once the list is full.
+          if (moves.length === replyCount) scoreToBeat = replyValues[replyCount - 1];
+        }
       }
 
       function walk(
@@ -1116,6 +1131,8 @@ function prepareBoardSolver(
       run(rack, limits, options, "moves").moves,
     bestReply: (rack: string, rankLeave: boolean, limits: Limits = {}) =>
       run(rack, limits, { rankLeave }, "reply").moves[0] ?? null,
+    bestReplies: (rack: string, count: number, limits: Limits = {}) =>
+      run(rack, limits, { rankLeave: true, replyCount: count }, "reply").moves,
     bestBingoScore: (rack: string, limits: Limits = {}) =>
       run(rack, limits, { bingoOnly: true }, "score").bestScore,
     bestBingo: (rack: string, limits: Limits = {}) =>

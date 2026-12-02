@@ -795,8 +795,9 @@ test("Premium Lookahead returns a single-play estimate for head-to-head analysis
   const top = result.rows[0];
   assert.equal(top.utility.kind, "premium-lookahead");
   assert.equal(top.utility.opponentPoints >= 0, true);
-  assert.ok(top.utility.total >= top.score);
+  assert.ok(top.utility.total >= Math.max(...top.utility.future));
   assert.ok(top.utility.total <= top.utility.highest);
+  assert.ok(result.rows.some((row: { utility: { total: number }; score: number }) => row.utility.total < row.score));
   assert.equal(top.styleExplanation.style, "premium-lookahead");
-  assert.equal(top.styleExplanation.played.evaluation.factors["Highest play found"], top.utility.highest);
+  assert.equal(top.styleExplanation.played.evaluation.factors["Highest future play found"], top.utility.highest);
 });

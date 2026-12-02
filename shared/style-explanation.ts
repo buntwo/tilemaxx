@@ -8,7 +8,7 @@ export const STYLE_FACTORS = [
   "Premium lane risk", "Defense", "Going out", "Endgame lookahead",
   "Lookahead adjustment", "Expected opponent reply", "Expected follow-up",
   "Rack leave difference", "Final rack adjustments", "Expected bingo points next turn",
-  "Bingo lanes after reply", "Expected points two turns ahead", "Expected points three turns ahead", "Modeled opponent points", "Highest play found", "Next-turn bingo chance",
+  "Bingo lanes after reply", "Expected points two turns ahead", "Expected points three turns ahead", "Modeled opponent points", "Highest play found", "Highest future play found", "Next-turn bingo chance",
   "Highest bingo found", "Visibility weight", "Appeal multiplier", "Expected exchange edge",
 ] as const;
 
@@ -82,7 +82,7 @@ export function styleEvaluation(utility: MoveUtility): StyleEvaluation {
       factors: {
         "Play points now": score, "Expected follow-up": future[0],
         "Expected points two turns ahead": future[1], "Expected points three turns ahead": future[2],
-        "Modeled opponent points": opponentPoints, "Highest play found": highest,
+        "Modeled opponent points": opponentPoints, "Highest future play found": highest,
       },
     };
   } else if (utility.kind === "master") {

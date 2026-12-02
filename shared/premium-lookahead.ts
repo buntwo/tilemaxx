@@ -51,7 +51,7 @@ export type PremiumLookaheadProgress = {
   stage: number;
 };
 
-type Outcome = { own: number[]; opponent: number };
+type Outcome = { own: number[]; opponent: number; peak: number; highest: number };
 
 const byScore = (a: Move, b: Move) => b.score - a.score || a.id.localeCompare(b.id);
 const byLeave = (a: Move, b: Move) =>
@@ -87,7 +87,7 @@ function* shortlist(position: PremiumLookaheadPosition, moves: readonly Move[], 
 }
 
 const limits = { maxMs: 90 };
-const peakScore = (move: Move, outcome: Outcome) => Math.max(move.score, ...outcome.own);
+const FIRST_REPLY_COUNT = 5;
 
 export function createPremiumLookaheadSearch(
   lexicon: Lexicon,
@@ -116,80 +116,105 @@ export function createPremiumLookaheadSearch(
   }
   const factory = createSolverFactory(lexicon, template, true);
   const rule = endgameStreaks[rules];
+  const crossplay = !solo && rules === "crossplay";
   let ranked: RankedPremiumMove[] = [];
   let limited = false;
 
-  function* rollout(move: Move, after: ReturnType<typeof factory.place>, deal: BingoDeal): Generator<undefined, Outcome> {
-    let current = after;
-    let bag = deal.bag;
-    let remaining = bagSize;
-    const crossplay = !solo && rules === "crossplay";
-    let finalTurns = crossplay && bagSize === 0
-      ? position.opponentHasFinalTurn === false ? 1 : 2
+  function* rollout(move: Move, after: typeof board, deal: BingoDeal): Generator<undefined, Outcome> {
+    function refill(leave: string, cursor: number) {
+      const draw = Math.min(deal.bag.length - cursor, rackSize - leave.length);
+      return { rack: rackComposition(leave + deal.bag.slice(cursor, cursor + draw)), cursor: cursor + draw };
+    }
+
+    const start = refill(move.leave, 0);
+    const initialStreak = rule ? nextEndgameStreak(rule, position.scorelessTurns, move) : 0;
+    // Crossplay gives both sides one final turn after the draw that empties the bag.
+    const finalTurnsAfterSetup = crossplay && start.cursor === bagSize
+      ? bagSize > 0 ? 2 : position.opponentHasFinalTurn === false ? 0 : 1
       : undefined;
-    const finishTurn = () => {
-      if (finalTurns !== undefined) finalTurns--;
-      else if (crossplay && !remaining) finalTurns = 2;
+    const finished = (rack: string, cursor: number, streak: number, finalTurns?: number) =>
+      finalTurns === 0 || (!crossplay && cursor === bagSize && !rack) || (!!rule && streak >= rule.limit);
+    const result: Outcome = {
+      own: Array<number>(settings.turns - 1).fill(0), opponent: 0, peak: 0, highest: 0,
     };
-    const refill = (leave: string) => {
-      const draw = Math.min(bag.length, rackSize - leave.length);
-      const rack = rackComposition(leave + bag.slice(0, draw));
-      bag = bag.slice(draw);
-      remaining -= draw;
-      return rack;
-    };
-    let ownRack = refill(move.leave);
-    let opponentRack = deal.opponent;
-    let streak = rule ? nextEndgameStreak(rule, position.scorelessTurns, move) : 0;
-    let opponent = 0;
-    const own = Array<number>(settings.turns - 1).fill(0);
-    const finished = (rack: string) =>
-      finalTurns === 0 || (!crossplay && !remaining && !rack) || (!!rule && streak >= rule.limit);
-    finishTurn();
-    if (finished(ownRack)) return { own, opponent };
-    for (let turn = 0; turn < own.length; turn++) {
-      if (!solo) {
-        const reply = opponentRack ? factory(current).bestReply(opponentRack, true, limits) : null;
-        if (rule) streak = nextEndgameStreak(rule, streak, reply);
-        if (reply) {
-          opponent += reply.score;
-          opponentRack = refill(reply.leave);
-          current = factory.place(current, reply);
+    if (finished(start.rack, start.cursor, initialStreak, finalTurnsAfterSetup)) return result;
+
+    const firstReplies = !solo && deal.opponent
+      ? factory(after).bestReplies(deal.opponent, FIRST_REPLY_COUNT, limits)
+      : [];
+    const replies = firstReplies.length ? firstReplies : [null];
+    yield;
+
+    function* playLine(firstReply: Move | null) {
+      let current = after;
+      let { rack: ownRack, cursor } = start;
+      let opponentRack = deal.opponent;
+      let streak = initialStreak;
+      let finalTurns = finalTurnsAfterSetup;
+      let opponent = 0;
+      const own = Array<number>(settings.turns - 1).fill(0);
+      const finishTurn = () => {
+        if (finalTurns !== undefined) finalTurns--;
+        else if (crossplay && cursor === bagSize) finalTurns = 2;
+      };
+
+      for (let turn = 0; turn < own.length; turn++) {
+        if (!solo) {
+          const reply = turn === 0 ? firstReply
+            : opponentRack ? factory(current).bestReply(opponentRack, true, limits) : null;
+          if (rule) streak = nextEndgameStreak(rule, streak, reply);
+          if (reply) {
+            opponent += reply.score;
+            ({ rack: opponentRack, cursor } = refill(reply.leave, cursor));
+            current = factory.place(current, reply);
+          }
+          finishTurn();
+          yield;
+          if (finished(opponentRack, cursor, streak, finalTurns)) break;
+        }
+        if (turn === own.length - 1) {
+          own[turn] = ownRack ? factory(current).bestScore(ownRack, limits) : 0;
+          yield;
+          break;
+        }
+        const next = ownRack ? factory(current).bestReply(ownRack, false, limits) : null;
+        if (rule) streak = nextEndgameStreak(rule, streak, next);
+        if (next) {
+          own[turn] = next.score;
+          ({ rack: ownRack, cursor } = refill(next.leave, cursor));
+          current = factory.place(current, next);
         }
         finishTurn();
         yield;
-        if (finished(opponentRack)) break;
+        if (finished(ownRack, cursor, streak, finalTurns)) break;
       }
-      const last = turn === own.length - 1;
-      if (last) {
-        own[turn] = ownRack ? factory(current).bestScore(ownRack, limits) : 0;
-        yield;
-        break;
-      }
-      const next = ownRack ? factory(current).bestReply(ownRack, false, limits) : null;
-      if (rule) streak = nextEndgameStreak(rule, streak, next);
-      if (next) {
-        own[turn] = next.score;
-        ownRack = refill(next.leave);
-        current = factory.place(current, next);
-      }
-      finishTurn();
-      yield;
-      if (finished(ownRack)) break;
+      return { own, opponent };
     }
-    return { own, opponent };
+
+    // Each deal has the same weight regardless of how many first replies it offers.
+    for (const reply of replies) {
+      const { own, opponent } = yield* playLine(reply);
+      const peak = Math.max(...own);
+      result.peak += peak;
+      result.highest = Math.max(result.highest, peak);
+      result.opponent += opponent;
+      for (const [turn, score] of own.entries()) result.own[turn] += score;
+    }
+    result.own = result.own.map((score) => score / replies.length);
+    result.peak /= replies.length;
+    result.opponent /= replies.length;
+    return result;
   }
 
   function summarize(move: Move, outcomes: readonly Outcome[]): RankedPremiumMove {
     const future = Array<number>(settings.turns - 1).fill(0);
-    let opponent = 0, weight = 0, peaks = 0, highest = move.score;
+    let opponent = 0, weight = 0, peaks = 0, highest = 0;
     for (const [i, result] of outcomes.entries()) {
       const count = deals[i].weight ?? 1;
       weight += count;
       opponent += result.opponent * count;
-      const peak = peakScore(move, result);
-      peaks += peak * count;
-      highest = Math.max(peak, highest);
+      peaks += result.peak * count;
+      highest = Math.max(result.highest, highest);
       for (const [turn, score] of result.own.entries()) future[turn] += score * count;
     }
     const averages = future.map((points) => points / weight);
@@ -205,7 +230,7 @@ export function createPremiumLookaheadSearch(
   }
 
   const compare = (a: RankedPremiumMove, b: RankedPremiumMove) =>
-    b.utility.total - a.utility.total || byScore(a.move, b.move);
+    b.utility.total - a.utility.total || a.move.id.localeCompare(b.move.id);
 
   function* run(): Generator<PremiumLookaheadProgress | undefined> {
     if (!moves.length) return;

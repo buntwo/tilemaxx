@@ -43,10 +43,12 @@ and select **Run Premium Lookahead**. It compares high-scoring plays, plays with
 different rack leaves, and placements that open a lane through multiple unused
 premium squares. It uses the premiums and tile values on the current board.
 
-For each sampled tile deal, it records your highest single-play score over the
-current turn and your next two turns. In two-player games it simulates intervening
-replies. The ranking averages those peaks across deals. The **Utility breakdown**
-also shows the highest single play the simulations found.
+It ranks setup plays by the average of your highest single-play score across your
+next two turns after the setup. In two-player games, it gives equal weight to up
+to five first replies per tile deal and picks the strongest modeled reply on
+the second opponent turn. It ranks opponent replies by score plus rack leave.
+The **Utility breakdown** shows the setup score and the highest future play
+found. Choose **All moves** to see the highest scores available now.
 
 ## Bingo Mercenary
 

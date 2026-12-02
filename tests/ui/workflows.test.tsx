@@ -5313,8 +5313,8 @@ test("solo games show their playing styles and load each sampled utility breakdo
   await user.click((await screen.findAllByRole("button", { name: /^Utility breakdown for/ }))[0]);
   const premium = within(screen.getByRole("tooltip"));
   expect(premium.getByText("Premium Lookahead · Rank 1")).toBeTruthy();
-  expect(premium.getByText(/^Expected best play over/)).toBeTruthy();
-  expect(premium.getByText("Highest play found")).toBeTruthy();
+  expect(premium.getByText("Expected best play over your next 2 turns")).toBeTruthy();
+  expect(premium.getByText("Highest future play found")).toBeTruthy();
   expect(premium.queryByText("Expected opponent points")).toBeNull();
   expect(localStorage.getItem("tilemaxx:playing-style:g")).toBe("premium-lookahead");
 });

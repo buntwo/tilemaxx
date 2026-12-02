@@ -5,7 +5,7 @@ import { emptyBoard, type BoardTemplate, type Premium } from "../shared/model";
 import { createPremiumSetupScorer } from "../shared/premium-lookahead-lanes";
 import { createPremiumLookaheadSearch, PREMIUM_LOOKAHEAD } from "../shared/premium-lookahead";
 import { PRESETS } from "../shared/presets";
-import { solvePosition } from "../shared/solver";
+import { createSolverFactory, solvePosition } from "../shared/solver";
 import { TILE_SYMBOLS } from "../shared/tile-pool";
 
 function fixture(opponent = "") {
@@ -32,10 +32,13 @@ function finish(search: ReturnType<typeof createPremiumLookaheadSearch>) {
 
 test("Premium Lookahead compares legal scores when a play preserves custom letter and word premiums", () => {
   const position = fixture();
+  const { template } = position;
+  template.premiums[template.start + template.size] = "TL";
+  template.premiums[template.start + 2 * template.size] = "TW";
   const lexicon = new Lexicon(["AB", "ABC", "ABCD", "ABCDE"]);
   const moves = solvePosition(lexicon, position, position.template);
   const setup = moves.find((move) => move.word === "AB" && move.direction === "across")!;
-  const cash = moves.find((move) => move.word === "ABC" && move.direction === "across")!;
+  const [cash] = moves;
   const setupValue = createPremiumSetupScorer(position.board, position.template);
   assert.ok(setupValue(setup) > setupValue(cash));
 
@@ -48,6 +51,8 @@ test("Premium Lookahead compares legal scores when a play preserves custom lette
   assert.deepEqual(future, [29, 20]);
   assert.equal(highest, 45);
   assert.equal(total, (45 + 30) / 2);
+  assert.ok(cash.score > total);
+  assert.equal(ranked.find(({ move }) => move.id === cash.id)?.utility.total, 10);
   assert.equal(ranked[0].utility.opponentPoints, undefined);
 });
 
@@ -62,4 +67,21 @@ test("Premium Lookahead models opponent points and keeps one entry for each plac
   assert.ok(ranked.some(({ utility }) => utility.opponentPoints! > 0));
   assert.equal(new Set(ranked.map(({ move }) => move.id)).size, ranked.length);
   assert.ok(ranked.every(({ utility }) => utility.exact && utility.samples === ranked[0].utility.samples));
+});
+
+test("Premium Lookahead averages the future peak over the top five first replies", () => {
+  const position = { ...fixture("XY"), bagSize: 0 };
+  position.template.tileCounts!.D = 0;
+  position.template.tileCounts!.E = 0;
+  const lexicon = new Lexicon(["AB", "ABC", "AC", "AX", "AXY", "AY", "BX", "BY", "XY"]);
+  const moves = solvePosition(lexicon, position, position.template);
+  const setup = moves.find((move) => move.word === "AB" && move.direction === "across")!;
+  const factory = createSolverFactory(lexicon, position.template);
+  assert.ok(factory(factory.place(position.board, setup)).solve("XY").length > 5);
+  const [row] = finish(createPremiumLookaheadSearch(lexicon, position, [setup]));
+  // Four replies go out immediately. The fifth leaves a 13-point ABC for us.
+  assert.equal(row.utility.total, 13 / 5);
+  assert.equal(row.utility.highest, 13);
+  assert.deepEqual(row.utility.future, [13 / 5, 0]);
+  assert.equal(row.utility.samples, 1);
 });

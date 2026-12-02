@@ -48,8 +48,10 @@ function explain(explanation: StyleExplanation, word: (candidate: StyleCandidate
 
   const other = alternative.evaluation;
   const sacrifice = alternative.move.score - played.move.score;
-  if (explanation.style === "premium-lookahead" && evaluation.total !== undefined && other.total !== undefined)
-    return <>{word(played)} had an expected best play of {points(evaluation.total)}, compared with {points(other.total)} after {word(alternative)}.</>;
+  if (explanation.style === "premium-lookahead" && evaluation.total !== undefined && other.total !== undefined) {
+    const target = evaluation.factors["Highest future play found"] !== undefined ? "best future play" : "best play";
+    return <>{word(played)} had an expected {target} of {points(evaluation.total)}, compared with {points(other.total)} after {word(alternative)}.</>;
+  }
   const reply = evaluation.modeledReply;
   const otherReply = other.modeledReply;
   const gains: string[] = [];
@@ -125,7 +127,9 @@ function StyleBreakdown({ evaluation, exchangeEdge, word }: { evaluation?: Style
         )}
         {evaluation?.total !== undefined && (
           <div className="replay-style-total">
-            <dt>{evaluation.factors["Highest play found"] !== undefined ? "Expected best play" : evaluation.factors["Visibility weight"] !== undefined ? "Appeal points" : "Utility"}</dt>
+            <dt>{evaluation.factors["Highest future play found"] !== undefined ? "Expected best future play"
+              : evaluation.factors["Highest play found"] !== undefined ? "Expected best play"
+                : evaluation.factors["Visibility weight"] !== undefined ? "Appeal points" : "Utility"}</dt>
             <dd className={scoreTone(evaluation.total)}>{formatUtility(evaluation.total)}</dd>
           </div>
         )}
