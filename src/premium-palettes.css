@@ -56,9 +56,9 @@
   --tile: #305e9c;
   --tile-edge: #224573;
   --tile-text: #fff;
-  --blank-tile: var(--standard-tile);
-  --blank-edge: var(--standard-tile-edge);
-  --blank-ink: var(--standard-tile-text);
+  --blank-tile: light-dark(#cfebff, #bfdcf4);
+  --blank-edge: light-dark(#94b6d2, #879fbd);
+  --blank-ink: #203d5c;
   --tile-word-highlight: #2b645e;
   --drawn-tile: #326986;
   --drawn-tile-edge: #254c61;

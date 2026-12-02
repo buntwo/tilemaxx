@@ -27,9 +27,6 @@
   --tile: #e8d8b4;
   --tile-edge: #c7b691;
   --tile-text: #26332a;
-  --standard-tile: var(--tile);
-  --standard-tile-edge: var(--tile-edge);
-  --standard-tile-text: var(--tile-text);
   --blank-tile: #d1e5f2;
   --blank-ink: #294c67;
   --archive-tile: #8054a5;
