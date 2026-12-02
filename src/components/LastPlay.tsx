@@ -46,9 +46,9 @@ function BagStatus({ bagSize, bagConfirmed, unseenPool }: LastPlayBag) {
         "Bag empty"
       ) : (
         <>
-          Bag: {bagSize} · V{" "}
-          {Math.round((100 * unseenPool.totals.vowel) / unseenPool.total)}% · B{" "}
-          {unseenPool.totals.blank}
+          Bag: {bagSize} ·{" "}
+          {Math.round((100 * unseenPool.totals.vowel) / unseenPool.total)}% V ·{" "}
+          {unseenPool.totals.blank} B
         </>
       )}
     </span>

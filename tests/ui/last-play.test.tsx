@@ -152,7 +152,7 @@ test("the latest-turn strip abbreviates exchanges with known tiles or a count", 
   expect(screen.getByText("Exch")).toBeTruthy();
 });
 
-test("the bag status puts vowel and blank labels before their values", () => {
+test("the bag status puts vowel and blank values before their labels", () => {
   const game = opponentBingo();
   const unseenPool = unseenTiles(game, game.template);
   const bag = { bagSize: 83, bagConfirmed: false, unseenPool };
@@ -162,7 +162,7 @@ test("the bag status puts vowel and blank labels before their values", () => {
     (_, element) => element?.textContent === text,
     { selector: ".last-play-bag" },
   );
-  const status = bagStatus("Bag: 83 · V 42% · B 2");
+  const status = bagStatus("Bag: 83 · 42% V · 2 B");
   expect(status.title).toContain("including the opponent’s rack");
   expect(status.closest("button")).toBeNull();
   expect(
@@ -174,7 +174,7 @@ test("the bag status puts vowel and blank labels before their values", () => {
   rerender(
     <LastPlay game={game} bag={{ ...bag, bagSize: 90, bagConfirmed: true }} />,
   );
-  expect(bagStatus("Bag: 90 · V 42% · B 2").title).toBe("");
+  expect(bagStatus("Bag: 90 · 42% V · 2 B").title).toBe("");
 
   const blanksOnRack = {
     ...game,
@@ -186,11 +186,11 @@ test("the bag status puts vowel and blank labels before their values", () => {
       bag={{ ...bag, unseenPool: unseenTiles(blanksOnRack, game.template) }}
     />,
   );
-  expect(bagStatus("Bag: 83 · V 43% · B 0")).toBeTruthy();
+  expect(bagStatus("Bag: 83 · 43% V · 0 B")).toBeTruthy();
 
   rerender(
     <LastPlay game={game} bag={{ ...bag, bagSize: 0, bagConfirmed: true }} />,
   );
   expect(screen.getByText("Bag empty")).toBeTruthy();
-  expect(screen.queryByText(/· V /)).toBeNull();
+  expect(screen.queryByText(/% V/)).toBeNull();
 });

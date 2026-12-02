@@ -56,7 +56,9 @@
   --tile: #305e9c;
   --tile-edge: #224573;
   --tile-text: #fff;
-  --opponent-blank-tile: var(--opponent-tile);
+  --blank-tile: var(--standard-tile);
+  --blank-edge: var(--standard-tile-edge);
+  --blank-ink: var(--standard-tile-text);
   --tile-word-highlight: #2b645e;
   --drawn-tile: #326986;
   --drawn-tile-edge: #254c61;
@@ -68,13 +70,10 @@
   --tile-edge: #2c5389;
 }
 
-:where(:root:not([data-standard-game-colors])) :is(
-  .app-shell[data-premium-palette="crossplay"] :is(.workspace-grid, .board-grid),
-  .tile-flight-layer[data-premium-palette="crossplay"]
-) {
-  --blank-tile: var(--tile);
-  --blank-edge: var(--tile-edge);
-  --blank-ink: var(--tile-text);
+:where(:root:not([data-standard-game-colors])) .app-shell[data-premium-palette="crossplay"] .replay-draw-shelf .rack-face.blank {
+  --drawn-tile: var(--blank-tile);
+  --drawn-tile-edge: var(--blank-edge);
+  --drawn-tile-ink: var(--blank-ink);
 }
 
 :where(:root:not([data-standard-game-colors])) [data-premium-palette="lexulous"] {
