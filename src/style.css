@@ -4187,7 +4187,7 @@ label + label {
   min-width: 0;
   max-width: 100%;
   padding: 1px 6px;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--muted) 42%, var(--line));
   border-radius: 6px;
   background: var(--soft);
   color: var(--muted);
@@ -4211,7 +4211,6 @@ label + label {
 .game-tags-compact .game-tag {
   flex: none;
   max-width: none;
-  border-color: color-mix(in srgb, var(--muted) 42%, var(--line));
   white-space: nowrap;
 }
 .game-picker-option[data-selected] .game-tag { background: var(--surface); }
