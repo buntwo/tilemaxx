@@ -9983,6 +9983,30 @@ test("editing the position cancels the opponent worker and ignores its stale res
   expect(screen.queryByRole("button", { name: "Solve endgame" })).toBeNull();
 });
 
+test.each([true, false])("Crossplay's final board ends search while the last turn is still solvable (saved finish %s)", async (savedFinish) => {
+  const finished = recordBoardlessTurn(crossplayAfterFirstFinalTurn(), "opponent", { kind: "pass" });
+  const archived = archiveForReview({
+    ...finished,
+    id: "crossplay-final-board",
+    scoring: savedFinish ? finished.scoring : { ...finished.scoring!, end: undefined },
+  });
+  remote.games.push(archived);
+  const user = await start();
+  await user.click(navLink("Archived games"));
+  await user.click(await screen.findByRole("button", { name: /^Crossplay final round/ }));
+  const solve = () => screen.queryByRole("button", { name: "Solve endgame" });
+  const slider = screen.getByRole("slider", { name: "Replay moves" });
+
+  expect(screen.getByRole("heading", { name: "Game over" })).toBeTruthy();
+  expect(solve()).toBeNull();
+  expect(screen.queryByRole("button", { name: "Resume game" })).toBeNull();
+  fireEvent.change(slider, { target: { value: "3" } });
+  expect(solve()).toHaveProperty("disabled", false);
+  fireEvent.change(slider, { target: { value: "4" } });
+  expect(screen.getByRole("heading", { name: "Game over" })).toBeTruthy();
+  expect(solve()).toBeNull();
+});
+
 test("an archived game can solve an edited empty-bag position before and after Find moves", async () => {
   const archived = archivedBeforeEndgame();
   remote.games.push(archived);

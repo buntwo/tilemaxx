@@ -1,6 +1,7 @@
 import {
   boardWordsAt,
   boardWordScoreSignature,
+  crossplayTurnsRemaining,
   emptyScoring,
   isImportedPosition,
   reviewTurns,
@@ -13,6 +14,7 @@ import {
   type Game,
   type SavedBoardWordScores,
 } from "./model";
+import { rackComposition } from "./rack-entry";
 
 function removeUndoHistory(game: Game): Game {
   if (!game.past.length && !game.future.length) return game;
@@ -105,6 +107,18 @@ export function compactArchivedHistory(game: Game): Game {
 
 export function archiveForReview(game: Game): Game {
   return compactArchivedHistory(saveArchiveReplay(archiveGame(game)));
+}
+
+export function isFinishedArchivePosition(game: Game): boolean {
+  if (!game.archived) return false;
+  const { archivedBoard, archivedState } = game;
+  if (
+    (archivedBoard && (game.board.length !== archivedBoard.length ||
+      game.board.some((tile, index) => tile !== archivedBoard[index]))) ||
+    (archivedState && rackComposition(game.rack) !== rackComposition(archivedState.rack))
+  ) return false;
+  const saved = restoreArchivedGame(game);
+  return !!saved.scoring?.end || crossplayTurnsRemaining(saved) === 0;
 }
 
 export function resumeFinishedGame(game: Game): Game {

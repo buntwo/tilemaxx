@@ -142,7 +142,7 @@ import {
   undo,
 } from "../shared/model";
 import { recentOpponentNames } from "../shared/game-index";
-import { archiveForReview, resumeFinishedGame } from "../shared/archive-history";
+import { archiveForReview, isFinishedArchivePosition, resumeFinishedGame } from "../shared/archive-history";
 
 type Dialog =
   | "screenshot"
@@ -387,7 +387,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     store.watchGame(openId);
   }, [openId]);
   const signature = game ? positionSignature(game) : "";
-  const gameOver = !!game?.scoring?.end && !game.archived;
+  const gameOver = !!game && (game.archived ? isFinishedArchivePosition(game) : !!game.scoring?.end);
   const compactGame = workspace === "games" && !narrowLayout;
   const solver = useSolver(signature, game);
   const [findMovesRequest, setFindMovesRequest] = useState(0);
@@ -1747,7 +1747,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
               {gameOver ? (
                 <section className="results-panel game-over panel" aria-label="Possible moves">
                   <h3>Game over</h3>
-                  {!historical && (
+                  {!historical && !game.archived && (
                     <button type="button" className="button secondary" onClick={resumeGame}>
                       Resume game
                     </button>
