@@ -14,6 +14,7 @@ import { emptyScoring } from "../shared/game-scoring";
 import { Lexicon, parseWords } from "../shared/lexicon";
 import { PRESETS } from "../shared/presets";
 import { TILE_SYMBOLS } from "../shared/tile-pool";
+import { crossplayAfterFirstFinalTurn, crossplayAfterLastDraw, opponentEndgameWords } from "./opponent-endgame-fixture";
 import {
   decodeProfileVocabulary, learnerWordProbability,
   profileDictionaryRevision, profileVocabularyUrl,
@@ -454,6 +455,34 @@ test("empty-bag Learner rankings use the saved score or an explicit score spread
   assert.equal(await best({ gameId: saved.id }), "VA");
   assert.equal(await best({ gameId: saved.id }, 60), "TO");
   assert.equal(await best({ template, board, rack, dictionaryId: list.id }, 22), "VA");
+});
+
+test("saved Crossplay endgame analysis uses the recorded final-round progress", async (t) => {
+  const { store, endpoint } = await fixture(t);
+  const list = store.importDictionary("Crossplay example", opponentEndgameWords.join("\n"));
+  const [game] = store.state().games;
+  for (const [position, turns] of [[crossplayAfterLastDraw(), 2], [crossplayAfterFirstFinalTurn(), 1]] as const) {
+    const saved = store.saveGame({
+      ...position, id: game.id, profileId: game.profileId, dictionaryId: list.id,
+      revision: store.state().games[0].revision,
+    });
+    assert.ok(saved);
+    const response = await endpoint("/analysis", {
+      position: { gameId: game.id },
+      operation: { kind: "opponent-endgame" },
+    });
+    const result = await response.json();
+    assert.equal(response.status, 200, JSON.stringify(result));
+    assert.equal(result.checked, result.total);
+    assert.ok(result.lines.length);
+    for (const line of result.lines) {
+      assert.equal(line.line.length, turns);
+      if (turns === 1) {
+        assert.equal(line.points.you, 0);
+        assert.equal(line.points.opponent, line.line[0]?.score ?? 0);
+      }
+    }
+  }
 });
 
 test("move rankings and exchange advice use each style's known options", async (t) => {

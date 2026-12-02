@@ -51,6 +51,7 @@ export const endgameStreaks: Record<
 export interface EndgameSettings {
   // Some rulesets count only passes toward this streak.
   scorelessTurns: number;
+  // In Crossplay, whether the side going second in this search still plays.
   opponentHasFinalTurn?: boolean;
 }
 

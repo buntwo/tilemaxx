@@ -181,7 +181,10 @@ the search for move-specific analysis of the same position.
 
 Analysis that needs bag information accepts `bagSize`, `scorelessTurns`,
 and `opponentHasFinalTurn`. It defaults to a full opponent rack when enough
-unseen tiles are available. The styles accepted by `moves` include the browser's
+unseen tiles are available. For an empty-bag Crossplay position, the saved
+game's move history determines whether the side going second still has a turn
+when the option is omitted. Raw positions and saved games with inconclusive
+history default to two turns. The styles accepted by `moves` include the browser's
 Casual, Learner, Strong, Bingo Mercenary, Bingo Tactician,
 Master and solo styles. Bounded simulations can return provisional results.
 Repeat with a larger supported budget for a longer search. Pagination reruns

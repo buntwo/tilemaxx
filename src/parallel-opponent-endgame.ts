@@ -1,4 +1,4 @@
-import { rackPoints, type EndgameLine } from "../shared/endgame";
+import { endgameStreaks, rackPoints, type EndgameLine } from "../shared/endgame";
 import type { Lexicon } from "../shared/lexicon";
 import type { Move } from "../shared/model";
 import { rackComposition, rackLetters } from "../shared/rack-entry";
@@ -66,7 +66,8 @@ export function createExactEndgameSearch(
   const yourTurn = position.firstPlayer === "you";
   const perspective = yourTurn ? 1 : -1;
   const yourRack = rackLetters(rack);
-  const goOutBonus = 2 * rackPoints(yourTurn ? opponentRack : yourRack, template.rules);
+  const goOutBonus = endgameStreaks[template.rules]
+    ? 2 * rackPoints(yourTurn ? opponentRack : yourRack, template.rules) : 0;
   const moves = solve(lexicon, board, yourTurn ? yourRack : opponentRack, template);
   const priority = (move: Move) => move.score + (move.leave ? 0 : goOutBonus);
   moves.sort((a, b) => priority(b) - priority(a));

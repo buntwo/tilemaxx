@@ -1,4 +1,5 @@
-import { emptyScoring } from "../shared/game-scoring";
+import { BoardEditHistory } from "../shared/board-entry";
+import { emptyScoring, playTrackedMove, recordOpponentPlay } from "../shared/game-scoring";
 import { Lexicon } from "../shared/lexicon";
 import { applyMove, archiveGame, emptyBoard, type Game } from "../shared/model";
 import { PRESETS } from "../shared/presets";
@@ -75,6 +76,27 @@ export function playBeforeRefill() {
     game.template,
   )[0];
   return applyMove(game, move, "you");
+}
+
+export function crossplayAfterLastDraw(): Game {
+  const base = beforeRefill();
+  const game: Game = {
+    ...base,
+    name: "Crossplay final round",
+    rack: "DSD",
+    template: { ...base.template, rules: "crossplay" },
+    scoring: emptyScoring(),
+  };
+  const board = [...game.board];
+  board[game.template.start - 1] = "C";
+  return recordOpponentPlay(new BoardEditHistory().apply(game, board, "enter"));
+}
+
+export function crossplayAfterFirstFinalTurn(): Game {
+  const game = crossplayAfterLastDraw();
+  const lexicon = new Lexicon(opponentEndgameWords);
+  const move = solve(lexicon, game.board, game.rack, game.template).find(({ word }) => word === "AD")!;
+  return playTrackedMove(game, move, 0);
 }
 
 export function archivedBeforeEndgame(): Game {

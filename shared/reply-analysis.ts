@@ -600,12 +600,11 @@ function endgameSearch(lexicon: Lexicon, template: BoardTemplate) {
 
 export type OpponentEndgamePosition = Pick<
   ReplyPosition,
-  "board" | "rack" | "template" | "scorelessTurns"
+  "board" | "rack" | "template" | "scorelessTurns" | "opponentHasFinalTurn"
 > & { opponentRack: string };
 
 export type ExactEndgamePosition = OpponentEndgamePosition & {
   firstPlayer?: "you" | "opponent";
-  opponentHasFinalTurn?: boolean;
 };
 
 export function opponentEndgameLine(

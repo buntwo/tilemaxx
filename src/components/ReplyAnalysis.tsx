@@ -170,7 +170,7 @@ export function ReplySettings({ analysis }: { analysis: Analysis }) {
   const [bag, setBag] = useState("");
   const [scoreless, setScoreless] = useState("");
   const [finalReply, setFinalReply] = useState<boolean>();
-  const opponentHasFinalTurn = finalReply ?? analysis.opponentHasFinalTurn;
+  const opponentHasFinalTurn = analysis.trackedFinalReply ?? finalReply ?? analysis.opponentHasFinalTurn;
   const count = bag === "" ? analysis.minimumBag : Number(bag);
   const turns = count || analysis.crossplay ? 0 : Number(scoreless);
   const valid =
@@ -210,6 +210,7 @@ export function ReplySettings({ analysis }: { analysis: Analysis }) {
               <input
                 type="checkbox"
                 checked={opponentHasFinalTurn}
+                disabled={analysis.trackedFinalReply !== undefined}
                 onChange={(event) => setFinalReply(event.target.checked)}
               />
               Opponent has a final turn

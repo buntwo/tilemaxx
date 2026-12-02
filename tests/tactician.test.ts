@@ -86,6 +86,23 @@ test("Tactician scores an ordinary follow-up and stops scoring when either playe
   }
 });
 
+test("Tactician credits a Crossplay reply only if that player has a final turn", () => {
+  const rules = { ...template, rules: "crossplay" as const };
+  const board = emptyBoard(rules.size);
+  const lexicon = new Lexicon(["AT", "CAT"]);
+  const rack = "AT";
+  const [move] = prepareSolver(lexicon, board, rules).solve(rack);
+  for (const opponentHasFinalTurn of [true, false]) {
+    const evaluate = createTacticianEvaluator(lexicon, {
+      board, rack, template: rules, bagSize: 0, scorelessTurns: 0, opponentHasFinalTurn,
+    }, move, true);
+    const outcome = evaluate({ opponent: "C", bag: "" }, false, Infinity);
+    assert.equal(outcome.reply > 0, opponentHasFinalTurn);
+    assert.equal(outcome.bingo, 0);
+    assert.equal(outcome.ordinary, 0);
+  }
+});
+
 test("a bingo receives no ordinary follow-up credit", () => {
   const board = emptyBoard(template.size);
   const dictionary = new Lexicon([

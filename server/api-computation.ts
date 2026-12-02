@@ -25,6 +25,7 @@ export type Computation =
       operation: z.infer<typeof analysisRequest>["operation"];
       game?: Game;
       savedScoreSpread?: number;
+      savedCrossplayFinalReply?: boolean;
       profileVocabulary?: Uint8Array;
       root: string;
     }

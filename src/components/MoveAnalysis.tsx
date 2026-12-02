@@ -60,6 +60,7 @@ export default function MoveAnalysis({
   onRemove: (move: Move) => void;
   endgameSettings: EndgameSettings & {
     bagSize: number;
+    trackedFinalReply?: boolean;
     cachedEndgame: (moveId: string) => EndgameLine | undefined;
     rememberEndgame: (moveId: string, line: EndgameLine) => void;
   };
@@ -70,9 +71,10 @@ export default function MoveAnalysis({
   const [model, setModel] = useState<OpponentModel>("strong");
   const [infer, setInfer] = useState(false);
   const [scoreless, setScoreless] = useState(endgameSettings.scorelessTurns);
-  const [opponentHasFinalTurn, setOpponentHasFinalTurn] = useState(
+  const [finalReply, setFinalReply] = useState(
     endgameSettings.opponentHasFinalTurn ?? true,
   );
+  const opponentHasFinalTurn = endgameSettings.trackedFinalReply ?? finalReply;
   const [endgameBudgetText, setEndgameBudgetText] = useState("1");
   const budgetHintId = useId();
   const [analysisResult, setResult] = useState<AnalysisResult>();
@@ -322,9 +324,8 @@ export default function MoveAnalysis({
               <input
                 type="checkbox"
                 checked={opponentHasFinalTurn}
-                onChange={(event) =>
-                  setOpponentHasFinalTurn(event.target.checked)
-                }
+                disabled={endgameSettings.trackedFinalReply !== undefined}
+                onChange={(event) => setFinalReply(event.target.checked)}
               />
               Opponent has a final turn
             </label>

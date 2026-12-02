@@ -9,6 +9,7 @@ import {
   boardActionPlayer,
   boardWordsAt,
   correctTrackedMove,
+  crossplayTurnsRemaining,
   displayedGameScoring,
   emptyScoring,
   endGameManually,
@@ -615,11 +616,15 @@ test("Crossplay waits for two final turns after your draw empties the bag", () =
   const { placement } = prepareOwnPlay(game, board, "across");
   const started = playTrackedMove(game, placement!, 1);
   assert.equal(started.scoring?.end, undefined);
+  assert.equal(crossplayTurnsRemaining(started), 2);
 
   const passed = recordBoardlessTurn(started, "opponent", { kind: "pass" });
   assert.equal(passed.scoring?.end, undefined);
+  assert.equal(crossplayTurnsRemaining(passed), 1);
   const finished = recordBoardlessTurn(passed, "you", { kind: "pass" });
   assert.ok(finished.scoring?.end && "finalRound" in finished.scoring.end);
+  assert.equal(crossplayTurnsRemaining(finished), 0);
+  assert.equal(crossplayTurnsRemaining(undo(finished)), 1);
   assert.deepEqual(gameScoreTotals(finished.scoring), { you: placement!.score, opponent: 0 });
   assert.equal(summarizeGameScore(finished)?.outcome, "win");
   assert.equal(nextPlayerToMove(finished), undefined);
@@ -639,6 +644,7 @@ test("Crossplay can finish when the opponent records the final placement", () =>
   board[game.template.start + 2] = "S";
   const exhausted = recordOpponentPlay(edits.apply(game, board, "enter"));
   assert.equal(exhausted.scoring?.end, undefined);
+  assert.equal(crossplayTurnsRemaining(exhausted), 2);
   const passed = recordBoardlessTurn(exhausted, "you", { kind: "pass" });
   assert.equal(passed.scoring?.end, undefined);
 
@@ -646,6 +652,7 @@ test("Crossplay can finish when the opponent records the final placement", () =>
   finalBoard[game.template.start - 2] = "S";
   const pending = edits.apply(passed, finalBoard, "enter");
   assert.equal(pending.scoring?.end, undefined);
+  assert.equal(crossplayTurnsRemaining(pending), undefined);
   const finished = recordOpponentPlayForSearch(pending);
   assert.ok(finished.scoring?.end && "finalRound" in finished.scoring.end);
   assert.equal(summarizeGameScore(finished)?.outcome, "loss");
@@ -656,6 +663,7 @@ test("Crossplay can finish when the opponent records the final placement", () =>
   assert.equal(undo(finished).scoring?.end, undefined);
 
   const partialHistory = { ...passed, past: [], trackedMoves: trackedMoveHistory(passed).slice(1) };
+  assert.equal(crossplayTurnsRemaining(partialHistory), undefined);
   const partial = recordOpponentPlay(edits.apply(partialHistory, finalBoard, "enter"));
   assert.equal(partial.scoring?.end, undefined);
 });

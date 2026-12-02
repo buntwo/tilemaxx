@@ -47,7 +47,7 @@ const position = z.union([savedPosition, boardPosition]);
 const replyOptions = {
   bagSize: z.number().int().nonnegative().optional(),
   scorelessTurns: z.number().int().min(0).max(15).default(0),
-  opponentHasFinalTurn: z.boolean().default(true),
+  opponentHasFinalTurn: z.boolean().optional(),
 };
 const profile = z.enum(PLAYER_PROFILES);
 const turnIndex = z.number().int().nonnegative();

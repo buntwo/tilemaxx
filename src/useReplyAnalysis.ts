@@ -13,6 +13,7 @@ import {
   type EndgameLine,
   type EndgameSettings,
 } from "../shared/endgame";
+import { crossplayTurnsRemaining } from "../shared/game-scoring";
 import type { Game, Move } from "../shared/model";
 import type { ReplyCandidate } from "../shared/reply-candidates";
 import { MOVE_CACHE_LIMIT, type CalculationSpan, type EndgameRanking } from "../shared/move-results";
@@ -101,8 +102,10 @@ export function useReplyAnalysis(
   const confirmed = solo || !!options;
   const bagSize = options?.bagSize ?? minimumBag;
   const scorelessTurns = options?.scorelessTurns ?? 0;
-  const opponentHasFinalTurn = options?.opponentHasFinalTurn ?? true;
   const crossplay = game?.template.rules === "crossplay";
+  const finalTurns = useMemo(() => game && crossplayTurnsRemaining(game), [game]);
+  const trackedFinalReply = finalTurns === 1 ? false : finalTurns === 2 ? true : undefined;
+  const opponentHasFinalTurn = trackedFinalReply ?? options?.opponentHasFinalTurn ?? true;
   const streak = game && endgameStreaks[game.template.rules];
   const invalid = !!pool?.excess.length;
   const runKey = JSON.stringify([
@@ -496,6 +499,7 @@ export function useReplyAnalysis(
     passesOnly: !!streak?.passesOnly,
     crossplay,
     scorelessTurns,
+    trackedFinalReply,
     opponentHasFinalTurn,
     cachedEndgame,
     cachedEndgameLines,

@@ -323,8 +323,9 @@ function createBingoEvaluator(
   const streak = rule ? nextEndgameStreak(rule, scorelessTurns, move) : 0;
   const finished = rule
     ? (!bagAfter && !move.leave && !draw) || streak >= rule.limit
-    : !bagSize;
-  const canBingo = move.leave.length + draw >= minimumBingoTiles(template);
+    : !bagSize && position.opponentHasFinalTurn === false;
+  const noFollowUp = !rule && !bagSize;
+  const canBingo = !noFollowUp && move.leave.length + draw >= minimumBingoTiles(template);
   const search = createBingoReplySearch(factory, next, bagAfter > 0,
     (solver, rack, limits) => {
       const deadline = performance.now() + limits.maxMs;
@@ -341,6 +342,7 @@ function createBingoEvaluator(
       return { bingo: 0, reply: 0, ordinary: 0 };
     const reply = !beforeReply && deal.opponent ? search.reply(deal.opponent, deadline) : null;
     const result = { bingo: 0, reply: reply?.score ?? 0, ordinary: 0 };
+    if (noFollowUp) return result;
     if (rule && !beforeReply && (tactician || deal.opponent) &&
       ((!bagAfter && reply?.leave === "") || nextEndgameStreak(rule, streak, reply) >= rule.limit))
       return result;

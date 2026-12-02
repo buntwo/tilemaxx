@@ -122,7 +122,7 @@ function hunterCeilingPosition(lexicon: Lexicon, position: HunterPosition, move:
   const streak = rule ? nextEndgameStreak(rule, scorelessTurns, move) : 0;
   const bagAfter = bagSize - drawSize;
   const canBingoNextTurn = move.leave.length + drawSize >= minimumBingoTiles(template) &&
-    (!rule || streak < rule.limit);
+    (rule ? streak < rule.limit : bagSize > 0);
   const endsGame = (reply: Move | null) =>
     !!rule && ((!bagAfter && reply?.leave === "") ||
       nextEndgameStreak(rule, streak, reply) >= rule.limit);

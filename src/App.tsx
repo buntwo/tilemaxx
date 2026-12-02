@@ -1747,9 +1747,11 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
               {gameOver ? (
                 <section className="results-panel game-over panel" aria-label="Possible moves">
                   <h3>Game over</h3>
-                  <button type="button" className="button secondary" onClick={resumeGame}>
-                    Resume game
-                  </button>
+                  {!historical && (
+                    <button type="button" className="button secondary" onClick={resumeGame}>
+                      Resume game
+                    </button>
+                  )}
                 </section>
               ) : (
                 <Results

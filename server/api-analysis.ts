@@ -189,7 +189,7 @@ async function gameReview(
 
 export async function analyzePosition(
   lexicon: Lexicon,
-  { position, operation, game, savedScoreSpread }: Request,
+  { position, operation, game, savedScoreSpread, savedCrossplayFinalReply }: Request,
   workerLimit = 0,
   profileIndex?: PlayerProfileIndex,
 ) {
@@ -242,9 +242,8 @@ export async function analyzePosition(
     scorelessTurns:
       "scorelessTurns" in operation ? operation.scorelessTurns : 0,
     opponentHasFinalTurn:
-      "opponentHasFinalTurn" in operation
-        ? operation.opponentHasFinalTurn
-        : true,
+      ("opponentHasFinalTurn" in operation ? operation.opponentHasFinalTurn : undefined) ??
+      savedCrossplayFinalReply ?? true,
   };
   const { bagSize } = settings;
   if (operation.kind !== "moves" && operation.kind !== "premium-defense") {

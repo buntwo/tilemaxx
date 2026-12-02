@@ -128,6 +128,29 @@ test("paired opponent racks reveal a blocked 40+ threat and an exact endgame lin
   assert.deepEqual(searched.endgame, block.endgame);
 });
 
+test("Crossplay compare shows the final reply without advertising a later bingo", () => {
+  const board = emptyBoard(5);
+  board[12] = "A";
+  const layout = {
+    ...template({ A: 1, T: 1, Z: 1, O: 1, E: 1, R: 1 }),
+    rules: "crossplay" as const,
+    rackSize: 4,
+    additionalBonuses: { 3: 25 },
+  };
+  const dict = new Lexicon(["AT", "AO", "RAZE"]);
+  const rack = "TEZR";
+  const candidate = solve(dict, board, rack, layout).find(({ word }) => word === "AT")!;
+  assert.ok(solve(dict, placeTiles(board, candidate), candidate.leave, layout, {}, { bingoOnly: true }).length);
+  const request = {
+    board, rack, template: layout,
+    candidates: [candidate], bagSize: 0, trials: 5, seed: 4,
+  };
+  const [forecast] = analyzeMoves(dict, request, undefined).forecasts;
+  assert.equal(forecast.endgame?.line[1]?.word, "AO");
+  assert.equal(forecast.bingo, 0);
+  assert.equal(forecast.models.strong.nextScore, 0);
+});
+
 test("Analyze returns a full line for every ruleset with an empty bag", () => {
   const board = emptyBoard(5);
   board[12] = "A";

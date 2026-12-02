@@ -2,7 +2,7 @@ import { json, Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { version } from "../version.json";
 import { archiveStatistics } from "../shared/archive-stats";
-import { correctSuperLexulousCenter, scoreTotalsAtPosition } from "../shared/game-scoring";
+import { correctSuperLexulousCenter, crossplayTurnsRemaining, scoreTotalsAtPosition } from "../shared/game-scoring";
 import { ApiError } from "./api-error";
 import { createComputationRunner, type Computation } from "./api-computation";
 import {
@@ -177,6 +177,7 @@ export function createProgrammaticRouter(
         },
         game: review ? game : undefined,
         savedScoreSpread: scores ? scores.you - scores.opponent : undefined,
+        savedCrossplayFinalReply: crossplayTurnsRemaining(game) !== 1,
       });
     } else {
       await run(res, {

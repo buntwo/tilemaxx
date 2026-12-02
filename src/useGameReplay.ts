@@ -3,6 +3,7 @@ import { gameReplayTimeline, hasRecordedMoves, replayGamePosition } from "../sha
 import type { Game } from "../shared/model";
 import { profileWordHash } from "../shared/player-profiles";
 import { endgameStreaks } from "../shared/endgame";
+import { crossplayTurnsRemaining } from "../shared/game-scoring";
 import { useReplayStyleAnalysis, type ReplayStylePosition } from "./useReplayStyleAnalysis";
 
 const STEP_MS = 1100;
@@ -53,7 +54,8 @@ export function useGameReplay(
   const setup = useMemo(() => {
     if (!historical || !frame || !timeline || !current?.source) return;
     const before = index === timeline.scoreStart + 1 ? undefined : timeline.frames[index - 1];
-    return replayGamePosition(current.source, frame, before?.scores ?? { you: 0, opponent: 0 }, index);
+    const previousTurns = timeline.frames.slice(Math.max(timeline.scoreStart + 1, index - 3), index);
+    return replayGamePosition(current.source, frame, before?.scores ?? { you: 0, opponent: 0 }, index, previousTurns);
   }, [historical, frame, timeline, index, current?.source]);
   const position = setup?.game;
   const legacyPlacement = historical && frame?.move && !frame.move.action && !frame.move.styleExplanation;
@@ -73,6 +75,7 @@ export function useGameReplay(
     }
     return {
       board, rack, template, dictionaryId, solo, excludedRackSlots, requiredRackSlots, scorelessTurns,
+      opponentHasFinalTurn: crossplayTurnsRemaining(setup.game) !== 1,
       bagSize: frame.bag.count, playerSeed: profileWordHash(current.source.id),
       scoreSpread: (scoring?.you.points ?? 0) - (scoring?.opponent.points ?? 0),
       recorded: { word: frame.move.word, score: frame.move.score,

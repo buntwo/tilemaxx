@@ -1,5 +1,6 @@
 import {
   addMoveToPlayerScore,
+  crossplayTurnsRemaining,
   currentScoreStart,
   emptyScoring,
   gameScoreTotals,
@@ -398,6 +399,7 @@ export function replayGamePosition(
   frame: ReplayFrame,
   scores: Record<Player, number>,
   index: number,
+  previousTurns: ReplayFrame[] = [],
 ) {
   const recordedRack = frame.rack;
   const placement = frame.position;
@@ -454,5 +456,16 @@ export function replayGamePosition(
       opponent: score(scores[opponent ? "you" : "opponent"]),
     },
   };
+  if (game.template.rules === "crossplay" && !game.solo) {
+    const recent = previousTurns.flatMap<TrackedMove>(({ move, position }) =>
+      move ? [{
+        ...move,
+        review: position,
+        player: opponent ? (move.player === "you" ? "opponent" : "you") : move.player,
+      }] : [],
+    );
+    const withHistory = { ...game, trackedMoves: recent };
+    if (crossplayTurnsRemaining(withHistory)) return { game: withHistory, rackLayout };
+  }
   return { game, rackLayout };
 }

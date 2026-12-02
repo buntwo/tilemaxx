@@ -68,6 +68,21 @@ test("Master evaluates an ordinary follow-up using only its own draw", () => {
   assert.equal(opponentS.rackAdjustment, -20);
 });
 
+test("Master counts both Crossplay turns after the candidate draws the last tile", () => {
+  const base = position("CAT", "SZ", 1);
+  const game = { ...base, template: { ...base.template, rules: "crossplay" as const } };
+  const lexicon = new Lexicon(["CAT", "CATS"]);
+  const factory = createSolverFactory(lexicon, game.template, true);
+  const [move] = solvePosition(lexicon, game, game.template);
+  const [action] = planMaster(game, [move]).candidates;
+  const evaluate = createMasterEvaluator(factory, game, action, MASTER_SETTINGS);
+  const outcome = evaluate({ opponent: "Z", bag: "S" }, Infinity);
+  assert.equal(outcome.reply, 0);
+  assert.ok(outcome.followUp > 0);
+  assert.equal(outcome.terminal, true);
+  assert.equal(outcome.rackAdjustment, 0);
+});
+
 test("Master weights small-bag tile deals and uses the full spread of finished games", () => {
   const game = position("CAT", "AAZ", 2);
   const lexicon = new Lexicon(["CAT"]);

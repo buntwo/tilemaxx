@@ -52,7 +52,8 @@ export function createMasterEvaluator(
     boardAfter,
     bagAfter > 0,
     (solver, rack, limits, next, reply) => {
-      if (!selectFollowUp) return solver.bestReply(rack, policy.leaf > 0, limits);
+      if (!selectFollowUp)
+        return solver.bestReply(rack, policy.leaf > 0 && (!!rule || bagAfter > 0), limits);
       let available = rack;
       for (const tile of held) available = available.replace(tile, "");
       const moves = solver.solve(available, limits, { unsorted: true });
@@ -97,7 +98,7 @@ export function createMasterEvaluator(
     const reply = search.reply(deal.opponent, deadline, deal.replySeed);
     result.reply = reply?.score ?? 0;
     const opposingLeave = reply?.leave ?? deal.opponent;
-    if (!rule && !bagAfter) return finish(0);
+    if (!rule && !bagSize) return finish(0);
     if (rule && !bagAfter && !opposingLeave) return finish(-2 * points(rack));
     const opponentDraw = Math.min(bagAfter, reply?.tiles.length ?? 0);
     const opponentRack = () =>
@@ -111,6 +112,7 @@ export function createMasterEvaluator(
     result.bingo = !!follow && isBingo(template, follow.tiles.length);
     const remaining = bagAfter - opponentDraw;
     const ownLeave = follow?.leave ?? rack;
+    if (!rule && !bagAfter) return finish(0);
     if (rule && remaining === 0 && !ownLeave)
       return finish(2 * points(opponentRack()));
     if (rule && nextEndgameStreak(rule, replyStreak, follow) >= rule.limit) {

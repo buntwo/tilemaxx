@@ -827,45 +827,43 @@ function finishTime() {
   return { endedOn: localDate(now), endedAt: now.toISOString() };
 }
 
-function finishCrossplayFinalRound(game: Game): Game {
+/** An empty bag alone doesn't tell us how many turns have already been played. */
+export function crossplayTurnsRemaining(game: Game): 0 | 1 | 2 | undefined {
   const { scoring, template } = game;
   if (
-    template.rules !== "crossplay" || game.solo || game.archived ||
-    !scoring || scoring.incomplete || scoring.end
-  ) return game;
+    template.rules !== "crossplay" || game.solo ||
+    !tracksScores(game) || scoring?.incomplete
+  ) return;
 
   const moves = trackedMoveHistory(game);
-  const [first, last] = moves.slice(-2);
-  if (!first?.review || !last?.review || first.player === last.player) return game;
-  if (
-    first.action?.kind === "exchange" || last.action?.kind === "exchange" ||
-    !placementMatchesBoard(first.review, last.review.board) ||
-    !placementMatchesBoard(last.review, game.board)
-  ) return game;
-
-  // While tiles remain in the bag, draws keep both racks full. Once all the
-  // tiles off the board fit on those racks, the bag has been exhausted.
-  const beforeFinalRound = unseenTiles({ board: first.review.board, rack: "" }, template);
+  if (!moves.length) return;
   const rackCapacity = 2 * template.rackSize;
-  if (beforeFinalRound.excess.length || beforeFinalRound.total > rackCapacity)
-    return game;
-  if (unseenTiles({ board: game.board, rack: "" }, template).excess.length)
-    return game;
+  let board = game.board;
+  const now = unseenTiles({ board, rack: "" }, template);
+  if (now.excess.length || now.total > rackCapacity) return;
 
-  // Require the actual move that emptied the bag, or an empty bag at the
-  // start of a custom game. A partial history may start mid-round.
-  const trigger = moves.at(-3);
-  if (trigger?.review) {
-    const before = unseenTiles({ board: trigger.review.board, rack: "" }, template);
-    if (
-      trigger.player !== last.player ||
-      before.excess.length || before.total <= rackCapacity ||
-      !placementMatchesBoard(trigger.review, first.review.board)
-    ) return game;
-  } else if (moves.length !== 2 || first.review.board.some(Boolean)) {
-    return game;
+  // A placement that takes the off-board count from above the two-rack
+  // capacity to within it exhausted the bag on its refill. Walk backward
+  // through up to two final turns to find that placement.
+  let nextPlayer: Player | undefined;
+  for (const remaining of [2, 1, 0] as const) {
+    const move = moves.at(remaining - 3);
+    if (!move) return board.some(Boolean) ? undefined : remaining;
+    const { review, player, action } = move;
+    if (!review || player === nextPlayer || action?.kind === "exchange" ||
+        !placementMatchesBoard(review, board)) return;
+    board = review.board;
+    const before = unseenTiles({ board, rack: "" }, template);
+    if (before.excess.length) return;
+    if (before.total > rackCapacity) return remaining;
+    nextPlayer = player;
   }
+}
 
+function finishCrossplayFinalRound(game: Game): Game {
+  const { scoring } = game;
+  if (game.archived || !scoring || scoring.end || crossplayTurnsRemaining(game) !== 0)
+    return game;
   return { ...game, scoring: { ...scoring, end: { finalRound: true, ...finishTime() } } };
 }
 

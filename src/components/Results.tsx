@@ -360,12 +360,13 @@ export default function Results({
     return {
       opponentRack,
       scorelessTurns: refill?.scorelessTurns ?? scorelessTurns,
+      opponentHasFinalTurn: replyAnalysis.trackedFinalReply,
     };
-  }, [analysisGame, busy, bagSize, bagConfirmed, invalid, opponentRack, scorelessTurns]);
+  }, [analysisGame, busy, bagSize, bagConfirmed, invalid, opponentRack, scorelessTurns, replyAnalysis.trackedFinalReply]);
   const emptyRackEndgame =
     !!analysisGame &&
     !rackLetters(analysisGame.rack) &&
-    (!replyAnalysis.crossplay || !replyAnalysis.opponentHasFinalTurn);
+    !replyAnalysis.crossplay;
   const emptyRackMessage = "Your rack is empty. There’s no opponent endgame to solve.";
   const highlightEndgame = opponentTurn && !resultSet && !!opponentPosition && !emptyRackEndgame;
   const endgameKey =
@@ -376,6 +377,7 @@ export default function Results({
           opponentPosition.scorelessTurns,
           scorelessTurns,
           replyAnalysis.opponentHasFinalTurn,
+          opponentPosition.opponentHasFinalTurn,
         ])
       : undefined;
   const exactEndgame = useExactEndgame(endgameKey, workerLimit, restoredEndgame, clearRestoredEndgame);

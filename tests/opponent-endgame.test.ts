@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { archiveForReview } from "../shared/archive-history";
 import { endgameAfterRefill } from "../shared/endgame-refill";
 import { rackPoints } from "../shared/endgame";
+import { gameReplayTimeline, replayGamePosition } from "../shared/game-replay";
+import { crossplayTurnsRemaining, playTrackedMove, recordBoardlessTurn } from "../shared/game-scoring";
 import { Lexicon } from "../shared/lexicon";
 import { undo } from "../shared/model";
 import { exactEndgameRoot, opponentEndgameLine, replyEndgameLine } from "../shared/reply-analysis";
@@ -13,6 +16,7 @@ import {
 } from "../src/candidate-analysis-jobs";
 import { createExactEndgameSearch, parallelEndgame, parallelOpponentEndgame } from "../src/parallel-opponent-endgame";
 import {
+  crossplayAfterFirstFinalTurn,
   opponentEndgameWords,
   playBeforeRefill,
 } from "./opponent-endgame-fixture";
@@ -235,6 +239,22 @@ test("our exact solver observes the Crossplay final-turn setting", async () => {
   for (const line of result.lines) {
     assert.equal(line.line.length, 1);
     assert.deepEqual(line.points, { you: line.line[0]?.score ?? 0, opponent: 0 });
+  }
+});
+
+test("Crossplay replay inherits the last-turn limit when exploring an alternative", () => {
+  const one = crossplayAfterFirstFinalTurn();
+  const finished = recordBoardlessTurn(one, "opponent", { kind: "pass" });
+  for (const source of [finished, archiveForReview(finished)]) {
+    const { frames } = gameReplayTimeline(source);
+    const two = replayGamePosition(source, frames[2], frames[1].scores, 2, frames.slice(1, 2)).game;
+    assert.equal(crossplayTurnsRemaining(two), 2);
+    const last = replayGamePosition(source, frames[3], frames[2].scores, 3, frames.slice(1, 3)).game;
+    assert.equal(crossplayTurnsRemaining(last), 1);
+    const [move] = solve(new Lexicon(opponentEndgameWords), last.board, last.rack, last.template);
+    const tried = playTrackedMove(last, move, 0);
+    assert.ok(tried.scoring?.end && "finalRound" in tried.scoring.end);
+    assert.equal(crossplayTurnsRemaining(undo(tried)), 1);
   }
 });
 

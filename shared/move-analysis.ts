@@ -346,10 +346,11 @@ export function analyzeMoves(
   // Reserve most of the time for complete paired trials. Fall back to
   // sampling if an exact pass hits its budget.
   const exactDeadline = Math.min(deadline, performance.now() + maxMs * 0.25);
+  const noCrossplayFollowUp = !rule && !bagSize;
   const drawLists = entries.map((entry) =>
     !inferWeight &&
     entry.drawSize <= 2 &&
-    !entry.endsAfterPlay &&
+    !entry.endsAfterPlay && !noCrossplayFollowUp &&
     entry.leave.length + entry.drawSize >= bingoTiles
       ? weightedDraws(pool, entry.drawSize)
       : [],
@@ -360,7 +361,7 @@ export function analyzeMoves(
   for (const [i, entry] of entries.entries()) {
     if (
       entry.leave.length + entry.drawSize < bingoTiles ||
-      entry.endsAfterPlay
+      entry.endsAfterPlay || noCrossplayFollowUp
     ) {
       entry.exact = { bingo: 0, draws: [] };
       continue;

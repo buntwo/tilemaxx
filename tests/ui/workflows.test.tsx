@@ -59,6 +59,7 @@ import {
 } from "../../src/parallel-opponent-endgame";
 import {
   archivedBeforeEndgame,
+  crossplayAfterFirstFinalTurn,
   opponentEndgameWords,
   playBeforeRefill,
 } from "../opponent-endgame-fixture";
@@ -9720,6 +9721,26 @@ test.each(["opponent", "you"] as const)("a partial endgame solve continues in th
   act(() => active?.onmessage?.({ data: { result: { checked: 2, total: 2, lines: [], batches: [] } } }));
   expect(screen.queryByRole("button", { name: "Continue search" })).toBeNull();
   expect(active?.terminate).toHaveBeenCalledOnce();
+});
+
+test("Crossplay Solve endgame stops after the opponent's last turn", async () => {
+  remote.games[0] = { ...crossplayAfterFirstFinalTurn(), name: "First game" };
+  const requests: OpponentEndgameRequest[] = [];
+  vi.stubGlobal("Worker", class extends SolverWorker {
+    postMessage(request: SolverRequest | OpponentEndgameRequest) {
+      if (request.kind !== "solve-opponent-endgame") return super.postMessage(request);
+      requests.push(request);
+      void parallelOpponentEndgame(new Lexicon(opponentEndgameWords), request, 1, () => {})
+        .then((result) => this.onmessage?.({ data: { result } }));
+    }
+  });
+  const user = await start();
+  await user.click(screen.getByRole("button", { name: "Solve endgame" }));
+  const result = await screen.findByRole("region", { name: "Opponent endgame" });
+  const counts = [...result.querySelectorAll(".endgame-ply-count")].map((cell) => cell.textContent);
+  expect(counts).toHaveLength(5);
+  expect(counts).toEqual(Array(5).fill("1 ply"));
+  expect(requests[0].opponentHasFinalTurn).toBe(false);
 });
 
 test.each([false, true])("after the last draw, Solve endgame previews opponent lines without playing (phone %s)", async (phone) => {
