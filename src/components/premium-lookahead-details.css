@@ -1,6 +1,4 @@
 .premium-line { container-type: inline-size; }
-.premium-line-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.premium-line-heading .icon-button { flex: none; }
 .premium-line-note { margin: 0 0 10px; color: var(--muted); font-size: 12px; }
 .premium-line-layout { display: grid; gap: 12px; align-items: start; }
 .premium-line-turns { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
@@ -32,18 +30,3 @@
 @container (min-width: 510px) {
   .premium-line-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
-.result-peak-trigger {
-  grid-area: 1 / reply;
-  z-index: 1;
-  justify-self: center;
-  min-width: 38px;
-  min-height: 32px;
-  padding: 2px 4px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  color: var(--primary);
-  background: transparent;
-  font-size: 11px;
-  font-weight: 650;
-}
-.result-peak-trigger:is(:hover, [aria-expanded="true"]) { border-color: var(--line); background: var(--soft); }

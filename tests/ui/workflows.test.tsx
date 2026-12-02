@@ -5318,16 +5318,30 @@ test("solo games show their playing styles and load each sampled utility breakdo
   expect(premium.queryByText("Expected opponent points")).toBeNull();
   expect(localStorage.getItem("tilemaxx:playing-style:g")).toBe("premium-lookahead");
   await user.keyboard("{Escape}");
-  const lineButton = screen.getAllByRole("button", { name: /^Show \d+-point line after/ })[0];
-  await user.click(lineButton);
-  const continuation = within(screen.getByRole("region", { name: /^Highest-scoring continuation after/ }));
+  const [first, second] = screen.getAllByRole("button", { name: /Future Best \d+/ });
+  const tap = (target: HTMLElement) =>
+    user.pointer([{ keys: "[TouchA]", target }, { keys: "[/TouchA]" }]);
+  const selectedContinuation = () =>
+    within(screen.getByRole("region", { name: /^Highest-scoring continuation after/ }));
+  const expectSetup = (row: HTMLElement) => {
+    const [word, , placement] = row.getAttribute("aria-label")!.split(", ");
+    expect(row.classList.contains("active")).toBe(true);
+    expect(selectedContinuation().getByRole("button", { name: new RegExp(`^Setup ${word} ${placement}`) })).toBeTruthy();
+  };
+  expect(within(first).getByText(/^Future Best \d+$/)).toBeTruthy();
+  await tap(first);
+  expectSetup(first);
+  const continuation = selectedContinuation();
   expect(continuation.getByRole("button", { name: /you.*pts/i, pressed: true })).toBeTruthy();
   expect(continuation.getAllByText("You draw").length).toBeGreaterThan(0);
   await user.click(continuation.getByRole("button", { name: /^Setup/ }));
   expect(continuation.getByRole("button", { name: /^Setup/, pressed: true })).toBeTruthy();
-  await user.click(continuation.getByRole("button", { name: "Close highest-scoring continuation" }));
+  await tap(second);
+  expect(first.classList.contains("active")).toBe(false);
+  expectSetup(second);
+  expect(selectedContinuation().getByRole("button", { name: /you.*pts/i, pressed: true })).toBeTruthy();
+  await user.click(screen.getByRole("heading", { name: "Possible moves" }));
   expect(screen.queryByRole("region", { name: /^Highest-scoring continuation after/ })).toBeNull();
-  expect(document.activeElement).toBe(lineButton);
 });
 
 test("game options show the saved start time and keep an edited start date", async () => {

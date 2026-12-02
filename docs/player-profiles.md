@@ -48,9 +48,10 @@ next two turns after the setup. In two-player games, it gives equal weight to up
 to five first replies per tile deal and picks the strongest modeled reply on
 the second opponent turn. It ranks opponent replies by score plus rack leave.
 The **Utility breakdown** shows the setup score and the highest future play
-found. Select a score in **Future best** to see one simulated continuation,
-including the draws and replies that lead to the high score. Select a turn to
-preview its placement and score breakdown. Choose **All moves** to see the
+found. **Future Best** in the score column shows the same highest score.
+Preview a move to see one simulated continuation, including the draws and
+replies that lead to the high score. Pin the move and select a turn to preview
+its placement and score breakdown. Choose **All moves** to see the
 highest scores available now.
 
 ## Bingo Mercenary

@@ -65,7 +65,6 @@ import { DefinitionWord, useMoveDefinitionContext } from "./MoveDefinitions";
 import MoveAnalysis from "./MoveAnalysis";
 import HighCeilingSetups from "./HighCeilingSetups";
 import PremiumLookaheadDetails from "./PremiumLookaheadDetails";
-import type { PremiumLookaheadTurn } from "../../shared/premium-lookahead";
 import EmptyMoveTiles from "./EmptyMoveTiles";
 import MoveWord, { BingoBadge, MoveLetters } from "./MoveWord";
 import BingoOddsControls from "./BingoOddsControls";
@@ -471,7 +470,7 @@ export default function Results({
   const { view, returnView } = navigation;
   const shortlistActive = view === "shortlist";
   const profile = view === "style" ? selectedProfile : undefined;
-  const showPremiumPeak = profile === "premium-lookahead" && !analyzing;
+  const premiumProfile = profile === "premium-lookahead";
   const bingoStyle = isSimulatedStyle(selectedProfile) ? selectedProfile : undefined;
   const hunterSelected = !!bingoStyle && view === "style";
   const autoMaster = hunterSelected && bingoStyle === "master";
@@ -795,14 +794,14 @@ export default function Results({
   const { canRequestHistogram, requestProfileReplies } = replyAnalysis;
   useEffect(() => {
     const candidates = page.profileHead;
-    if (!profileKey || !candidates?.length || !canRequestHistogram || showPremiumPeak) return;
+    if (!profileKey || !candidates?.length || !canRequestHistogram) return;
     // The parent owns the reply worker and may be replacing it this render.
     let current = true;
     queueMicrotask(() => {
       if (current) requestProfileReplies(profileKey, candidates);
     });
     return () => { current = false; };
-  }, [searchId, profileKey, page.profileHead, canRequestHistogram, requestProfileReplies, workerLimit, showPremiumPeak]);
+  }, [searchId, profileKey, page.profileHead, canRequestHistogram, requestProfileReplies, workerLimit]);
 
   const profileTimings = useRef(new Map<string, CalculationSpan>());
   const timingKey = searchId !== undefined && profileKey ? `${searchId}:${profileKey}` : undefined;
@@ -814,23 +813,9 @@ export default function Results({
     if (cache.size > 2 * MOVE_CACHE_LIMIT) cache.delete(cache.keys().next().value!);
   }, [timingKey, page.profileTiming]);
   const timingStages: MoveTimingStage[] = [];
-  const [premiumSelection, setPremiumSelection] = useState<{ key: string; move: Move; line: PremiumLookaheadTurn[] }>();
-  const premiumDetails = showPremiumPeak && timingKey && premiumSelection?.key === timingKey
-    ? premiumSelection : undefined;
-  const premiumRegionId = useId();
-  const premiumRegion = useRef<HTMLElement>(null);
-  const premiumOpener = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!showPremiumPeak) setPremiumSelection(undefined);
-  }, [showPremiumPeak]);
-  useLayoutEffect(() => {
-    if (!premiumDetails || !premiumRegion.current) return;
-    premiumRegion.current.focus({ preventScroll: true });
-    premiumRegion.current.scrollIntoView?.({
-      block: "nearest",
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-    });
-  }, [premiumDetails]);
+  const previewUtility = premiumProfile && !analyzing && preview ? page.utilities?.[preview.id] : undefined;
+  const premiumLine = previewUtility && "kind" in previewUtility && previewUtility.kind === "premium-lookahead"
+    ? previewUtility.bestLine : undefined;
   const profileRanking = page.profileTiming ?? (timingKey && profileTimings.current.get(timingKey));
   if (shortlistActive && shortlistResult?.searchId === searchId && shortlistResult)
     timingStages.push({ label: "Shortlist ranking", spans: [shortlistResult.timing] });
@@ -1224,7 +1209,7 @@ export default function Results({
     <section
       aria-label="Possible moves"
       data-intro-collapsed={(showIntro && introCollapsed) || undefined}
-      className={`results-panel panel ${!endgame && (analysisGame || rackOdds) ? "with-bingo-odds" : ""}${analysisGame && (replyEnabled || defense || showPremiumPeak) ? " with-reply-column" : ""}${showEndgameSwing ? " with-endgame-estimates" : ""}${(showAdjustedPoints || profile) ? " with-third-score-line" : ""}`}
+      className={`results-panel panel ${!endgame && (analysisGame || rackOdds) ? "with-bingo-odds" : ""}${analysisGame && (replyEnabled || defense) ? " with-reply-column" : ""}${showEndgameSwing ? " with-endgame-estimates" : ""}${(showAdjustedPoints || profile) ? " with-third-score-line" : ""}${premiumProfile ? " with-future-best" : ""}`}
       style={{
         "--move-row-height": `${moveRowHeight}px`,
         "--result-rank-digits": String(totalMoves).length,
@@ -1688,9 +1673,9 @@ export default function Results({
                 column("PTS", "score", "points")
               )}
             </div>
-            {analysisGame && (replyEnabled || defense || showPremiumPeak) && (
+            {analysisGame && (replyEnabled || defense) && (
               <div className="result-reply-heading">
-                {showPremiumPeak ? "FUTURE BEST" : showEndgameSwing
+                {showEndgameSwing
                   ? column("EST. SWING", "endgame", "estimated endgame swing")
                   : column(
                       "Δ REPLY",
@@ -1801,7 +1786,7 @@ export default function Results({
                     "tiles" in threat ? threat.tiles.length : replyAnalysis.opponentRack.length,
                   );
                 const metricId =
-                  !showPremiumPeak && (reply || showEndgameSwing) && analysisGame
+                  (reply || showEndgameSwing) && analysisGame
                     ? `${replyMetricId}-${start + offset}`
                     : undefined;
                 const replyPending =
@@ -1879,7 +1864,7 @@ export default function Results({
                         !selected &&
                         candidates.length >= ANALYSIS_LIMIT
                       }
-                      aria-label={`${m.word}, ${m.score} points, ${movePosition} ${m.direction}, ${m.tiles.length} tiles${bingo ? `, bingo, ${bingoBonus}-point bonus included` : ""}${rackPercent ? `, bingo draw ${rackPercent}` : ""}${boardPercent ? `, bingo after your play ${boardPercent}` : ""}${sacrificeLabel}${sampledStyleRank ? `, playing style rank ${sampledStyleRank}` : utility ? `, Utility ${utilityTotal}, rank ${utility.rank} by playing style` : adjustedLabel === undefined ? "" : `, ${adjustedLabel} reply-adjusted points`}${short ? `, ${short.reason}${short.detail ? `, ${short.detail}` : ""}` : extraLabel ? `, ${extraLabel}` : ""}${scoreRankLabel ? `, ${scoreRankLabel}` : ""}${histogramSelected ? ", selected for reply details" : ""}`}
+                      aria-label={`${m.word}, ${m.score} points, ${movePosition} ${m.direction}, ${m.tiles.length} tiles${bingo ? `, bingo, ${bingoBonus}-point bonus included` : ""}${rackPercent ? `, bingo draw ${rackPercent}` : ""}${boardPercent ? `, bingo after your play ${boardPercent}` : ""}${sacrificeLabel}${sampledStyleRank ? `, playing style rank ${sampledStyleRank}` : peak ? `, Future Best ${peak.highest}, rank ${peak.rank} by playing style` : utility ? `, Utility ${utilityTotal}, rank ${utility.rank} by playing style` : adjustedLabel === undefined ? "" : `, ${adjustedLabel} reply-adjusted points`}${short ? `, ${short.reason}${short.detail ? `, ${short.detail}` : ""}` : extraLabel ? `, ${extraLabel}` : ""}${scoreRankLabel ? `, ${scoreRankLabel}` : ""}${histogramSelected ? ", selected for reply details" : ""}`}
                       onPointerDown={(e) => {
                         pointer.current = e.pointerType;
                       }}
@@ -1965,13 +1950,12 @@ export default function Results({
                           {topScore === null ? "—" : signedPoints(-sacrifice)}
                         </small>
                         {utility ? (
-                          <small className="result-score-extra">{sampledStyleRank ? `#${sampledStyleRank}` : `U ${utilityTotal}`}</small>
+                          <small className="result-score-extra">{peak ? `Future Best ${peak.highest}` : sampledStyleRank ? `#${sampledStyleRank}` : `U ${utilityTotal}`}</small>
                         ) : adjustedLabel !== undefined && (
                           <small className="result-score-extra">Adj. {adjustedLabel}</small>
                         )}
                       </span>
-                      {showPremiumPeak && !peak?.bestLine && <span className="result-reply-metric reply-neutral">—</span>}
-                      {!showPremiumPeak && (showEndgameSwing ? (
+                      {showEndgameSwing ? (
                         <span className="result-reply-metric" id={metricId}>
                           {swing !== undefined ? (
                             <span
@@ -2032,7 +2016,7 @@ export default function Results({
                             />
                           </span>
                         )
-                      ))}
+                      )}
                       <span className="result-leave">
                         <span>{m.leave || "—"}</span>
                         {!endgame && (analysisGame || rackOdds) && (
@@ -2067,19 +2051,7 @@ export default function Results({
                         m,
                         `${sampledStyleRank ? "Style" : utility ? "Utility" : "Score"} breakdown for ${m.word} at ${moveLocation(m)} ${m.direction}`,
                       )}
-                    {showPremiumPeak && peak?.bestLine && timingKey && (
-                      <button type="button" className="result-peak-trigger" data-move-preview-action
-                        aria-label={`Show ${peak.highest}-point line after ${m.word} at ${movePosition} ${m.direction}`}
-                        aria-expanded={premiumDetails?.move.id === m.id} aria-controls={premiumRegionId}
-                        title="Show highest-scoring continuation"
-                        onClick={(event) => {
-                          premiumOpener.current = event.currentTarget;
-                          setPremiumSelection({ key: timingKey, move: m, line: peak.bestLine! });
-                        }}>
-                        {peak.highest}
-                      </button>
-                    )}
-                    {!showPremiumPeak && !showEndgameSwing && replyPending && (
+                    {!showEndgameSwing && replyPending && (
                       <span
                         className="result-defense-action result-reply-pending"
                         role="img"
@@ -2092,7 +2064,7 @@ export default function Results({
                         />
                       </span>
                     )}
-                    {!showPremiumPeak && !showEndgameSwing && !reply && !replyPending && (risk || checkHistogram) && (
+                    {!showEndgameSwing && !reply && !replyPending && (risk || checkHistogram) && (
                       <div className="result-defense-action result-reply-actions">
                         {risk && (
                           <PremiumRiskButton
@@ -2177,22 +2149,14 @@ export default function Results({
           viewTiming && <MoveTimingButton timing={viewTiming} />
         )}
       </footer>
-      {analysisGame && premiumDetails && (
-        <section id={premiumRegionId} ref={premiumRegion} tabIndex={-1}
-          className="inline-reply premium-line" aria-label={`Highest-scoring continuation after ${premiumDetails.move.word}`}
+      {analysisGame && preview && premiumLine && (
+        <section className="inline-reply premium-line" aria-label={`Highest-scoring continuation after ${preview.word}`}
           data-move-preview-action>
-          <div className="premium-line-heading">
-            <h3>Highest-scoring continuation</h3>
-            <button type="button" className="icon-button" aria-label="Close highest-scoring continuation"
-              onClick={() => {
-                setPremiumSelection(undefined);
-                if (premiumOpener.current?.isConnected) premiumOpener.current.focus();
-              }}><X size={16} aria-hidden="true" /></button>
-          </div>
-          <PremiumLookaheadDetails key={premiumDetails.move.id} game={analysisGame} line={premiumDetails.line} />
+          <h3>Highest-scoring continuation</h3>
+          <PremiumLookaheadDetails key={`${timingKey}:${preview.id}`} game={analysisGame} line={premiumLine} />
         </section>
       )}
-      {analysisGame && !showPremiumPeak && replyMove && (replyLine || replyDetail || requestedHistogram) && (
+      {analysisGame && !premiumLine && replyMove && (replyLine || replyDetail || requestedHistogram) && (
         <section
           className={`inline-reply${compact && replyDetail?.kind === "distribution" ? " compact-reply" : ""}`}
           aria-label={`Reply after ${replyMove.word}`}

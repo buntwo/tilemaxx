@@ -2452,6 +2452,7 @@ label + label {
     [reply] var(--result-reply, 62px) [leave] var(--result-leave) [position] var(--result-position);
 }
 .results-panel.with-third-score-line { --result-expanded-points: 51px; }
+.results-panel.with-future-best { --result-expanded-points: 74px; }
 .results-panel.with-endgame-estimates { --result-reply: 64px; }
 .result-columns,
 .result-row,
