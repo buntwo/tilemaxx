@@ -2,7 +2,7 @@ import { exactHunterDeals, hunterPool, type HunterPosition } from "./bingo-hunte
 import { sampleBingoDeals, type BingoDeal } from "./bingo-replies";
 import { endgameStreaks, nextEndgameStreak } from "./endgame";
 import type { Lexicon } from "./lexicon";
-import type { Move } from "./model";
+import type { Move, Player } from "./model";
 import { randomGenerator, sampleTiles } from "./move-analysis";
 import { createPremiumSetupScorer } from "./premium-lookahead-lanes";
 import { profileWordHash } from "./player-profiles";
@@ -32,12 +32,20 @@ export const PREMIUM_LOOKAHEAD: PremiumLookaheadSettings = {
   deals: 48,
 };
 
+export type PremiumLookaheadTurn = {
+  player: Player;
+  move: Move | null;
+  rack: string;
+  draw: string;
+};
+
 export type PremiumLookaheadUtility = {
   kind: "premium-lookahead";
   score: number;
   future: number[];
   opponentPoints?: number;
   highest: number;
+  bestLine?: PremiumLookaheadTurn[];
   total: number;
   samples: number;
   exact: boolean;
@@ -120,7 +128,9 @@ export function createPremiumLookaheadSearch(
   let ranked: RankedPremiumMove[] = [];
   let limited = false;
 
-  function* rollout(move: Move, after: typeof board, deal: BingoDeal): Generator<undefined, Outcome> {
+  function* rollout(
+    move: Move, after: typeof board, deal: BingoDeal,
+  ): Generator<undefined, Outcome & { bestLine?: PremiumLookaheadTurn[] }> {
     function refill(leave: string, cursor: number) {
       const draw = Math.min(deal.bag.length - cursor, rackSize - leave.length);
       return { rack: rackComposition(leave + deal.bag.slice(cursor, cursor + draw)), cursor: cursor + draw };
@@ -134,7 +144,7 @@ export function createPremiumLookaheadSearch(
       : undefined;
     const finished = (rack: string, cursor: number, streak: number, finalTurns?: number) =>
       finalTurns === 0 || (!crossplay && cursor === bagSize && !rack) || (!!rule && streak >= rule.limit);
-    const result: Outcome = {
+    const result: Outcome & { bestLine?: PremiumLookaheadTurn[] } = {
       own: Array<number>(settings.turns - 1).fill(0), opponent: 0, peak: 0, highest: 0,
     };
     if (finished(start.rack, start.cursor, initialStreak, finalTurnsAfterSetup)) return result;
@@ -153,6 +163,7 @@ export function createPremiumLookaheadSearch(
       let finalTurns = finalTurnsAfterSetup;
       let opponent = 0;
       const own = Array<number>(settings.turns - 1).fill(0);
+      const turns: PremiumLookaheadTurn[] = [];
       const finishTurn = () => {
         if (finalTurns !== undefined) finalTurns--;
         else if (crossplay && cursor === bagSize) finalTurns = 2;
@@ -163,40 +174,55 @@ export function createPremiumLookaheadSearch(
           const reply = turn === 0 ? firstReply
             : opponentRack ? factory(current).bestReply(opponentRack, true, limits) : null;
           if (rule) streak = nextEndgameStreak(rule, streak, reply);
+          const entry: PremiumLookaheadTurn = { player: "opponent", move: reply, rack: opponentRack, draw: "" };
+          turns.push(entry);
           if (reply) {
             opponent += reply.score;
+            const refillStart = cursor;
             ({ rack: opponentRack, cursor } = refill(reply.leave, cursor));
+            entry.draw = deal.bag.slice(refillStart, cursor);
             current = factory.place(current, reply);
           }
           finishTurn();
           yield;
           if (finished(opponentRack, cursor, streak, finalTurns)) break;
         }
+        const next = ownRack ? factory(current).bestReply(ownRack, false, limits) : null;
+        const entry: PremiumLookaheadTurn = { player: "you", move: next, rack: ownRack, draw: "" };
+        turns.push(entry);
+        own[turn] = next?.score ?? 0;
         if (turn === own.length - 1) {
-          own[turn] = ownRack ? factory(current).bestScore(ownRack, limits) : 0;
           yield;
           break;
         }
-        const next = ownRack ? factory(current).bestReply(ownRack, false, limits) : null;
         if (rule) streak = nextEndgameStreak(rule, streak, next);
         if (next) {
-          own[turn] = next.score;
+          const refillStart = cursor;
           ({ rack: ownRack, cursor } = refill(next.leave, cursor));
+          entry.draw = deal.bag.slice(refillStart, cursor);
           current = factory.place(current, next);
         }
         finishTurn();
         yield;
         if (finished(ownRack, cursor, streak, finalTurns)) break;
       }
-      return { own, opponent };
+      return { own, opponent, turns };
     }
 
     // Each deal has the same weight regardless of how many first replies it offers.
     for (const reply of replies) {
-      const { own, opponent } = yield* playLine(reply);
+      const { own, opponent, turns } = yield* playLine(reply);
       const peak = Math.max(...own);
       result.peak += peak;
-      result.highest = Math.max(result.highest, peak);
+      if (peak > result.highest) {
+        const last = turns.findIndex((turn) => turn.player === "you" && turn.move?.score === peak);
+        result.highest = peak;
+        result.bestLine = [
+          { player: "you", move, rack: rackComposition(position.rack), draw: deal.bag.slice(0, start.cursor) },
+          ...turns.slice(0, last),
+          { ...turns[last], draw: "" },
+        ];
+      }
       result.opponent += opponent;
       for (const [turn, score] of own.entries()) result.own[turn] += score;
     }
@@ -206,7 +232,7 @@ export function createPremiumLookaheadSearch(
     return result;
   }
 
-  function summarize(move: Move, outcomes: readonly Outcome[]): RankedPremiumMove {
+  function summarize(move: Move, outcomes: readonly Outcome[], bestLine?: PremiumLookaheadTurn[]): RankedPremiumMove {
     const future = Array<number>(settings.turns - 1).fill(0);
     let opponent = 0, weight = 0, peaks = 0, highest = 0;
     for (const [i, result] of outcomes.entries()) {
@@ -223,7 +249,7 @@ export function createPremiumLookaheadSearch(
       utility: {
         kind: "premium-lookahead", score: move.score, future: averages,
         opponentPoints: solo ? undefined : opponent / weight,
-        total: peaks / weight, highest,
+        total: peaks / weight, highest, bestLine,
         samples: outcomes.length, exact,
       },
     };
@@ -236,17 +262,19 @@ export function createPremiumLookaheadSearch(
     if (!moves.length) return;
     yield { phase: "premium-screen", done: 0, total: 0, stage: 1 };
     const candidates = yield* shortlist(position, moves, settings);
-    const results = new Map<Move, { board: typeof board; outcomes: Outcome[] }>();
+    const results = new Map<Move, { board: typeof board; outcomes: Outcome[]; bestLine?: PremiumLookaheadTurn[] }>();
     const screenCount = exact ? deals.length : Math.min(settings.screenDeals, deals.length);
     function* evaluate(move: Move, count: number) {
       const result = results.get(move) ?? { board: factory.place(board, move), outcomes: [] };
       results.set(move, result);
       try {
         while (result.outcomes.length < count) {
-          const outcome = yield* rollout(move, result.board, deals[result.outcomes.length]);
+          const { bestLine, ...outcome } = yield* rollout(move, result.board, deals[result.outcomes.length]);
+          const previousScore = result.bestLine?.at(-1)?.move?.score ?? 0;
+          if (bestLine && outcome.highest > previousScore) result.bestLine = bestLine;
           result.outcomes.push(outcome);
         }
-        return summarize(move, result.outcomes);
+        return summarize(move, result.outcomes, result.bestLine);
       } catch (error) {
         if (!(error instanceof SearchLimitError)) throw error;
         limited = true;

@@ -1,9 +1,10 @@
 import { SIMULATED_STYLE_LABELS, isSimulatedStyle } from "../../shared/simulated-styles";
 import { ORDINARY_FOLLOW_UP_WEIGHT } from "../../shared/bingo-hunter";
 import { scorePlacement } from "../../shared/game-scoring";
-import type { Game, Move } from "../../shared/model";
+import type { BingoRules, Game, Move } from "../../shared/model";
 import { placeTiles } from "../../shared/move-analysis";
 import { ScoreBreakdownContent } from "./ScoreBreakdown";
+import MoveWord from "./MoveWord";
 import { scoreTone } from "../score-tone";
 import { useScoreTooltip } from "./useScoreTooltip";
 
@@ -29,8 +30,9 @@ type UtilityDetails = {
   checksDefense: boolean;
 };
 
-function UtilityBreakdown({ profile, utility, checksDefense }: UtilityDetails) {
+function UtilityBreakdown({ profile, utility, checksDefense, rules }: UtilityDetails & { rules?: BingoRules }) {
   if ("kind" in utility && utility.kind === "premium-lookahead") {
+    const best = utility.bestLine?.at(-1)?.move;
     const labels = ["Expected points next turn", "Expected points two turns ahead", "Expected points three turns ahead"];
     return (
       <div className="score-breakdown-content">
@@ -48,7 +50,8 @@ function UtilityBreakdown({ profile, utility, checksDefense }: UtilityDetails) {
           <strong>{formatUtility(utility.total)}</strong>
         </div>
         <div className="score-breakdown-line">
-          <span>Highest future play found</span><span>{utility.highest}</span>
+          <span>Highest future play found</span>
+          <span>{best && <>{rules ? <MoveWord move={best} rules={rules} /> : best.word} · </>}{utility.highest}</span>
         </div>
         {utility.opponentPoints !== undefined && (
           <div className="score-breakdown-line">
@@ -273,7 +276,7 @@ export function useMoveScoreTooltip(
     if (utility) return (
       <>
         <strong>{"visibility" in utility.utility ? "Style breakdown" : "Utility breakdown"}</strong>
-        <UtilityBreakdown {...utility} />
+        <UtilityBreakdown {...utility} rules={game?.template} />
       </>
     );
     const breakdown = game && scorePlacement(

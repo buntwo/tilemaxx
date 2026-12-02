@@ -50,6 +50,10 @@ test("Premium Lookahead compares legal scores when a play preserves custom lette
   const { total, highest, future } = ranked[0].utility;
   assert.deepEqual(future, [29, 20]);
   assert.equal(highest, 45);
+  assert.deepEqual(ranked[0].utility.bestLine?.map(({ move, rack, draw }) => [move?.word, rack, draw]), [
+    ["AB", "BC", "D"],
+    ["ABCD", "CD", ""],
+  ]);
   assert.equal(total, (45 + 30) / 2);
   assert.ok(cash.score > total);
   assert.equal(ranked.find(({ move }) => move.id === cash.id)?.utility.total, 10);
@@ -82,6 +86,24 @@ test("Premium Lookahead averages the future peak over the top five first replies
   // Four replies go out immediately. The fifth leaves a 13-point ABC for us.
   assert.equal(row.utility.total, 13 / 5);
   assert.equal(row.utility.highest, 13);
+  assert.deepEqual(row.utility.bestLine?.map(({ player, move }) => [player, move?.word]), [
+    ["you", "AB"], ["opponent", "BX"], ["you", "ABC"],
+  ]);
   assert.deepEqual(row.utility.future, [13 / 5, 0]);
   assert.equal(row.utility.samples, 1);
+});
+
+test("Premium Lookahead keeps both draws when the peak is two turns after the setup", () => {
+  const position = fixture();
+  position.template.premiums[position.template.start + 4] = "QW";
+  const lexicon = new Lexicon(["AB", "ABC", "ABCD", "ABCDE"]);
+  const moves = solvePosition(lexicon, position, position.template);
+  const setup = moves.find((move) => move.word === "AB" && move.direction === "across")!;
+  const [row] = finish(createPremiumLookaheadSearch(lexicon, position, [setup]));
+  assert.equal(row.utility.highest, 120);
+  assert.deepEqual(row.utility.bestLine?.map(({ move, rack, draw }) => [move?.word, rack, draw]), [
+    ["AB", "BC", "E"],
+    ["ABC", "CE", "D"],
+    ["ABCDE", "DE", ""],
+  ]);
 });

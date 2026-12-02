@@ -5317,6 +5317,17 @@ test("solo games show their playing styles and load each sampled utility breakdo
   expect(premium.getByText("Highest future play found")).toBeTruthy();
   expect(premium.queryByText("Expected opponent points")).toBeNull();
   expect(localStorage.getItem("tilemaxx:playing-style:g")).toBe("premium-lookahead");
+  await user.keyboard("{Escape}");
+  const lineButton = screen.getAllByRole("button", { name: /^Show \d+-point line after/ })[0];
+  await user.click(lineButton);
+  const continuation = within(screen.getByRole("region", { name: /^Highest-scoring continuation after/ }));
+  expect(continuation.getByRole("button", { name: /you.*pts/i, pressed: true })).toBeTruthy();
+  expect(continuation.getAllByText("You draw").length).toBeGreaterThan(0);
+  await user.click(continuation.getByRole("button", { name: /^Setup/ }));
+  expect(continuation.getByRole("button", { name: /^Setup/, pressed: true })).toBeTruthy();
+  await user.click(continuation.getByRole("button", { name: "Close highest-scoring continuation" }));
+  expect(screen.queryByRole("region", { name: /^Highest-scoring continuation after/ })).toBeNull();
+  expect(document.activeElement).toBe(lineButton);
 });
 
 test("game options show the saved start time and keep an edited start date", async () => {

@@ -64,6 +64,8 @@ import { useMoveDefinitions } from "./useMoveDefinitions";
 import { DefinitionWord, useMoveDefinitionContext } from "./MoveDefinitions";
 import MoveAnalysis from "./MoveAnalysis";
 import HighCeilingSetups from "./HighCeilingSetups";
+import PremiumLookaheadDetails from "./PremiumLookaheadDetails";
+import type { PremiumLookaheadTurn } from "../../shared/premium-lookahead";
 import EmptyMoveTiles from "./EmptyMoveTiles";
 import MoveWord, { BingoBadge, MoveLetters } from "./MoveWord";
 import BingoOddsControls from "./BingoOddsControls";
@@ -469,6 +471,7 @@ export default function Results({
   const { view, returnView } = navigation;
   const shortlistActive = view === "shortlist";
   const profile = view === "style" ? selectedProfile : undefined;
+  const showPremiumPeak = profile === "premium-lookahead" && !analyzing;
   const bingoStyle = isSimulatedStyle(selectedProfile) ? selectedProfile : undefined;
   const hunterSelected = !!bingoStyle && view === "style";
   const autoMaster = hunterSelected && bingoStyle === "master";
@@ -792,14 +795,14 @@ export default function Results({
   const { canRequestHistogram, requestProfileReplies } = replyAnalysis;
   useEffect(() => {
     const candidates = page.profileHead;
-    if (!profileKey || !candidates?.length || !canRequestHistogram) return;
+    if (!profileKey || !candidates?.length || !canRequestHistogram || showPremiumPeak) return;
     // The parent owns the reply worker and may be replacing it this render.
     let current = true;
     queueMicrotask(() => {
       if (current) requestProfileReplies(profileKey, candidates);
     });
     return () => { current = false; };
-  }, [searchId, profileKey, page.profileHead, canRequestHistogram, requestProfileReplies, workerLimit]);
+  }, [searchId, profileKey, page.profileHead, canRequestHistogram, requestProfileReplies, workerLimit, showPremiumPeak]);
 
   const profileTimings = useRef(new Map<string, CalculationSpan>());
   const timingKey = searchId !== undefined && profileKey ? `${searchId}:${profileKey}` : undefined;
@@ -811,6 +814,23 @@ export default function Results({
     if (cache.size > 2 * MOVE_CACHE_LIMIT) cache.delete(cache.keys().next().value!);
   }, [timingKey, page.profileTiming]);
   const timingStages: MoveTimingStage[] = [];
+  const [premiumSelection, setPremiumSelection] = useState<{ key: string; move: Move; line: PremiumLookaheadTurn[] }>();
+  const premiumDetails = showPremiumPeak && timingKey && premiumSelection?.key === timingKey
+    ? premiumSelection : undefined;
+  const premiumRegionId = useId();
+  const premiumRegion = useRef<HTMLElement>(null);
+  const premiumOpener = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!showPremiumPeak) setPremiumSelection(undefined);
+  }, [showPremiumPeak]);
+  useLayoutEffect(() => {
+    if (!premiumDetails || !premiumRegion.current) return;
+    premiumRegion.current.focus({ preventScroll: true });
+    premiumRegion.current.scrollIntoView?.({
+      block: "nearest",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }, [premiumDetails]);
   const profileRanking = page.profileTiming ?? (timingKey && profileTimings.current.get(timingKey));
   if (shortlistActive && shortlistResult?.searchId === searchId && shortlistResult)
     timingStages.push({ label: "Shortlist ranking", spans: [shortlistResult.timing] });
@@ -1204,7 +1224,7 @@ export default function Results({
     <section
       aria-label="Possible moves"
       data-intro-collapsed={(showIntro && introCollapsed) || undefined}
-      className={`results-panel panel ${!endgame && (analysisGame || rackOdds) ? "with-bingo-odds" : ""}${analysisGame && (replyEnabled || defense) ? " with-reply-column" : ""}${showEndgameSwing ? " with-endgame-estimates" : ""}${(showAdjustedPoints || profile) ? " with-third-score-line" : ""}`}
+      className={`results-panel panel ${!endgame && (analysisGame || rackOdds) ? "with-bingo-odds" : ""}${analysisGame && (replyEnabled || defense || showPremiumPeak) ? " with-reply-column" : ""}${showEndgameSwing ? " with-endgame-estimates" : ""}${(showAdjustedPoints || profile) ? " with-third-score-line" : ""}`}
       style={{
         "--move-row-height": `${moveRowHeight}px`,
         "--result-rank-digits": String(totalMoves).length,
@@ -1668,9 +1688,9 @@ export default function Results({
                 column("PTS", "score", "points")
               )}
             </div>
-            {analysisGame && (replyEnabled || defense) && (
+            {analysisGame && (replyEnabled || defense || showPremiumPeak) && (
               <div className="result-reply-heading">
-                {showEndgameSwing
+                {showPremiumPeak ? "FUTURE BEST" : showEndgameSwing
                   ? column("EST. SWING", "endgame", "estimated endgame swing")
                   : column(
                       "Δ REPLY",
@@ -1753,6 +1773,7 @@ export default function Results({
                   ? undefined
                   : Number(adjusted.toFixed(1));
                 const utility = page.utilities?.[m.id];
+                const peak = utility && "kind" in utility && utility.kind === "premium-lookahead" ? utility : undefined;
                 const sampledStyleRank = utility && "visibility" in utility ? utility.rank : undefined;
                 const utilityTotal = utility && formatUtility(utility.total);
                 const estimate = page.endgame?.[m.id];
@@ -1780,7 +1801,7 @@ export default function Results({
                     "tiles" in threat ? threat.tiles.length : replyAnalysis.opponentRack.length,
                   );
                 const metricId =
-                  (reply || showEndgameSwing) && analysisGame
+                  !showPremiumPeak && (reply || showEndgameSwing) && analysisGame
                     ? `${replyMetricId}-${start + offset}`
                     : undefined;
                 const replyPending =
@@ -1949,7 +1970,8 @@ export default function Results({
                           <small className="result-score-extra">Adj. {adjustedLabel}</small>
                         )}
                       </span>
-                      {showEndgameSwing ? (
+                      {showPremiumPeak && !peak?.bestLine && <span className="result-reply-metric reply-neutral">—</span>}
+                      {!showPremiumPeak && (showEndgameSwing ? (
                         <span className="result-reply-metric" id={metricId}>
                           {swing !== undefined ? (
                             <span
@@ -2010,7 +2032,7 @@ export default function Results({
                             />
                           </span>
                         )
-                      )}
+                      ))}
                       <span className="result-leave">
                         <span>{m.leave || "—"}</span>
                         {!endgame && (analysisGame || rackOdds) && (
@@ -2045,7 +2067,19 @@ export default function Results({
                         m,
                         `${sampledStyleRank ? "Style" : utility ? "Utility" : "Score"} breakdown for ${m.word} at ${moveLocation(m)} ${m.direction}`,
                       )}
-                    {!showEndgameSwing && replyPending && (
+                    {showPremiumPeak && peak?.bestLine && timingKey && (
+                      <button type="button" className="result-peak-trigger" data-move-preview-action
+                        aria-label={`Show ${peak.highest}-point line after ${m.word} at ${movePosition} ${m.direction}`}
+                        aria-expanded={premiumDetails?.move.id === m.id} aria-controls={premiumRegionId}
+                        title="Show highest-scoring continuation"
+                        onClick={(event) => {
+                          premiumOpener.current = event.currentTarget;
+                          setPremiumSelection({ key: timingKey, move: m, line: peak.bestLine! });
+                        }}>
+                        {peak.highest}
+                      </button>
+                    )}
+                    {!showPremiumPeak && !showEndgameSwing && replyPending && (
                       <span
                         className="result-defense-action result-reply-pending"
                         role="img"
@@ -2058,7 +2092,7 @@ export default function Results({
                         />
                       </span>
                     )}
-                    {!showEndgameSwing && !reply && !replyPending && (risk || checkHistogram) && (
+                    {!showPremiumPeak && !showEndgameSwing && !reply && !replyPending && (risk || checkHistogram) && (
                       <div className="result-defense-action result-reply-actions">
                         {risk && (
                           <PremiumRiskButton
@@ -2143,7 +2177,22 @@ export default function Results({
           viewTiming && <MoveTimingButton timing={viewTiming} />
         )}
       </footer>
-      {analysisGame && replyMove && (replyLine || replyDetail || requestedHistogram) && (
+      {analysisGame && premiumDetails && (
+        <section id={premiumRegionId} ref={premiumRegion} tabIndex={-1}
+          className="inline-reply premium-line" aria-label={`Highest-scoring continuation after ${premiumDetails.move.word}`}
+          data-move-preview-action>
+          <div className="premium-line-heading">
+            <h3>Highest-scoring continuation</h3>
+            <button type="button" className="icon-button" aria-label="Close highest-scoring continuation"
+              onClick={() => {
+                setPremiumSelection(undefined);
+                if (premiumOpener.current?.isConnected) premiumOpener.current.focus();
+              }}><X size={16} aria-hidden="true" /></button>
+          </div>
+          <PremiumLookaheadDetails key={premiumDetails.move.id} game={analysisGame} line={premiumDetails.line} />
+        </section>
+      )}
+      {analysisGame && !showPremiumPeak && replyMove && (replyLine || replyDetail || requestedHistogram) && (
         <section
           className={`inline-reply${compact && replyDetail?.kind === "distribution" ? " compact-reply" : ""}`}
           aria-label={`Reply after ${replyMove.word}`}
