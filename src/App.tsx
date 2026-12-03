@@ -84,6 +84,7 @@ import WorkspaceSettings, {
   useWorkspacePreferences,
 } from "./components/WorkspaceSettings";
 import { builtInWordListDefaults } from "../shared/dictionaries";
+import { gameLanguageCode } from "../shared/presets";
 import { browserConcurrency, computeWorkerLimit } from "./compute-workers";
 import { ComputeWorkerLimit } from "./components/ComputeWorkerLimit";
 import Results from "./components/Results";
@@ -137,6 +138,7 @@ import {
   type Move,
   type Player,
   archiveGame,
+  gameWordLanguage,
   orderGames,
   redo,
   tileScore,
@@ -992,11 +994,15 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     if (sidebarOverlay) setSidebarDrawerOpen(visible);
     else setSidebarCollapsed(!visible);
   }
-  const headingMetadata = [
-    selectedGame?.solo && "Solo",
-    selectedGame?.platform,
-    data.dictionaries.find(({ id }) => id === game?.dictionaryId)?.name,
-  ].filter(Boolean).join(" · ");
+  const headingContext = [selectedGame?.solo && "Solo", selectedGame?.platform];
+  const headingLanguage = game
+    ? gameLanguageCode(gameWordLanguage(game.template.rules), game.englishVariant)
+    : gameLanguageCode(selectedGame?.language, selectedGame?.englishVariant);
+  const headingMetadata = [...headingContext, headingLanguage].filter(Boolean).join(" · ");
+  const headingDictionary = data.dictionaries.find(({ id }) => id === (game ?? selectedGame)?.dictionaryId);
+  const headingTitle = headingDictionary
+    ? [...headingContext, headingDictionary.name].filter(Boolean).join(" · ")
+    : headingMetadata;
   const opponentTurn = replay?.frame.move?.player === "opponent";
   const replayScores = game && ((replay?.showRecorded || alternativePreview) ? replay.frame.scores : {
     you: game.scoring?.[opponentTurn ? "opponent" : "you"].points ?? 0,
@@ -1378,7 +1384,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
               </button>
             )}
             {headingMetadata && (
-              <span className="game-heading-metadata" title={headingMetadata}>
+              <span className="game-heading-metadata" title={headingTitle}>
                 {headingMetadata}
               </span>
             )}

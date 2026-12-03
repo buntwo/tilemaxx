@@ -22,6 +22,13 @@ export type Rules = keyof typeof RULE_NAMES;
 export const isWordfeudRules = (rules: Rules) =>
   rules === "wordfeud" || rules.startsWith("wordfeud-");
 
+export const englishVariants = ["en-US", "en-GB"] as const;
+export type EnglishVariant = (typeof englishVariants)[number];
+
+export function getEnglishVariant(language: string | undefined) {
+  return englishVariants.find((variant) => variant === language);
+}
+
 export function gameWordLanguage(rules: Rules) {
   const variant = languageRule(rules);
   if (variant) return variant.language;
@@ -176,6 +183,7 @@ export interface Game extends Position {
   originalPremiums?: Premium[];
   trackedMoves?: TrackedMove[];
   dictionaryId: string;
+  englishVariant?: EnglishVariant;
   past: HistoryEntry[];
   future: HistoryEntry[];
   revision: number;
@@ -246,6 +254,7 @@ export function newGameFromSettings(
     template: game.template,
     originalPremiums: game.originalPremiums,
     dictionaryId: game.dictionaryId,
+    ...(game.englishVariant && { englishVariant: game.englishVariant }),
     board: emptyBoard(game.template.size),
     rack: "",
     past: [],

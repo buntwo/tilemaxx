@@ -14,7 +14,7 @@ import { emptyBoard, remember, type BoardTemplate, type Game } from "../shared/m
 import { CUSTOM_PREMIUMS_TAG, MAX_GAME_TAGS } from "../shared/game-tags";
 import { emptyScoring } from "../shared/game-scoring";
 import { Lexicon, parseWords } from "../shared/lexicon";
-import { PRESETS } from "../shared/presets";
+import { gameLanguageCode, PRESETS } from "../shared/presets";
 import { TILE_SYMBOLS } from "../shared/tile-pool";
 import { crossplayAfterFirstFinalTurn, crossplayAfterLastDraw, opponentEndgameWords } from "./opponent-endgame-fixture";
 import {
@@ -331,7 +331,16 @@ test("tagged uploads are scoped by language while legacy lists still work", asyn
     assert.equal((await setDefault(correct.id)).status, 200);
     const created = await endpoint("/games/new", input);
     assert.equal(created.status, 201);
-    assert.equal((await created.json()).dictionaryId, correct.id);
+    const game: Game = await created.json();
+    const englishVariant = language === "en-US" || language === "en-GB" ? language : undefined;
+    assert.equal(game.dictionaryId, correct.id);
+    assert.equal(game.englishVariant, englishVariant);
+    assert.equal(store.index().games.find(({ id }) => id === game.id)?.englishVariant, englishVariant);
+    if (englishVariant) {
+      const rematch = await endpoint(`/games/${game.id}/rematch`, { startedOn: "2026-12-03" });
+      assert.equal(rematch.status, 201);
+      assert.equal((await rematch.json()).englishVariant, englishVariant);
+    }
     assert.equal((await endpoint("/games/new", { ...input, dictionaryId: other.id })).status, 422);
     const legacyGame = await endpoint("/games/new", { ...input, dictionaryId: legacy.id });
     assert.equal(legacyGame.status, 201);
@@ -1014,17 +1023,17 @@ test("multilingual defaults apply across boards and a Danish play survives save 
   assert.equal(store.index().wordListDefaults?.sv, allForms.id);
   assert.equal(store.index().wordListDefaults?.["sv-WF"], undefined);
   const cases = [
-    ["da", "scrabble", "scrabble-da", danish],
-    ["da", "wordfeud", "wordfeud-da", danish],
-    ["sv", "scrabble", "scrabble-sv", allForms],
-    ["sv", "wordfeud", "wordfeud-sv", allForms],
-    ["sv-WF-strict", "wordfeud", "wordfeud-sv-strict", allForms],
-    ["nb", "scrabble", "scrabble-nb", bokmal],
-    ["nb-WF", "wordfeud", "wordfeud-nb", bokmal],
-    ["nn", "wordfeud", "wordfeud-nn", nynorsk],
+    ["da", "scrabble", "scrabble-da", danish, "DA"],
+    ["da", "wordfeud", "wordfeud-da", danish, "DA"],
+    ["sv", "scrabble", "scrabble-sv", allForms, "SV"],
+    ["sv", "wordfeud", "wordfeud-sv", allForms, "SV"],
+    ["sv-WF-strict", "wordfeud", "wordfeud-sv-strict", allForms, "SV-STRICT"],
+    ["nb", "scrabble", "scrabble-nb", bokmal, "NB"],
+    ["nb-WF", "wordfeud", "wordfeud-nb", bokmal, "NB"],
+    ["nn", "wordfeud", "wordfeud-nn", nynorsk, "NN"],
   ] as const;
   const games: Game[] = [];
-  for (const [language, templateId, rules, dictionary] of cases) {
+  for (const [language, templateId, rules, dictionary, code] of cases) {
     const response = await endpoint("/games/new", {
       name: language, templateId, language, profileId: profile.id, solo: true,
     });
@@ -1033,6 +1042,8 @@ test("multilingual defaults apply across boards and a Danish play survives save 
     assert.equal(game.template.rules, rules);
     assert.equal(game.template.bingo, templateId === "scrabble" ? 50 : 40);
     assert.equal(game.dictionaryId, dictionary.id);
+    const summary = store.index().games.find(({ id }) => id === game.id);
+    assert.equal(gameLanguageCode(summary?.language), code);
     games.push(game);
   }
   const selectedStrict = await endpoint("/games/new", {

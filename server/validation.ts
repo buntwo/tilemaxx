@@ -4,7 +4,7 @@ import { z } from "zod";
 import { validateCrop } from "../shared/screenshot";
 import { countOtherGameTags, gameTagKey, MAX_GAME_TAG_LENGTH, MAX_GAME_TAGS } from "../shared/game-tags";
 import { MAX_TILE_COUNT } from "../shared/tile-pool";
-import { MAX_GAME_NOTES, RULE_NAMES } from "../shared/model";
+import { englishVariants, gameWordLanguage, MAX_GAME_NOTES, RULE_NAMES } from "../shared/model";
 import { PLAYER_PROFILES } from "../shared/player-profiles";
 import { SIMULATED_STYLES } from "../shared/simulated-styles";
 import { sameStylePlacement, STYLE_FACTORS } from "../shared/style-explanation";
@@ -322,6 +322,7 @@ export const gameSchema = gameProgress
     template: templateSchema,
     originalPremiums: premiums.optional(),
     dictionaryId: z.string().max(100),
+    englishVariant: z.enum(englishVariants).optional(),
     board: z.array(cell).max(625),
     revision: z.number().int().min(0),
     updatedAt: z.string().max(50),
@@ -331,6 +332,10 @@ export const gameSchema = gameProgress
     archivedState: gameProgress
       .extend({ premiums: premiums.optional(), replayRecovery })
       .optional(),
+  })
+  .refine((g) => !g.englishVariant || gameWordLanguage(g.template.rules) === "en", {
+    path: ["englishVariant"],
+    message: "An English variant requires English game rules.",
   })
   .refine((g) => {
     const size = g.template.size ** 2;

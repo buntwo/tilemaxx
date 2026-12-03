@@ -2,6 +2,7 @@ import { languageRuleIds, languageRules, type LanguageRules } from "./language-r
 import {
   RULE_NAMES,
   type BoardTemplate,
+  type EnglishVariant,
   type Premium,
   type Rules,
 } from "./model";
@@ -39,6 +40,12 @@ export type WordListLanguage = Exclude<GameLanguage, LanguageAlias>;
 
 export function wordListLanguage(language: GameLanguage): WordListLanguage {
   return wordListLanguageAliases[language as LanguageAlias] ?? (language as WordListLanguage);
+}
+
+export function gameLanguageCode(language: GameLanguage | undefined, englishVariant?: EnglishVariant) {
+  if (!language) return;
+  if (language === "sv-WF-strict") return "SV-STRICT";
+  return (language === "en" && englishVariant ? englishVariant : wordListLanguage(language)).toUpperCase();
 }
 
 export const wordListLanguageLabels: Record<WordListLanguage, string> = {

@@ -4,6 +4,7 @@ import { defaultDictionary, dictionaryMatchesRules, type WordListDefaults } from
 import {
   emptyBoard,
   gameWordLanguage,
+  getEnglishVariant,
   type BoardTemplate,
   type Dictionary,
   type Game,
@@ -89,6 +90,7 @@ export default function NewGameDialog({
       ? templateForLanguage(boardLayout, language)
       : boardLayout;
   const wordListForGame = language ?? (template ? gameWordLanguage(template.rules) : "en");
+  const englishVariant = getEnglishVariant(language);
   const dictionaryGroup = language
     ? `${templateId}:${language}`
     : wordListForGame;
@@ -129,6 +131,7 @@ export default function NewGameDialog({
               firstPlayer: solo ? undefined : firstPlayer,
               template,
               dictionaryId,
+              ...(englishVariant && { englishVariant }),
               board: emptyBoard(template.size),
               rack: "",
               past: [],

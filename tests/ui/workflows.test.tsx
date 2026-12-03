@@ -1609,6 +1609,29 @@ test.each(["lexulous", "super-lexulous"])(
   },
 );
 
+test("a saved English region appears in the game header, details, and active list", async () => {
+  setWordListDefaults({ "en-GB": "test" });
+  const user = await start();
+  await user.click(screen.getByRole("button", { name: "New game" }));
+  const setup = within(screen.getByRole("dialog", { name: "New game" }));
+  await user.type(setup.getByLabelText("Opponent"), "Regional game");
+  await user.selectOptions(setup.getByLabelText("Board layout"), "lexulous");
+  await user.selectOptions(setup.getByLabelText("Language"), "en-GB");
+  await user.click(setup.getByRole("button", { name: "Create game" }));
+
+  expect((await screen.findByText("EN-GB", { selector: ".game-heading-metadata" })).title).toBe("Test words");
+  expect(remote.games[1].englishVariant).toBe("en-GB");
+  const options = await openGameOptions(user);
+  expect(options.getByText("EN-GB", { selector: "dd" })).toBeTruthy();
+  expect(options.getByRole("option", { name: "Test words", selected: true })).toBeTruthy();
+  await user.click(options.getByRole("button", { name: "Close dialog" }));
+
+  await user.click(navLink("Active games list"));
+  const active = within(screen.getByRole("region", { name: "Active games" }));
+  const row = active.getByRole("button", { name: /^Regional game.*EN-GB/ });
+  expect(within(row).getByTitle("Test words").textContent).toBe("EN-GB");
+});
+
 test("Wordfeud uses the configured French list and allows a per-game override", async () => {
   const imported = (id: string, name: string) => ({
     id, name, count: 8, builtin: false, description: "",
@@ -5628,12 +5651,12 @@ test("multiple games retain separate racks and word lists", async () => {
   let options = await openGameOptions(user);
   await user.selectOptions(dictionary(options), "other");
   await user.click(options.getByRole("button", { name: "Close dialog" }));
-  expect(screen.getByText("Scrabble GO · Other words", { selector: ".game-heading-metadata" })).toBeTruthy();
+  expect(screen.getByText("Scrabble GO · EN", { selector: ".game-heading-metadata" }).title).toBe("Scrabble GO · Other words");
   await act(() => store.flush());
   await user.click(cell("Switch game"));
   await user.click(screen.getByRole("menuitemradio", { name: /^First game/ }));
   expect(current().rack).toBe("CAT");
-  expect(screen.getByText("Test words", { selector: ".game-heading-metadata" })).toBeTruthy();
+  expect(screen.getByText("EN", { selector: ".game-heading-metadata" }).title).toBe("Test words");
   options = await openGameOptions(user);
   expect(dictionary(options).value).toBe("test");
   await user.click(options.getByRole("button", { name: "Close dialog" }));
@@ -5909,9 +5932,9 @@ test("archived games sort by finishing time with date and last-move fallbacks an
   }
   expect(listedEnd("Zora")?.textContent).toBe("Ended Jun 5, 2026");
   expect(listedEnd("Zora")?.getAttribute("datetime")).toBe("2026-06-05");
-  expect(archive.getByRole("button", { name: /^Sam Cooke.*Club word list.*Ended/ })).toBeTruthy();
-  expect(archive.getByRole("button", { name: /^Alex Sampson.*Test words/ })).toBeTruthy();
-  expect(archive.getByRole("button", { name: /^Morgan.*Sam · Word list unavailable/ })).toBeTruthy();
+  expect(within(archive.getByRole("button", { name: /^Sam Cooke.*EN · Ended/ })).getByTitle("Club word list")).toBeTruthy();
+  expect(archive.getByRole("button", { name: /^Alex Sampson.*EN · / })).toBeTruthy();
+  expect(within(archive.getByRole("button", { name: /^Morgan.*Sam · EN · / })).getByTitle("Word list unavailable")).toBeTruthy();
   expect(store.getSnapshot().games.recent).toBeUndefined();
   await user.type(search, " sAm ");
   expect(names()).toEqual(["Sam Cooke", "Alex Sampson"]);
@@ -6073,9 +6096,9 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
       .getAllByRole("listitem")
       .map((row) => row.querySelector(".game-picker-label")?.textContent);
   expect(names()).toEqual([
-    "ZoeTest words · May 12, 2026",
-    "Saved matchTest words · Apr 20, 2025",
-    "AlexTest words · Date not set",
+    "ZoeEN · May 12, 2026",
+    "Saved matchEN · Apr 20, 2025",
+    "AlexEN · Date not set",
   ]);
   await user.selectOptions(archived().getByLabelText("Sort by"), "opponent");
   expect(
@@ -6128,12 +6151,12 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   await user.click(reopened.getByRole("button", { name: "Close dialog" }));
   await user.click(navLink("Archived games"));
   await user.selectOptions(archived().getByLabelText("Sort by"), "date");
-  expect(names()[0]).toBe("SamClub night · Test words · Jun 1, 2026");
+  expect(names()[0]).toBe("SamClub night · EN · Jun 1, 2026");
   await user.click(
     archived().getByRole("button", { name: /Sam.*Club night.*2026/ }),
   );
   expect(screen.getByRole("heading", { name: "Sam" })).toBeTruthy();
-  expect(screen.getByText("Club night · Test words", { selector: ".game-heading-metadata" })).toBeTruthy();
+  expect(screen.getByText("Club night · EN", { selector: ".game-heading-metadata" }).title).toBe("Club night · Test words");
   expect(screen.queryByRole("button", { name: "Switch game" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Back to archived games" })).toBeNull();
   expect(navLink("Archived games").getAttribute("aria-current")).toBe("page");
@@ -6175,7 +6198,7 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   });
   await user.click(navLink("Archived games"));
   expect(location.pathname).toBe("/archived-games");
-  expect(names()[0]).toBe("SamClub night · Test words · Jun 1, 2026");
+  expect(names()[0]).toBe("SamClub night · EN · Jun 1, 2026");
   expect(screen.queryByRole("heading", { name: "Sam" })).toBeNull();
   await user.click(navLink("Active games"));
   expect(screen.getByRole("heading", { name: "First game" })).toBeTruthy();
@@ -6365,7 +6388,7 @@ test("the game header, picker, and archive mark incomplete move histories", asyn
 });
 
 test.each(["phone", "tablet", "desktop"])(
-  "the %s header shows the platform and word list with the selector in Game options",
+  "the %s header shows the platform and language code with the word list selector in Game options",
   async (layout) => {
     Object.assign(remote.games[0], {
       revision: 1,
@@ -6376,7 +6399,7 @@ test.each(["phone", "tablet", "desktop"])(
     const user = await start(layout === "phone" ? 360 : layout === "tablet" ? 820 : 1200);
     await waitFor(() => expect(current().revision).toBe(1));
     const heading = cell("Game options").closest("header")!;
-    expect(within(heading).getByText("Lexulous · Test words")).toBeTruthy();
+    expect(within(heading).getByText("Lexulous · EN").title).toBe("Lexulous · Test words");
     expect(within(heading).getByRole("group", { name: "Tracked score" })).toBeTruthy();
     expect(heading.querySelector("time")).toBeNull();
     const board = screen.getByRole("region", { name: "Game board" });

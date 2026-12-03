@@ -50,6 +50,7 @@ export type GameSummary = Pick<
   | "startedOn"
   | "archived"
   | "revision"
+  | "englishVariant"
 > & {
   dictionaryId?: Game["dictionaryId"];
   endedOn?: string;
@@ -164,6 +165,7 @@ export function summarizeGame(game: Game): GameSummary {
     profileId,
     name,
     dictionaryId,
+    englishVariant,
     platform,
     startedOn,
     archived,
@@ -192,6 +194,7 @@ export function summarizeGame(game: Game): GameSummary {
     profileId,
     name,
     dictionaryId,
+    ...(englishVariant && { englishVariant }),
     ...(game.solo && { solo: game.solo }),
     ...(platform !== undefined && { platform }),
     ...(game.tags?.length && { tags: game.tags }),

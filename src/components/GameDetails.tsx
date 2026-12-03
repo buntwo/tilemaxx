@@ -2,7 +2,8 @@ import { dictionaryMatchesRules } from "../../shared/dictionaries";
 import { useId, useState, type ReactNode } from "react";
 import { History, Info } from "lucide-react";
 import { opponentNameMatches } from "../../shared/game-index";
-import { localDate, MAX_GAME_NOTES, type Dictionary, type Game, type GameScoring, type Player } from "../../shared/model";
+import { gameWordLanguage, localDate, MAX_GAME_NOTES, type Dictionary, type Game, type GameScoring, type Player } from "../../shared/model";
+import { gameLanguageCode } from "../../shared/presets";
 import { gamePlatforms } from "../premium-palettes";
 import SuggestionInput from "./SuggestionInput";
 
@@ -47,17 +48,20 @@ export function GameMetadata({
   game,
   endedOn,
   endedAt,
+  languageCode,
   wordList,
 }: {
   game: Pick<Game, "platform" | "startedOn">;
   endedOn?: string;
   endedAt?: string | null;
+  languageCode?: string;
   wordList?: string;
 }) {
+  const wordListLabel = languageCode ? <span title={wordList}>{languageCode}</span> : wordList;
   return (
     <>
       {game.platform && <>{game.platform} · </>}
-      {wordList && <>{wordList} · </>}
+      {wordListLabel && <>{wordListLabel} · </>}
       <GameDate
         date={endedOn ?? game.startedOn}
         timestamp={endedAt}
@@ -98,7 +102,7 @@ export function GameOptionDetails({
   onChooseFirstPlayer,
   onAboutWordLists,
 }: {
-  game: Pick<Game, "archived" | "startedOn" | "startedAt" | "dictionaryId" | "notes" | "solo" | "firstPlayer" | "template">;
+  game: Pick<Game, "archived" | "startedOn" | "startedAt" | "dictionaryId" | "englishVariant" | "notes" | "solo" | "firstPlayer" | "template">;
   end?: GameScoring["end"];
   board: string;
   dictionaries: readonly Dictionary[];
@@ -127,6 +131,8 @@ export function GameOptionDetails({
         )}
         <dt>Board</dt>
         <dd>{board}</dd>
+        <dt>Language</dt>
+        <dd>{gameLanguageCode(gameWordLanguage(game.template.rules), game.englishVariant)}</dd>
         {!game.solo && (
           <>
             <dt><label htmlFor={firstPlayerId}>Goes first</label></dt>

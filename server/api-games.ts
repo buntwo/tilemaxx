@@ -21,6 +21,7 @@ import {
   archiveGame,
   emptyBoard,
   gameWordLanguage,
+  getEnglishVariant,
   newGameFromSettings,
   redo,
   remember,
@@ -476,6 +477,7 @@ export function createGameCommands(store: Store) {
     const template = selectedLanguage
       ? templateForLanguage(layout, selectedLanguage)
       : layout;
+    const englishVariant = getEnglishVariant(selectedLanguage);
     const dictionaryId =
       request.dictionaryId ??
       defaultDictionary(
@@ -497,6 +499,7 @@ export function createGameCommands(store: Store) {
         ...(solo && { solo: true }),
         template,
         dictionaryId,
+        ...(englishVariant && { englishVariant }),
         board: emptyBoard(template.size),
         rack: "",
         past: [],

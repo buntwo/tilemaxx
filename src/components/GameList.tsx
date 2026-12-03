@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode, type Ref } from "react";
 import { ArrowLeft } from "lucide-react";
+import { dictionaryWordListLanguage } from "../../shared/dictionaries";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
 import { gameTagsMatch } from "../../shared/game-tags";
 import type { Dictionary } from "../../shared/model";
+import { gameLanguageCode } from "../../shared/presets";
 import type { ActiveGameSort as GameListSort } from "../navigation";
 import { IncompleteMoveHistoryIcon, GameMetadata } from "./GameDetails";
 import GameScoreBadge, { describeGameScore } from "./GameScoreBadge";
@@ -99,7 +101,7 @@ export default function GameList({
   onOpen: (id: string) => void;
   onBack: () => void;
 }) {
-  const dictionaryNames = new Map(dictionaries.map(({ id, name }) => [id, name]));
+  const dictionariesById = new Map(dictionaries.map((dictionary) => [dictionary.id, dictionary]));
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (archived) return;
@@ -185,48 +187,53 @@ export default function GameList({
             </div>
             {results.length ? (
               <ul className="game-list-rows" data-active={!archived || undefined}>
-                {results.map((game) => (
-                  <li key={game.id}>
-                    <button
-                      className="game-list-open"
-                      aria-description={
-                        game.score ? describeGameScore(game.score) : undefined
-                      }
-                      onClick={() => onOpen(game.id)}
-                    >
-                      <LayoutThumbnail
-                        thumbnail={game.thumbnail}
-                        platform={game.platform}
-                      />
-                      <span className="game-picker-label">
-                        <strong>
-                          {game.name}
-                          {!game.fullMoveHistory && <IncompleteMoveHistoryIcon />}
-                        </strong>
-                        <small>
-                          {!archived && (
-                            <>
-                              <span className="game-list-turn" data-turn={game.turnStatus}>
-                                {turnLabels[game.turnStatus ?? (game.solo ? "solo" : "unknown")]}
-                              </span>
-                              {" · "}
-                            </>
-                          )}
-                          <GameMetadata
-                            game={game}
-                            endedOn={game.endedOn}
-                            endedAt={game.endedAt}
-                            wordList={game.dictionaryId
-                              ? dictionaryNames.get(game.dictionaryId) ?? "Word list unavailable"
-                              : undefined}
-                          />
-                        </small>
-                        <GameTagBadges tags={game.tags} />
-                      </span>
-                      <GameListValues game={game} now={now} />
-                    </button>
-                  </li>
-                ))}
+                {results.map((game) => {
+                  const dictionary = game.dictionaryId ? dictionariesById.get(game.dictionaryId) : undefined;
+                  const language = game.language ?? (dictionary && dictionaryWordListLanguage(dictionary));
+                  return (
+                    <li key={game.id}>
+                      <button
+                        className="game-list-open"
+                        aria-description={
+                          game.score ? describeGameScore(game.score) : undefined
+                        }
+                        onClick={() => onOpen(game.id)}
+                      >
+                        <LayoutThumbnail
+                          thumbnail={game.thumbnail}
+                          platform={game.platform}
+                        />
+                        <span className="game-picker-label">
+                          <strong>
+                            {game.name}
+                            {!game.fullMoveHistory && <IncompleteMoveHistoryIcon />}
+                          </strong>
+                          <small>
+                            {!archived && (
+                              <>
+                                <span className="game-list-turn" data-turn={game.turnStatus}>
+                                  {turnLabels[game.turnStatus ?? (game.solo ? "solo" : "unknown")]}
+                                </span>
+                                {" · "}
+                              </>
+                            )}
+                            <GameMetadata
+                              game={game}
+                              endedOn={game.endedOn}
+                              endedAt={game.endedAt}
+                              languageCode={gameLanguageCode(language, game.englishVariant)}
+                              wordList={game.dictionaryId
+                                ? dictionary?.name ?? "Word list unavailable"
+                                : undefined}
+                            />
+                          </small>
+                          <GameTagBadges tags={game.tags} />
+                        </span>
+                        <GameListValues game={game} now={now} />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="muted" role="status">
