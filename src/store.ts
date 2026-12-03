@@ -826,7 +826,11 @@ export class GameStore {
     return saved;
   }
   async importDictionary(name: string, text: string, language: ImportedWordListLanguage) {
-    const dictionary = await api<Dictionary & { rejected?: number; duplicates?: number }>("/dictionaries", "POST", {
+    const dictionary = await api<Dictionary & {
+      rejected?: number;
+      outOfRange?: number;
+      duplicates?: number;
+    }>("/dictionaries", "POST", {
       name,
       text,
       language,

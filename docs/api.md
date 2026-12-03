@@ -71,7 +71,7 @@ are additionally checked at runtime.
 | `PUT /profiles/:id/game-order` | Set `{"gameIds":[…]}` to a permutation of the profile's active games. |
 | `POST /templates` · `PUT /templates/:id` · `DELETE /templates/:id` | Manage custom board templates. A new template receives a server-generated ID. |
 | `PUT /settings/word-list-defaults/:language` | Set the shared server default for a language listed below. Send `{"dictionaryId":"installed-id"}` or `{"dictionaryId":null}` to clear it. |
-| `GET /dictionaries/:id` · `POST /dictionaries` · `DELETE /dictionaries/:id` | Download plain text, import `{"name":"…","text":"…","language":"da"}`, or remove an unused custom word list. Import returns the dictionary with its saved word `count` and adds `rejected` and `duplicates` when their counts are nonzero. |
+| `GET /dictionaries/:id` · `POST /dictionaries` · `DELETE /dictionaries/:id` | Download plain text, import `{"name":"…","text":"…","language":"da"}`, or remove an unused custom word list. Import returns the dictionary with its saved word `count`. Nonzero counts include `rejected` for unsupported spellings, `outOfRange` for entries outside 2–25 letters, and `duplicates` for repeat spellings. |
 | `PUT /dictionaries/:id/language` | Change an imported list’s language with `{"language":"fr"}`. Returns the updated `dictionary` and `clearedDefaults` language keys. Saved games continue to use the list. |
 | `POST /word-check` | Check up to 100 `words` against `dictionary: {"id":"…"}` or `dictionary: {"text":"…"}`. Inline lists are transient. |
 | `GET /definitions?language=en&word=CAT` | Look up English or French definitions, with up to two `word` parameters. |

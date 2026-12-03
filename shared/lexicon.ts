@@ -5,7 +5,9 @@ export function parseWordList(text: string, rules = "scrabble") {
   const words = new Set<string>();
   const examples: number[] = [];
   const variant = languageRule(rules);
+  const { code } = alphabetFor(rules);
   let rejected = 0;
+  let outOfRange = 0;
   let duplicates = 0;
   for (const [index, line] of text.split(/\r?\n/).entries()) {
     const trimmed = line.trim().replace(/^"|"$/g, "");
@@ -13,15 +15,20 @@ export function parseWordList(text: string, rules = "scrabble") {
     // Legacy lists can contain trailing commentary separated by whitespace.
     const word = variant ? normalizeWord(trimmed, rules) : trimmed.split(/\s+/)[0].toUpperCase();
     if (!(variant ? playableWord(word, rules) : /^[A-Z]{2,25}$/.test(word))) {
-      rejected++;
-      if (examples.length < 5) examples.push(index + 1);
+      const outsideLengthRange = word.length === 1 || word.length > 25;
+      if (outsideLengthRange && (variant ? [...word].every((letter) => code(letter) >= 0) : /^[A-Z]+$/.test(word))) {
+        outOfRange++;
+      } else {
+        rejected++;
+        if (examples.length < 5) examples.push(index + 1);
+      }
     } else if (words.has(word)) {
       duplicates++;
     } else {
       words.add(word);
     }
   }
-  return { words: [...words].sort(), rejected, duplicates, examples };
+  return { words: [...words].sort(), rejected, outOfRange, duplicates, examples };
 }
 
 export function parseWords(text: string, rules = "scrabble"): string[] {

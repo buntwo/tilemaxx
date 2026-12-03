@@ -261,6 +261,9 @@ export default function WordLists({
             {(importSummary.rejected ?? 0).toLocaleString()} rejected.{" "}
             {(importSummary.duplicates ?? 0).toLocaleString()}{" "}
             {importSummary.duplicates === 1 ? "duplicate" : "duplicates"} removed.
+            {!!importSummary.outOfRange && (
+              <> {importSummary.outOfRange.toLocaleString()} outside 2–25 letters skipped.</>
+            )}
           </p>
         )}
         {errorNotice}

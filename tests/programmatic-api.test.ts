@@ -364,9 +364,20 @@ test("dictionary uploads report filtered and duplicate entries", async (t) => {
   assert.equal(result.duplicates, 1);
   assert.equal(store.dictionaryText(result.id), "CAFE\nÅR\n");
 
+  const longest = "A".repeat(25);
+  const norwegian = await upload("Norwegian lengths", `a\n${longest}A\n${longest}\nBÅT`, "nb");
+  assert.equal(norwegian.status, 201);
+  const saved = await norwegian.json();
+  assert.equal(saved.count, 2);
+  assert.equal(saved.outOfRange, 2);
+  assert.equal(saved.rejected, undefined);
+  assert.equal(store.dictionaryText(saved.id), `${longest}\nBÅT\n`);
+
   for (const [name, text, language, message] of [
     ["Danish rejected", "ÅR\nX-Y\n27", "da", /2 unsupported.*No words were imported.*lines 2, 3/],
     ["French rejected", "123", "fr", /1 unsupported.*No words were imported.*line 1/],
+    ["Norwegian invalid", `a\n${longest}!\nBÅT`, "nb", /1 unsupported.*No words were imported.*line 2/],
+    ["Norwegian lengths only", `a\n${longest}A`, "nb", /No words were imported.*2 entries were outside the 2–25 letter range/],
   ] as const) {
     const invalid = await upload(name, text, language);
     assert.equal(invalid.status, 422);
