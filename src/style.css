@@ -6879,6 +6879,7 @@ label + label {
   height: 24px;
   flex-wrap: nowrap;
 }
+.phone-board-column [data-boardless-turn] .last-play-row,
 .phone-board-column .last-play-row:has(> .last-play-tile-warning) {
   height: auto;
   flex-wrap: wrap;
@@ -6897,9 +6898,6 @@ label + label {
   white-space: nowrap;
 }
 .phone-board-column .last-play-bag { flex-shrink: 1; }
-@container phone-board (max-width: 450px) {
-  .phone-board-column [data-boardless-turn] .last-play-bag { display: none; }
-}
 .move-review :is(.direct-entry-tools, .phone-rack-details) { display: none; }
 .board-review-actions {
   display: flex;

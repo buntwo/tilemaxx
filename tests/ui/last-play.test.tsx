@@ -152,6 +152,19 @@ test("the latest-turn strip abbreviates exchanges with known tiles or a count", 
   expect(screen.getByText("Exch")).toBeTruthy();
 });
 
+test("the latest-turn strip shows tile counts after a pass or exchange", () => {
+  const pass = recordBoardlessTurn(opponentBingo(), "you", { kind: "pass" });
+  const bag = { bagSize: 83, bagConfirmed: false, unseenPool: unseenTiles(pass, pass.template) };
+  const { rerender } = render(<LastPlay game={pass} bag={bag} />);
+  const bagStatus = () => screen.getByText("Bag: 83 · 42% V · 2 B", { selector: ".last-play-bag" });
+
+  expect(bagStatus().closest(".last-play-row")).toBe(screen.getByText("Pass").closest(".last-play-row"));
+
+  const exchange = recordBoardlessTurn(pass, "opponent", { kind: "exchange", count: 4 });
+  rerender(<LastPlay game={exchange} bag={bag} />);
+  expect(bagStatus().closest(".last-play-row")).toBe(screen.getByText("Exch 4").closest(".last-play-row"));
+});
+
 test("the bag status puts vowel and blank values before their labels", () => {
   const game = opponentBingo();
   const unseenPool = unseenTiles(game, game.template);
