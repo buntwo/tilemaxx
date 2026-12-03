@@ -49,7 +49,7 @@ export default function WordListChecker({
   const listName = local?.name ?? dictionary?.name;
   const current = check?.source === source ? check : undefined;
   const result = current?.result;
-  const language = !local && dictionary && !rules ? dictionaryDefinitionLanguage(dictionary, wordListDefaults) : undefined;
+  const language = !local && dictionary ? dictionaryDefinitionLanguage(dictionary, wordListDefaults) : undefined;
   const definitionWords = useMemo(() => {
     if (current?.result === "found") return [{ word: current.word }];
   }, [current]);
@@ -64,7 +64,7 @@ export default function WordListChecker({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!source || result === "checking") return;
-    const word = rules ? normalizeWord(input, rules) : (language ? definitionTileKey(input) ?? "" : input.trim()).toUpperCase();
+    const word = rules ? normalizeWord(input, rules) : (language ? definitionTileKey(input, language) ?? "" : input.trim()).toUpperCase();
     if (!playableWord(word, rules)) {
       setCheck({
         source,

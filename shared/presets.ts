@@ -1,4 +1,4 @@
-import { languageRuleIds, languageRules } from "./language-rules";
+import { languageRuleIds, languageRules, type LanguageRules } from "./language-rules";
 import {
   RULE_NAMES,
   type BoardTemplate,
@@ -55,6 +55,19 @@ export const wordListLanguageLabels: Record<WordListLanguage, string> = {
   sv: "Swedish",
 };
 export const wordListLanguages = Object.keys(wordListLanguageLabels) as WordListLanguage[];
+
+// Library import accepts spellings understood by any preset for the language.
+export const wordListImportRules = {
+  en: undefined,
+  fr: undefined,
+  it: undefined,
+  da: "scrabble-da",
+  de: "scrabble-de",
+  nl: "scrabble-nl",
+  nb: "scrabble-nb",
+  nn: "wordfeud-nn",
+  sv: "scrabble-sv",
+} as const satisfies Record<Exclude<WordListLanguage, "en-US" | "en-GB">, LanguageRules | undefined>;
 
 type LanguageOption = { id: GameLanguage; label: string; rules: Rules };
 

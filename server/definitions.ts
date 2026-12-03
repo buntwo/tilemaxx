@@ -98,7 +98,7 @@ export function lookupDefinitions(
   wordLanguage: DefinitionLanguage,
   definitionLanguage: DefinitionLanguage,
 ): WordDefinition[] {
-  const key = definitionTileKey(word);
+  const key = definitionTileKey(word, wordLanguage);
   if (!key) return [];
   const rows = db
     .prepare(definitionLookupSql)

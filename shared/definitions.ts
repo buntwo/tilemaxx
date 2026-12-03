@@ -1,5 +1,6 @@
+import { normalizeWord, playableWord } from "./alphabet";
 import { gameWordLanguage, type Rules } from "./model";
-import { wordListLanguage } from "./presets";
+import { wordListImportRules, wordListLanguage } from "./presets";
 
 export const definitionLanguages = ["en", "fr", "da", "de", "nb", "nl", "nn", "sv"] as const;
 export type DefinitionLanguage = (typeof definitionLanguages)[number];
@@ -30,7 +31,12 @@ export function definitionSpelling(word: string) {
   return word.trim().normalize("NFC").toLowerCase().replaceAll("’", "'");
 }
 
-export function definitionTileKey(word: string) {
+export function definitionTileKey(word: string, language: DefinitionLanguage = "en") {
+  const rules = wordListImportRules[language];
+  if (rules) {
+    const normalized = normalizeWord(word, rules);
+    return playableWord(normalized, rules) ? normalized.toLowerCase() : null;
+  }
   const key = definitionSpelling(word)
     .replaceAll("œ", "oe")
     .replaceAll("æ", "ae")

@@ -79,10 +79,13 @@ Download the definition exports manually and place them in `data/definitions/` i
 | --- | --- | --- |
 | `fr.jsonl.gz` | French words, French definitions | [French Wiktionnaire export](https://kaikki.org/frwiktionary/rawdata.html) |
 | `fr-en.jsonl.gz` | French words, English glosses | [French entries from English Wiktionary](https://kaikki.org/dictionary/French/) |
+| `da-en.jsonl.gz`, `de-en.jsonl.gz`, `nl-en.jsonl.gz`, `sv-en.jsonl.gz` | Danish, German, Dutch, and Swedish words with English glosses | [English Wiktionary exports via Kaikki](https://kaikki.org/dictionary/) |
+| `nb-en.jsonl.gz`, `nn-en.jsonl.gz` | Norwegian Bokmål and Nynorsk words with English glosses | [English Wiktionary exports via Kaikki](https://kaikki.org/dictionary/) |
+| `sv-people-en.jsonl.gz` | Additional Swedish words with English equivalents | [KTH’s People’s Dictionary](https://ordbok.nada.kth.se/folkets/om.en.html), converted to Wiktextract JSON Lines |
 | `en.jsonl.gz` | English words, English definitions | [English entries from English Wiktionary](https://kaikki.org/dictionary/English/) |
 | `en.tsv` | English words, English definitions | User-supplied [CrowdsourcedDefs CSW24 TSV](https://github.com/jvc56/CrowdsourcedDefs/tree/main/editions/2) |
 
-Wiktionary inputs use Wiktextract JSON Lines, also accepted uncompressed as `fr.jsonl`, `fr-en.jsonl`, and `en.jsonl`. The TSV uses one word and one definition per row. Keep all inputs and the generated database in the ignored data directory.
+Wiktionary inputs use Wiktextract JSON Lines, and can also be supplied uncompressed with the `.jsonl` extension. Keep one file per source. The TSV uses one word and one definition per row. Keep all inputs and the generated database in the ignored data directory.
 
 Run the importer from the checkout after installing dependencies.
 
@@ -98,7 +101,7 @@ docker compose exec -T tilemaxx node dist-server/import-definitions.js
 
 The command finds the installed exports and builds `data/definitions/definitions.sqlite`. Rerun it after replacing an export. It skips unchanged sources and keeps each previous index usable if its replacement fails. Wait for files to finish copying before running it. Set `DATA_DIR` if the checkout uses a different data directory. The index preserves accented spellings, links Wiktionary entries to their sources, and keeps these definition sources independent of the word lists used to validate plays.
 
-On desktop, hover over a word in **Possible moves** for half a second, or right-click a placed tile to see the words that cross it. Tilemaxx reads the installed index automatically and shows English definitions for English and French games.
+On desktop, hover over a word in **Possible moves** for half a second, or right-click a placed tile to see the words that cross it. Tilemaxx reads the installed index automatically and shows English glosses for installed sources. Scrabble and Wordfeud share sources for the same language. Bokmål and Nynorsk use separate sources.
 
 ## Programmatic access
 

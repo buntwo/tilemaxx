@@ -1,6 +1,6 @@
 import { languageRule, type LanguageRules } from "./language-rules";
 import { gameWordLanguage, type Dictionary, type Rules } from "./model";
-import { wordListLanguage, wordListLanguageAliases, type GameLanguage, type WordListLanguage } from "./presets";
+import { wordListLanguage, wordListLanguageAliases, wordListImportRules, type GameLanguage } from "./presets";
 import { isDefinitionLanguage, type DefinitionLanguage } from "./definitions";
 
 export const grammalecteDownloadName = "fr.d61940ba";
@@ -18,18 +18,7 @@ export const builtInWordListDefaults: Readonly<WordListDefaults> = {
   "en-US": "wordnik",
 };
 
-// Library import accepts spellings understood by any preset for the language.
-export const wordListImportRules = {
-  en: undefined,
-  fr: undefined,
-  it: undefined,
-  da: "scrabble-da",
-  de: "scrabble-de",
-  nl: "scrabble-nl",
-  nb: "scrabble-nb",
-  nn: "wordfeud-nn",
-  sv: "scrabble-sv",
-} as const satisfies Record<Exclude<WordListLanguage, "en-US" | "en-GB">, LanguageRules | undefined>;
+export { wordListImportRules };
 
 export type ImportedWordListLanguage = keyof typeof wordListImportRules;
 export const importedWordListLanguages = Object.keys(wordListImportRules) as ImportedWordListLanguage[];

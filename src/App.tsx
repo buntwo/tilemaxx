@@ -2220,8 +2220,18 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
             <a href="https://kaikki.org/" target="_blank" rel="noreferrer">
               Kaikki’s Wiktextract exports
             </a>.
-            Tilemaxx displays selected glosses and folds accents for lookup.
+            Tilemaxx matches board spellings using each language’s tile rules.
             Each Wiktionary headword in a tooltip links to its source entry.
+          </p>
+          <p>
+            The optional Swedish supplement uses English equivalents and inflections from{" "}
+            <a href="https://ordbok.nada.kth.se/folkets/om.en.html" target="_blank" rel="noreferrer">
+              KTH’s People’s Dictionary
+            </a>{" "}
+            under{" "}
+            <a href="https://creativecommons.org/licenses/by-sa/2.5/" target="_blank" rel="noreferrer">
+              CC BY-SA 2.5
+            </a>.
           </p>
         </Modal>
       )}

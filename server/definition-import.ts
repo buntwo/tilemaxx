@@ -10,21 +10,59 @@ import {
   definitionTileKey,
   type DefinitionLanguage,
 } from "../shared/definitions";
+import { wordListLanguageLabels } from "../shared/presets";
 import { definitionIndexPath, openDefinitionIndex } from "./definitions";
 
-const sources = [
-  { stem: "en", word: "en", gloss: "en", format: "wiktextract" },
-  { stem: "fr", word: "fr", gloss: "fr", format: "wiktextract" },
-  { stem: "fr-en", word: "fr", gloss: "en", format: "wiktextract" },
-  { stem: "en", word: "en", gloss: "en", format: "crowdsourceddefs" },
-] as const satisfies readonly {
+type Source = {
   stem: string;
   word: DefinitionLanguage;
   gloss: DefinitionLanguage;
-  format: string;
-}[];
+  format: "wiktextract" | "crowdsourceddefs";
+  license: string | null;
+  sourceUrl: (word: string) => string | null;
+};
 
-type Source = (typeof sources)[number];
+function wiktionary(word: DefinitionLanguage, gloss: DefinitionLanguage = "en"): Source {
+  const section = gloss === "fr" ? "Français" : wordListLanguageLabels[word].replaceAll(" ", "_");
+  return {
+    stem: word === gloss ? word : `${word}-${gloss}`,
+    word,
+    gloss,
+    format: "wiktextract",
+    license: "CC BY-SA 4.0",
+    sourceUrl: (spelling) =>
+      `https://${gloss}.wiktionary.org/wiki/${encodeURIComponent(spelling)}#${encodeURIComponent(section)}`,
+  };
+}
+
+const sources: readonly Source[] = [
+  wiktionary("en"),
+  wiktionary("fr", "fr"),
+  wiktionary("fr"),
+  wiktionary("da"),
+  wiktionary("de"),
+  wiktionary("nb"),
+  wiktionary("nl"),
+  wiktionary("nn"),
+  wiktionary("sv"),
+  {
+    stem: "sv-people-en",
+    word: "sv",
+    gloss: "en",
+    format: "wiktextract",
+    license: "CC BY-SA 2.5",
+    sourceUrl: (spelling) => `https://ordbok.nada.kth.se/folkets/folkets.en.html?word=${encodeURIComponent(spelling)}&lang=sv`,
+  },
+  {
+    stem: "en",
+    word: "en",
+    gloss: "en",
+    format: "crowdsourceddefs",
+    license: null,
+    sourceUrl: () => null,
+  },
+];
+
 type Input = {
   source: Source;
   filename: string;
@@ -237,7 +275,7 @@ function writeEntries(db: DatabaseSync, source: Source) {
       id,
       word,
       definitionSpelling(word),
-      definitionTileKey(word),
+      definitionTileKey(word, source.word),
       pos,
       JSON.stringify(glosses),
       sourceUrl,
@@ -259,7 +297,7 @@ function writeEntries(db: DatabaseSync, source: Source) {
           id,
           word,
           key,
-          definitionTileKey(word),
+          definitionTileKey(word, source.word),
           pos,
           targetKey,
           targetPos,
@@ -300,23 +338,12 @@ function writeEntries(db: DatabaseSync, source: Source) {
       }
     }
     if (glosses.size) {
-      const section =
-        source.gloss === "fr"
-          ? "Français"
-          : source.word === "fr"
-            ? "French"
-            : "English";
-      addDefinition(
-        entry.word,
-        entry.pos,
-        [...glosses],
-        `https://${source.gloss}.wiktionary.org/wiki/${encodeURIComponent(entry.word)}#${encodeURIComponent(section)}`,
-      );
+      addDefinition(entry.word, entry.pos, [...glosses], source.sourceUrl(entry.word));
     }
     for (const form of entry.forms ?? []) {
       if (
         !form.form ||
-        !definitionTileKey(form.form) ||
+        !definitionTileKey(form.form, source.word) ||
         form.tags?.some((tag) => nonInflectionTags.has(tag))
       )
         continue;
@@ -393,7 +420,7 @@ async function importSource(
       source.format,
       filename,
       fingerprint,
-      source.format === "wiktextract" ? "CC BY-SA 4.0" : null,
+      source.license,
     );
     const writer = writeEntries(db, source);
     await readLines(input, writer.consume);
