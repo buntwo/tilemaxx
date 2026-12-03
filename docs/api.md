@@ -70,8 +70,8 @@ are additionally checked at runtime.
 | `POST /profiles` · `PUT /profiles/:id` · `DELETE /profiles/:id` | Create, rename or delete with `{"name":"…"}`. Deleting requires the current exact name and also deletes that profile's games. |
 | `PUT /profiles/:id/game-order` | Set `{"gameIds":[…]}` to a permutation of the profile's active games. |
 | `POST /templates` · `PUT /templates/:id` · `DELETE /templates/:id` | Manage custom board templates. A new template receives a server-generated ID. |
-| `PUT /settings/word-list-defaults/:language` | Set the server default for `en`, `en-US`, `en-GB`, `fr`, or `it`. Send `{"dictionaryId":"installed-id"}` or `{"dictionaryId":null}` to clear it. |
-| `GET /dictionaries/:id` · `POST /dictionaries` · `DELETE /dictionaries/:id` | Download plain text, import `{"name":"…","text":"…"}`, or remove an unused custom word list. |
+| `PUT /settings/word-list-defaults/:language` | Set the server default for a language or variant listed below. Send `{"dictionaryId":"installed-id"}` or `{"dictionaryId":null}` to clear it. |
+| `GET /dictionaries/:id` · `POST /dictionaries` · `DELETE /dictionaries/:id` | Download plain text, import `{"name":"…","text":"…","rules":"scrabble-da"}`, or remove an unused custom word list. |
 | `POST /word-check` | Check up to 100 `words` against `dictionary: {"id":"…"}` or `dictionary: {"text":"…"}`. Inline lists are transient. |
 | `GET /definitions?language=en&word=CAT` | Look up English or French definitions, with up to two `word` parameters. |
 
@@ -86,6 +86,40 @@ unknown provenance omits the field. Corrections and undo or redo preserve
 the original value. The same field is available under `game.trackedMoves`
 in `GET /api/debug/games/:id`, or under
 `game.archivedState.trackedMoves` for the original archived position.
+
+### Word-list variants
+
+For `POST /games/new` and the word-list defaults endpoint, use the language
+keys below. Use the rules ID when importing a list for one of the new variants.
+The existing language keys `en`, `en-US`, `en-GB`, `fr`, and `it` still use
+lists imported without a rules ID.
+
+| Board | Language | Language key | Rules ID |
+| --- | --- | --- | --- |
+| Scrabble | Danish | `da` | `scrabble-da` |
+| Scrabble | Dutch | `nl` | `scrabble-nl` |
+| Scrabble | German | `de` | `scrabble-de` |
+| Scrabble | Norwegian Bokmål | `nb` | `scrabble-nb` |
+| Scrabble | Tournament Swedish | `sv` | `scrabble-sv` |
+| Wordfeud | Danish | `da-WF` | `wordfeud-da` |
+| Wordfeud | Dutch | `nl-WF` | `wordfeud-nl` |
+| Wordfeud | German | `de-WF` | `wordfeud-de` |
+| Wordfeud | Norwegian Bokmål | `nb-WF` | `wordfeud-nb` |
+| Wordfeud | Norwegian Nynorsk | `nn-WF` | `wordfeud-nn` |
+| Wordfeud | Swedish All Forms | `sv-WF` | `wordfeud-sv` |
+| Wordfeud | Swedish Strict | `sv-WF-strict` | `wordfeud-sv-strict` |
+
+Each variant expects a UTF-8 file with one playable word per line. An invalid
+upload reports the rejected entry count and the first affected line numbers.
+Uploading a new edition gives it a new dictionary ID. If you install lists
+directly under `data/dictionaries`, name each edition `<rules>--<edition>.txt`
+and restart to register it. Give each edition a distinct filename so browser
+caches and existing saves can keep using the edition they were created with.
+
+`POST /word-check` uses the rules of an installed dictionary. Send `rules`
+with an inline dictionary to apply a variant's spelling conventions. Board
+cells store uppercase natural tiles and lowercase assigned blanks, including
+letters like `Æ` and `æ`. A rack uses `?` for a blank and `.` for an empty slot.
 
 ## Play and edit a game
 
@@ -195,7 +229,7 @@ the search, so provisional rankings may differ between requests.
 
 Send `POST /screenshots/read` with a base64 `image`, its `format`
 (`png`, `jpeg`, `webp` or `heif`), the board `size`, and optionally a
-pixel `crop` with `left`, `top`, `width`, and `height`. The server
+pixel `crop` with `left`, `top`, `width`, and `height`. Set `rules` to use the game’s tile alphabet. The server
 returns a proposed `board`, uncertain square indices, and detected premiums.
 Review them before applying the `import-board` command to a game. Image input
 is limited to 15 million base64 characters and a decoded area of 32 MP.

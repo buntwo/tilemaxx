@@ -29,7 +29,7 @@ export type Computation =
       profileVocabulary?: Uint8Array;
       root: string;
     }
-  | { kind: "word-check"; dictionary: Dictionary; words: string[] }
+  | { kind: "word-check"; dictionary: Dictionary; words: string[]; rules?: string }
   | { kind: "premium-inference"; request: z.infer<typeof inferPremiumsRequest> }
   | { kind: "screenshot"; request: z.infer<typeof screenshotRequest> };
 
@@ -90,7 +90,7 @@ export function createComputationRunner() {
         const info = await stat(file).catch(() => {
           throw new ApiError(404, "Word list is unavailable.");
         });
-        dictionaryKey = JSON.stringify([file, info.ino, info.size, info.mtimeMs, info.ctimeMs]);
+        dictionaryKey = JSON.stringify([file, info.ino, info.size, info.mtimeMs, info.ctimeMs, input.position.template.rules]);
         if (needsPlayerIndex(input)) {
           const vocabulary = input.profileVocabulary &&
             createHash("sha256").update(input.profileVocabulary).digest("hex");

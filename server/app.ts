@@ -1,3 +1,5 @@
+import { languageRuleIds } from "../shared/language-rules";
+import { dictionaryMatchesRules } from "../shared/dictionaries";
 import express from "express";
 import compression from "compression";
 import { z } from "zod";
@@ -150,7 +152,7 @@ function createDataRouter(
     });
     if (
       !store.hasProfile(game.profileId) ||
-      !store.dictionaries().some((d) => d.id === game.dictionaryId)
+      !store.dictionaries().some((d) => d.id === game.dictionaryId && dictionaryMatchesRules(d, game.template.rules))
     ) {
       res.status(400).json({ error: "Unknown profile or dictionary." });
       return;
@@ -226,7 +228,7 @@ function createDataRouter(
       game.id !== current.id ||
       game.profileId !== current.profileId ||
       game.solo !== current.solo ||
-      !store.dictionaries().some((d) => d.id === game.dictionaryId)
+      !store.dictionaries().some((d) => d.id === game.dictionaryId && dictionaryMatchesRules(d, game.template.rules))
     ) {
       res.status(400).json({ error: "Invalid game identity or dictionary." });
       return;
@@ -304,10 +306,10 @@ function createDataRouter(
     res.type("application/octet-stream").send(gzip ? data.compressed : Buffer.from(data.bytes));
   });
   router.post("/dictionaries", (req, res) => {
-    const { name, text } = z
-      .object({ name: nameSchema, text: z.string().max(12_000_000).min(1) })
+    const { name, text, rules } = z
+      .object({ name: nameSchema, text: z.string().max(12_000_000).min(1), rules: z.enum(languageRuleIds).optional() })
       .parse(req.body);
-    res.status(201).json(store.importDictionary(name, text));
+    res.status(201).json(store.importDictionary(name, text, rules));
   });
   router.delete("/dictionaries/:id", (req, res) => {
     const result = store.deleteDictionary(req.params.id);

@@ -1,3 +1,5 @@
+import { alphabetFor, boardTile, LATIN_LETTERS, tileInputLetter } from "../../shared/alphabet";
+import { languageRule } from "../../shared/language-rules";
 import {
   useCallback,
   useEffect,
@@ -424,6 +426,8 @@ export function BoardInput({
   }, [selection]);
   const helpId = useId();
   const n = template.size;
+  const alphabet = alphabetFor(template.rules);
+  const variant = !!languageRule(template.rules);
   const tile = selected === null ? "" : board[selected];
   const isBlank = Boolean(tile && tile === tile.toLowerCase());
   const cursor = focused && selected !== null
@@ -673,25 +677,30 @@ export function BoardInput({
     setSelected(i);
     setAtEnd(false);
   }
-  function enter(text: string) {
+  function enter(text: string, assignBlank = pendingBlank) {
     if (selected === null) return;
     let i = selected,
-      blank = pendingBlank,
+      blank = assignBlank,
       end = atEnd;
     const nextBoard = [...board];
     const dr = direction === "down" ? 1 : 0;
     const dc = direction === "across" ? 1 : 0;
-    for (const char of text) {
+    for (const char of text.normalize("NFC")) {
       if (char === " ") {
         if (!end) blank = !blank;
         continue;
       }
-      if (!/^[a-z.]$/i.test(char) || end) continue;
+      if (end) continue;
       const existing = ownPlay?.base[i];
       if (char !== ".") {
-        if (existing && existing.toUpperCase() !== char.toUpperCase()) continue;
-        if (!existing)
-          nextBoard[i] = blank ? char.toLowerCase() : char.toUpperCase();
+        const letter = tileInputLetter(char, template.rules);
+        if (!letter || letter === "?") continue;
+        if (existing && existing.toUpperCase() !== letter) continue;
+        if (!existing) {
+          const placed = blank ? letter.toLowerCase() : letter;
+          if (!boardTile(placed, template.rules)) continue;
+          nextBoard[i] = placed;
+        }
       }
       blank = false;
       const adjacent = neighbor(i, dr, dc);
@@ -723,7 +732,9 @@ export function BoardInput({
     if (!letter || ownPlay?.base[index]) return;
     const shown = ownPlay?.board[index] ?? letter;
     const next = [...board];
-    next[index] = shown === shown.toLowerCase() ? shown.toUpperCase() : shown.toLowerCase();
+    const letterAfter = shown === shown.toLowerCase() ? shown.toUpperCase() : shown.toLowerCase();
+    if (!boardTile(letterAfter, template.rules)) return;
+    next[index] = letterAfter;
     save(next, "blank");
   }
 
@@ -908,6 +919,24 @@ export function BoardInput({
           }
         }}
       />
+      {variant && !readOnly && !toggleMark && !locating && !defining && selected !== null &&
+        (pendingBlank || alphabet.natural !== LATIN_LETTERS) && (
+          <div className="tile-letter-picker" role="group" aria-label={pendingBlank ? "Assign blank letter" : "Board letters"}>
+            {[...(pendingBlank ? alphabet.letters : alphabet.natural)].filter(
+              (letter) => pendingBlank || !LATIN_LETTERS.includes(letter),
+            ).map((letter) => (
+              <button key={letter} type="button" className="button secondary"
+                aria-label={pendingBlank ? `Assign blank ${letter}` : `Place ${letter}`}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  enter(letter);
+                  focus();
+                }}>
+                {letter}
+              </button>
+            ))}
+          </div>
+        )}
       {renderMoveReviewStrip ? renderMoveReviewStrip(defineButton, defineHint) : <div
         className={`direct-entry-tools${historyControls ? " with-board-history" : ""}`}
       >

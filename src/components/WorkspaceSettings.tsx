@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { defaultDictionary, type WordListDefaults } from "../../shared/dictionaries";
+import { defaultDictionary, dictionaryMatchesLanguage, type WordListDefaults } from "../../shared/dictionaries";
 import type { Dictionary } from "../../shared/model";
 import { gameLanguageLabels, gameLanguages, type GameLanguage } from "../../shared/presets";
 import { computeWorkerLimit, isWorkerCount } from "../compute-workers";
@@ -278,7 +278,7 @@ function ServerWordListSettings({ dictionaries, wordListDefaults, online }: {
             onChange={(event) => void save(language, event.currentTarget.value || null)}
           >
             <option value="">No default</option>
-            {dictionaries.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            {dictionaries.filter((list) => dictionaryMatchesLanguage(list, language)).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
       ))}

@@ -1,3 +1,4 @@
+import { alphabetFor } from "./alphabet";
 import { endgameStreaks, nextEndgameStreak, rackPoints } from "./endgame";
 import { minimumExchangeBag } from "./exchange";
 import type { Lexicon } from "./lexicon";
@@ -56,7 +57,6 @@ type ExchangeScreen = {
 export const PLAYER_EXCHANGE_SAMPLES = 16;
 const FORECAST_BUDGET_MS = 1_500;
 const LEARNER_MIN_HEURISTIC_EDGE = -5;
-const vowels = "AEIOU";
 const scoreGate = 24;
 const learnerWeights: Record<string, number> = {
   Q: -7,
@@ -80,10 +80,6 @@ function letterCounts(rack: string) {
   return counts;
 }
 
-function vowelCount(letters: string) {
-  return [...letters].filter((tile) => vowels.includes(tile)).length;
-}
-
 function noDrawChance(total: number, copies: number, draw: number) {
   let chance = 1;
   for (let i = 0; i < draw && chance; i++)
@@ -95,7 +91,9 @@ function rackQuality(
   { tiles, total, totals }: ReturnType<typeof unseenTiles>,
   rank: number,
   maxDraw: number,
+  rules: BoardTemplate["rules"],
 ) {
+  const { vowel } = alphabetFor(rules);
   const weights = learnerWeights;
   const target = Math.round((3 * rank) / 7);
   const vowelProbabilities = [[1]];
@@ -144,7 +142,7 @@ function rackQuality(
 
   return (keep: string, draw: number) => {
     const kept = letterCounts(keep);
-    let value = draw * average - imbalance[draw][vowelCount(keep)];
+    let value = draw * average - imbalance[draw][[...keep].filter(vowel).length];
     for (const tile of keep) value += weights[tile] ?? 0;
     for (const { symbol, proportion, unseen } of duplicates) {
       const copies = kept[symbol] ?? 0;
@@ -170,7 +168,7 @@ function adviceFor(
   edge?: number,
 ): PlayerExchangeAdvice {
   const { rack, move, profile } = position;
-  const count = vowelCount(rack);
+  const count = [...rack].filter(alphabetFor(position.template.rules).vowel).length;
   const problem =
     count < Math.ceil((2 * rack.length) / 7) ||
     count > Math.ceil((4 * rack.length) / 7)
@@ -233,6 +231,7 @@ export function screenPlayerExchange(
     unseen,
     rack.length,
     Math.min(bagSize, rack.length),
+    template.rules,
   );
   const seen = new Set<string>();
   const choices: Swap[] = [];

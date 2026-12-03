@@ -1,3 +1,4 @@
+import { alphabetFor } from "./alphabet";
 import {
   tileScore,
   wordBonuses,
@@ -8,13 +9,13 @@ import {
 // More empty squares make a reply harder to supply. A full-rack double
 // triple is still significant because both multipliers apply to one word.
 const reach = [0, 0, 1.2, 1.15, 1.1, 1, 0.95, 0.9, 0.75, 0.6, 0.5];
-const allLetters = (1 << 26) - 1;
 
 export function createPremiumLaneRisk(
   template: BoardTemplate,
   crossMask: (prefix: string, suffix: string) => number,
 ) {
   const { size, premiums, rules } = template;
+  const { count, all } = alphabetFor(rules);
   const multiplier = premiums.map((premium) => wordBonuses[premium] ?? 1);
   const lines = [1, size].flatMap((crossStep) =>
     Array.from({ length: size }, (_, line) => ({
@@ -30,10 +31,10 @@ export function createPremiumLaneRisk(
 
   return (board: Board, counts: readonly number[], rackSize: number) => {
     if (rackSize < 2 || !lines.length) return undefined;
-    let physical = 0;
-    for (let letter = 0; letter < 26; letter++)
+      let physical = 0;
+    for (let letter = 0; letter < count; letter++)
       if (counts[letter]) physical |= 1 << letter;
-    const possible = counts[26] ? allLetters : physical;
+    const possible = counts[count] ? all : physical;
 
     function step(cell: number, stride: number) {
       const next = cell + stride;
@@ -64,7 +65,7 @@ export function createPremiumLaneRisk(
 
       const allowed = possible & crossMask(prefix, suffix);
       let choices = 0;
-      let copies = counts[26];
+      let copies = counts[count];
       for (let bits = allowed; bits; bits &= bits - 1) {
         choices++;
         copies += counts[31 - Math.clz32(bits & -bits)];

@@ -163,6 +163,7 @@ export default function ScreenshotImport({
         template.size,
         setBusy,
         controller.signal,
+        template.rules,
       );
       if (!controller.signal.aborted) {
         startReview(recognized);
@@ -465,7 +466,7 @@ export default function ScreenshotImport({
             )}
           {includePremiums &&
             result.premiums?.style === "scrabble-go" &&
-            template.rules !== "scrabble" && (
+            !template.rules.startsWith("scrabble") && (
               <p className="import-note">
                 For Scrabble GO tile values and play bonuses, import into a
                 Scrabble game.

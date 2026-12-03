@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react";
 import { ArrowRight, ImagePlus } from "lucide-react";
-import { defaultDictionary, type WordListDefaults } from "../../shared/dictionaries";
+import { defaultDictionary, dictionaryMatchesRules, type WordListDefaults } from "../../shared/dictionaries";
 import {
   emptyBoard,
   gameWordLanguage,
@@ -91,10 +91,11 @@ export default function NewGameDialog({
   const dictionaryGroup = language
     ? `${templateId}:${language}`
     : wordListLanguage;
-  const preferred = defaultDictionary(dictionaries, wordListLanguage, wordListDefaults);
+  const lists = template ? dictionaries.filter((list) => dictionaryMatchesRules(list, template.rules)) : [];
+  const preferred = defaultDictionary(lists, wordListLanguage, wordListDefaults);
   const chosen = dictionaryChoices[dictionaryGroup];
   const dictionaryId =
-    dictionaries.find(({ id }) => id === chosen)?.id ?? preferred?.id ?? "";
+    lists.find(({ id }) => id === chosen)?.id ?? preferred?.id ?? "";
   const mismatchedScreenshot = !!screenshot && screenshot.board.length !== (template?.size ?? 0) ** 2;
   const importingPosition = !!screenshot && !screenshot.layoutOnly;
 
@@ -201,6 +202,7 @@ export default function NewGameDialog({
               <label>
                 Language
                 <select
+                  aria-label="Language"
                   value={language}
                   onChange={(event) =>
                     setLanguageChoices({
@@ -256,7 +258,7 @@ export default function NewGameDialog({
                     Choose a word list
                   </option>
                 )}
-                {dictionaries.map((dictionary) => (
+                {lists.map((dictionary) => (
                   <option key={dictionary.id} value={dictionary.id}>
                     {dictionary.name} · {dictionary.count.toLocaleString()}{" "}
                     words

@@ -13,11 +13,12 @@ export function pruneEndgameDictionary(
   racks: string,
   deadline = performance.now() + 500,
 ): Lexicon {
-  const available = new Int16Array(26);
+  const { count, code, codeAt, rules } = lexicon.alphabet;
+  const available = new Int16Array(count);
   let blanks = 0;
   for (const letter of racks) {
     if (letter === "?") blanks++;
-    else available[letter.charCodeAt(0) - 65]++;
+    else available[code(letter)]++;
   }
   const byLength = new Map<
     number,
@@ -57,7 +58,7 @@ export function pruneEndgameDictionary(
     if (performance.now() >= deadline) return lexicon;
   }
   const words: string[] = [],
-    needed = new Int16Array(26);
+    needed = new Int16Array(count);
   let checked = 0;
   for (const word of lexicon.words()) {
     if ((++checked & 255) === 0 && performance.now() >= deadline)
@@ -69,7 +70,7 @@ export function pruneEndgameDictionary(
       needed.fill(0);
       let deficit = 0;
       for (const i of empty) {
-        const code = word.charCodeAt(i) - 65;
+        const code = codeAt(word, i);
         if (++needed[code] > available[code] && ++deficit > blanks)
           continue windows;
       }
@@ -79,5 +80,5 @@ export function pruneEndgameDictionary(
   }
   if (performance.now() >= deadline || words.length === lexicon.count)
     return lexicon;
-  return new Lexicon(words);
+  return new Lexicon(words, rules);
 }

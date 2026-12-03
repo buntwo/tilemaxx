@@ -1,4 +1,6 @@
 import type { Dictionary } from "./model";
+import { languageRule } from "./language-rules";
+import type { Rules } from "./model";
 import type { GameLanguage } from "./presets";
 import type { DefinitionLanguage } from "./definitions";
 
@@ -20,7 +22,17 @@ export function defaultDictionary(
   language: GameLanguage,
   defaults: Readonly<WordListDefaults> = builtInWordListDefaults,
 ) {
-  return dictionaries.find(({ id }) => id === defaults[language]);
+  return dictionaries.find((dictionary) => dictionary.id === defaults[language] && dictionaryMatchesLanguage(dictionary, language));
+}
+
+export function dictionaryMatchesLanguage(dictionary: Dictionary, language: GameLanguage) {
+  if (dictionary.rules) return languageRule(dictionary.rules)?.language === language;
+  return language === "en" || language === "en-US" || language === "en-GB" ||
+    language === "fr" || language === "it";
+}
+
+export function dictionaryMatchesRules(dictionary: Dictionary, rules: Rules) {
+  return languageRule(rules) ? dictionary.rules === rules : !dictionary.rules;
 }
 
 export function dictionaryDefinitionLanguage(

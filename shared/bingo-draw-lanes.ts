@@ -1,4 +1,4 @@
-import { type Lexicon, popcount } from "./lexicon";
+import { type Lexicon, edgeOffset } from "./lexicon";
 import type { Move, Placement } from "./model";
 
 export type BingoTarget = Pick<Move, "word" | "score" | "row" | "col" | "direction" | "tiles">;
@@ -29,8 +29,6 @@ type Layout = {
   letterPoints: Uint8Array;
 };
 
-const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ?";
-const ALL = (1 << 26) - 1;
 const MAX_LANES = 10;
 const NODES_PER_LANE = 4_000;
 
@@ -74,12 +72,13 @@ export function searchBingoDrawLanes(
     }
   }
   lanes.sort((a, b) => b.priority - a.priority);
-  const kept = new Uint8Array(27);
-  const unseen = new Uint16Array(27);
-  for (const tile of leave) kept[LETTERS.indexOf(tile)]++;
-  for (const tile of pool) unseen[LETTERS.indexOf(tile)]++;
+  const { count, all: allLetters, physical: symbols, code: tileCode } = lexicon.alphabet;
+  const kept = new Uint8Array(count + 1);
+  const unseen = new Uint16Array(count + 1);
+  for (const tile of leave) kept[symbols.indexOf(tile)]++;
+  for (const tile of pool) unseen[symbols.indexOf(tile)]++;
   let available = 0;
-  for (let code = 0; code < 26; code++) {
+  for (let code = 0; code < count; code++) {
     if (kept[code] || unseen[code]) available |= 1 << code;
   }
   let best: { draw: string; bingo: BingoTarget } | undefined;
@@ -107,7 +106,7 @@ export function searchBingoDrawLanes(
       const cell = start + offset * step;
       const existing = letters[cell];
       if (existing) {
-        const child = lexicon.child(node, existing.charCodeAt(0) - 65);
+        const child = lexicon.child(node, tileCode(existing));
         if (child) {
           word[offset] = existing;
           walk(offset + 1, child, lettersAvailable, sum + points[cell], crosses);
@@ -116,21 +115,21 @@ export function searchBingoDrawLanes(
       }
       const all = lexicon.mask[node];
       const hasCross = !!(prefix[cell] || suffix[cell]);
-      for (let bits = all & mask[cell] & (kept[26] || unseen[26] ? ALL : lettersAvailable); bits; bits &= bits - 1) {
+      for (let bits = all & mask[cell] & (kept[count] || unseen[count] ? allLetters : lettersAvailable); bits; bits &= bits - 1) {
         const bit = bits & -bits;
         const code = 31 - Math.clz32(bit);
-        const child = lexicon.first[node] + popcount(all >>> (code + 1));
-        word[offset] = LETTERS[code];
+        const child = lexicon.first[node] + edgeOffset(all, code);
+        word[offset] = symbols[code];
         if (lettersAvailable & bit) place(code, code);
-        if (kept[26] || unseen[26]) place(code, 26);
+        if (kept[count] || unseen[count]) place(code, count);
 
         function place(letter: number, physical: number) {
           const source = kept[physical] ? kept : draw.length < drawSize ? unseen : undefined;
           if (!source?.[physical]) return;
           source[physical]--;
-          if (source === unseen) draw.push(LETTERS[physical]);
-          const letterPointsOnBoard = physical === 26 ? 0 : letterPoints[letter] * lm[cell];
-          tiles.push({ index: cell, letter: physical === 26 ? LETTERS[letter].toLowerCase() : LETTERS[letter] });
+          if (source === unseen) draw.push(symbols[physical]);
+          const letterPointsOnBoard = physical === count ? 0 : letterPoints[letter] * lm[cell];
+          tiles.push({ index: cell, letter: physical === count ? symbols[letter].toLowerCase() : symbols[letter] });
           const next = kept[physical] || unseen[physical] ? lettersAvailable : lettersAvailable & ~(1 << physical);
           walk(
             offset + 1, child, next, sum + letterPointsOnBoard,

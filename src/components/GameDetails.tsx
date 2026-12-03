@@ -1,3 +1,4 @@
+import { dictionaryMatchesRules } from "../../shared/dictionaries";
 import { useId, useState, type ReactNode } from "react";
 import { History, Info } from "lucide-react";
 import { opponentNameMatches } from "../../shared/game-index";
@@ -97,7 +98,7 @@ export function GameOptionDetails({
   onChooseFirstPlayer,
   onAboutWordLists,
 }: {
-  game: Pick<Game, "archived" | "startedOn" | "startedAt" | "dictionaryId" | "notes" | "solo" | "firstPlayer">;
+  game: Pick<Game, "archived" | "startedOn" | "startedAt" | "dictionaryId" | "notes" | "solo" | "firstPlayer" | "template">;
   end?: GameScoring["end"];
   board: string;
   dictionaries: readonly Dictionary[];
@@ -150,7 +151,7 @@ export function GameOptionDetails({
             value={game.dictionaryId}
             onChange={(event) => onChooseDictionary(event.currentTarget.value)}
           >
-            {dictionaries.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            {dictionaries.filter((list) => dictionaryMatchesRules(list, game.template.rules)).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
         <button

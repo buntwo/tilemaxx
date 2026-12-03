@@ -77,7 +77,7 @@ const alternatives = [
   moves[0],
   moves.find((move) => move.id !== moves[0].id && move.tiles.length <= 2),
 ];
-const language = wordFrequencyLanguage(template.rules);
+const language = wordFrequencyLanguage(template.rules) ?? "en";
 const frequencies = decodeWordFrequencies(
   gunzipSync(readFileSync(`public${wordFrequencyUrl(language)}`)),
   language,

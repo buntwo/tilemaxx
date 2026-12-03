@@ -62,7 +62,7 @@ export function createEndgamePrecompute(
             reject(new Error("Endgame worker message could not be read."));
           worker.postMessage({
             ...request,
-            dictionary: slot.initialized ? undefined : lexicon,
+            dictionary: slot.initialized ? undefined : lexicon.toIndex(),
           });
           slot.initialized = true;
         });

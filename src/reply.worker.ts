@@ -19,7 +19,7 @@ import { SearchLimitError } from "../shared/solver";
 import type { CandidateResult } from "./candidate-analysis-jobs";
 import { runCandidateJobs } from "./candidate-analysis-pool";
 
-let dictionary: { id: string; lexicon: Lexicon } | undefined;
+let dictionary: { id: string; rules: string; lexicon: Lexicon } | undefined;
 let summary: Extract<ReplyRequest, { kind: "reply-summary" }> | undefined;
 let detail: Exclude<ReplyRequest, { kind: "reply-summary" }> | undefined;
 let running = false;
@@ -42,11 +42,11 @@ self.onmessage = (event: MessageEvent<ReplyRequest>) => {
   if (!running) void run();
 };
 
-async function getDictionary(id: string) {
-  if (dictionary?.id !== id) {
+async function getDictionary(id: string, rules: string) {
+  if (dictionary?.id !== id || dictionary.rules !== rules) {
     dictionary = {
-      id,
-      lexicon: new Lexicon(parseWords(await dictionaryText(id))),
+      id, rules,
+      lexicon: new Lexicon(parseWords(await dictionaryText(id), rules), rules),
     };
   }
   return dictionary.lexicon;
@@ -61,7 +61,7 @@ async function run() {
       else detail = undefined;
       const { id, kind, reference } = request;
       try {
-        const lexicon = await getDictionary(request.dictionaryId);
+        const lexicon = await getDictionary(request.dictionaryId, request.template.rules);
         if (kind === "reply-summary") {
           if (request.bagSize) {
             await runHistograms(lexicon, request);
@@ -187,7 +187,7 @@ async function runDetail(
 ) {
   const { id, kind, candidate, reference } = request;
   try {
-    const lexicon = await getDictionary(request.dictionaryId);
+    const lexicon = await getDictionary(request.dictionaryId, request.template.rules);
     if (kind === "reply-line") {
       const line: EndgameLine = replyEndgameLine(
         lexicon,

@@ -59,7 +59,7 @@ function createLaneScorer(lexicon: Lexicon, template: BoardTemplate, triples: nu
         let weight = crossQuality.get(key);
         if (weight === undefined) {
           const choices = popcount(lexicon.crossMask(prefix, suffix));
-          weight = choices ? 0.3 + 0.7 * Math.sqrt(choices / 26) : 0;
+          weight = choices ? 0.3 + 0.7 * Math.sqrt(choices / lexicon.alphabet.count) : 0;
           crossQuality.set(key, weight);
         }
         quality[position] = weight;

@@ -1,3 +1,5 @@
+import { ApiError } from "./api-error";
+import { languageRuleIds, type LanguageRules } from "../shared/language-rules";
 import { DatabaseSync } from "node:sqlite";
 import {
   mkdirSync,
@@ -40,9 +42,10 @@ import {
 } from "../shared/game-scoring";
 import { PRESETS, type GameLanguage } from "../shared/presets";
 import { tagCustomPremiums } from "../shared/screenshot";
-import { parseWords } from "../shared/lexicon";
+import { parseWordList } from "../shared/lexicon";
 import {
   builtInWordListDefaults,
+  dictionaryMatchesLanguage,
   defaultDictionary,
   grammalecteDownloadName,
   isGrammalecte,
@@ -100,12 +103,14 @@ export function createStore(directory: string, root: string) {
     file: string,
     description: string,
     builtin = false,
+    rules?: LanguageRules,
+    knownCount?: number,
   ) {
     if (db.prepare("SELECT id FROM dictionaries WHERE id=?").get(id)) {
       db.prepare("UPDATE dictionaries SET file=? WHERE id=?").run(file, id);
       return;
     }
-    const count = parseWords(readFileSync(file, "utf8")).length;
+    const count = knownCount ?? parseWordList(readFileSync(file, "utf8"), rules).words.length;
     const metadata: Dictionary = {
       id,
       name: name === grammalecteDownloadName ? "Grammalecte 7.7" : name,
@@ -114,6 +119,7 @@ export function createStore(directory: string, root: string) {
         ? "Open French word list for casual play."
         : description,
       builtin,
+      ...(rules && { rules }),
     };
     db.prepare("INSERT INTO dictionaries VALUES (?,?,?)").run(
       id,
@@ -168,7 +174,9 @@ export function createStore(directory: string, root: string) {
     const id = basename(file, ".txt")
       .toLowerCase()
       .replace(/[^a-z0-9-]/g, "-");
-    registerDictionary(id, basename(file, ".txt"), path, "Imported word list");
+    const name = basename(file, ".txt");
+    const rules = languageRuleIds.find((rule) => name.startsWith(rule + "--"));
+    registerDictionary(id, name, path, "Imported word list", false, rules);
   }
   const games = () =>
     db
@@ -498,7 +506,8 @@ export function createStore(directory: string, root: string) {
     dictionaries,
     setWordListDefault(language: GameLanguage, dictionaryId: string | null) {
       return transaction(() => {
-        if (dictionaryId !== null && !dictionaryFile(dictionaryId)) return false;
+        if (dictionaryId !== null && !dictionaries().some((list) =>
+          list.id === dictionaryId && dictionaryMatchesLanguage(list, language))) return false;
         db.prepare(`INSERT INTO word_list_defaults VALUES (?, ?)
           ON CONFLICT(language) DO UPDATE SET dictionary_id=excluded.dictionary_id`)
           .run(language, dictionaryId);
@@ -633,17 +642,24 @@ export function createStore(directory: string, root: string) {
       const file = dictionaryFile(id);
       return file === undefined ? undefined : readFileSync(file, "utf8");
     },
-    importDictionary(name: string, text: string) {
-      const words = parseWords(text);
+    importDictionary(name: string, text: string, rules?: LanguageRules) {
+      const { words, rejected, examples } = parseWordList(text, rules);
+      if (rules && rejected)
+        throw new ApiError(422, `${rejected.toLocaleString()} unsupported word list entries. Check line${examples.length === 1 ? "" : "s"} ${examples.join(", ")} and use one playable word per line.`);
       if (words.length < 1)
-        throw new Error(
-          "No words found. Use one word in A–Z tile spelling per line.",
+        throw new ApiError(422,
+          "No words found. Use one playable word per line.",
         );
       const id = randomUUID(),
         file = join(dictionaryDirectory, `${id}.txt`);
       writeFileSync(file, words.join("\n") + "\n");
-      registerDictionary(id, name, file, "Imported word list");
-      return dictionaries().find((d) => d.id === id)!;
+      try {
+        registerDictionary(id, name, file, "Imported word list", false, rules, words.length);
+      } catch (error) {
+        cleanRemovedDictionary(file);
+        throw error;
+      }
+      return { ...dictionaries().find((d) => d.id === id)!, ...(rejected > 0 && { rejected }) };
     },
     deleteDictionary(id: string) {
       let staged: { from: string; to: string } | undefined;

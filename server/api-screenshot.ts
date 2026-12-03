@@ -1,3 +1,4 @@
+import { alphabetFor } from "../shared/alphabet";
 import { createRequire } from "node:module";
 import sharp from "sharp";
 import { createWorker, PSM } from "tesseract.js";
@@ -71,6 +72,7 @@ export async function readScreenshot({
   image,
   format,
   size,
+  rules,
   crop,
 }: Extract<Computation, { kind: "screenshot" }>["request"]) {
   const source = Buffer.from(image, "base64");
@@ -107,6 +109,7 @@ export async function readScreenshot({
     pixels,
     selected,
     size,
+    rules,
   );
   const metadata = {
     crop: selected,
@@ -137,7 +140,7 @@ export async function readScreenshot({
           await engine.setParameters({
             user_defined_dpi: "300",
             tessedit_char_whitelist:
-              pass === "block" ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : "",
+              pass === "block" ? alphabetFor(rules).letters : "",
             tessedit_pageseg_mode:
               pass === "block" ? PSM.SINGLE_BLOCK : PSM.SINGLE_CHAR,
           });
@@ -152,6 +155,7 @@ export async function readScreenshot({
       },
       () => {},
       () => {},
+      rules,
     );
     return { ...metadata, ...result, premiums };
   } finally {

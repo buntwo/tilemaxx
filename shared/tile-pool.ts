@@ -1,6 +1,8 @@
+import { alphabetFor, LATIN_LETTERS } from "./alphabet";
+import { languageRule } from "./language-rules";
 import { tileScore, type BoardTemplate, type Position } from "./model";
 
-export const TILE_SYMBOLS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ?"];
+export const TILE_SYMBOLS = [...LATIN_LETTERS, "?"];
 export const MAX_TILE_COUNT = 999;
 export function choose(n: number, k: number): number {
   if (k < 0 || k > n) return 0;
@@ -8,7 +10,6 @@ export function choose(n: number, k: number): number {
   for (let i = 1; i <= k; i++) result = (result * (n - i + 1)) / i;
   return result;
 }
-const vowels = "AEIOU";
 const frenchCounts = [
   9, 2, 2, 3, 15, 2, 2, 2, 8, 1, 1, 5, 3, 6, 6, 2, 1, 6, 6, 6, 6, 2, 1, 1, 1,
   1, 2,
@@ -65,7 +66,9 @@ export function getTileCounts(
     (id === "super-lexulous" && rules === "lexulous")
       ? id
       : rules;
-  const counts = distributions[distribution];
+  const variant = languageRule(rules);
+  if (variant) return tileCounts ?? { ...variant.counts };
+  const counts = distributions[distribution as keyof typeof distributions];
   if (tileCounts) {
     // Older French Lexulous presets saved eight As with either five or six Ns.
     const legacyFrenchBag =
@@ -99,12 +102,13 @@ export function unseenTiles(
     const symbol = tile === tile.toUpperCase() ? tile : "?";
     used[symbol] = (used[symbol] ?? 0) + 1;
   }
-  const tiles = TILE_SYMBOLS.map((symbol) => {
-    const difference = starting[symbol] - (used[symbol] ?? 0);
+  const alphabet = alphabetFor(template.rules);
+  const tiles = alphabet.physical.map((symbol) => {
+    const difference = (starting[symbol] ?? 0) - (used[symbol] ?? 0);
     const kind =
       symbol === "?"
         ? "blank"
-        : vowels.includes(symbol)
+        : alphabet.vowel(symbol)
           ? "vowel"
           : "consonant";
     return {

@@ -53,12 +53,13 @@ export function createProfileDefense(
     draws: number,
   ) {
     const combinations = choose(pool.total, draws);
+    const { count, letters, all } = lexicon.alphabet;
     const chance = pool.tiles.map(
       ({ count }) => 1 - choose(pool.total - count, draws) / combinations,
     );
     const possible =
-      chance[26] > 0
-        ? (1 << 26) - 1
+      chance[count] > 0
+        ? all
         : chance.reduce(
             (mask, probability, index) =>
               probability ? mask | (1 << index) : mask,
@@ -96,10 +97,10 @@ export function createProfileDefense(
       if (!words) return 0;
       const premium = wordBonuses[premiums[cell]] ?? 1;
       const letterPremium = letterBonuses[premiums[cell]] ?? 1;
-      let strongest = Math.max(0, base * premium - 18) * chance[26];
+      let strongest = Math.max(0, base * premium - 18) * chance[count];
       for (let bits = allowed; bits; bits &= bits - 1) {
         const index = 31 - Math.clz32(bits & -bits);
-        const face = tileScore(String.fromCharCode(65 + index), rules);
+        const face = tileScore(letters[index], rules);
         strongest = Math.max(
           strongest,
           Math.max(0, (base + words * face * letterPremium) * premium - 18) * chance[index],

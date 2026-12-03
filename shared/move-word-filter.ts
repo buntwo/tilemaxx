@@ -8,8 +8,8 @@ export function compileMoveWordFilter(source: string): {
   if (!text) return { matches: () => true };
   if (text.length > 256)
     return { matches: () => false, error: "Use a pattern of 256 characters or fewer." };
-  if (/^[a-z]+$/i.test(text)) {
-    const word = text.toUpperCase();
+  if (/^\p{L}+$/u.test(text.normalize("NFC"))) {
+    const word = text.normalize("NFC").toUpperCase();
     return { matches: (candidate) => candidate.includes(word) };
   }
   const pattern = text.startsWith("/") && text.endsWith("/") && text.length > 1

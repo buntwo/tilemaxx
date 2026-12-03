@@ -1,6 +1,7 @@
+import { boardTile, rackTile } from "../shared/alphabet";
 import { z } from "zod";
 import { id, revision, square } from "./api-games";
-import { cell, rack, rackSlots, templateSchema } from "./validation";
+import { cell, rack, rackSlots, rulesSchema, templateSchema } from "./validation";
 import { PLAYER_PROFILES } from "../shared/player-profiles";
 import { SIMULATED_STYLES } from "../shared/simulated-styles";
 
@@ -31,6 +32,8 @@ export const boardPosition = z
       const marks = [...excludedRackSlots, ...requiredRackSlots];
       return (
         board.length === template.size ** 2 &&
+        board.every((tile) => boardTile(tile, template.rules)) &&
+        [...rack].every((tile) => tile === "." || rackTile(tile, template.rules)) &&
         rack.length <= template.rackSize &&
         new Set(marks).size === marks.length &&
         marks.every((index) => index < rack.length && rack[index] !== ".")
@@ -63,7 +66,7 @@ export const analysisRequest = z.strictObject({
       offset,
       word: z
         .string()
-        .regex(/^[a-zA-Z]{0,25}$/)
+        .regex(/^[\p{L}\p{M}’'-]{0,25}$/u)
         .default(""),
       squares: z.array(square).max(25).optional(),
       sort: z
@@ -157,6 +160,7 @@ export const screenshotRequest = z.strictObject({
   image: z.base64().min(4).max(15_000_000),
   format: z.enum(["png", "jpeg", "webp", "heif"]),
   size: boardSize,
+  rules: rulesSchema.optional(),
   crop: z
     .object({
       left: z.number(),
@@ -168,8 +172,9 @@ export const screenshotRequest = z.strictObject({
 });
 
 export const wordCheck = z.strictObject({
+  rules: rulesSchema.optional(),
   words: z
-    .array(z.string().regex(/^[a-zA-Z]{2,25}$/))
+    .array(z.string().regex(/^[\p{L}\p{M}’'-]{2,50}$/u))
     .min(1)
     .max(100),
   dictionary: z.union([

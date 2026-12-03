@@ -1,3 +1,5 @@
+import { createGameExport } from "../shared/game-export";
+import { gameSchema } from "../server/validation";
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -825,4 +827,83 @@ test("Premium Lookahead returns a single-play estimate for head-to-head analysis
   assert.ok(result.rows.some((row: { utility: { total: number }; score: number }) => row.utility.total < row.score));
   assert.equal(top.styleExplanation.style, "premium-lookahead");
   assert.equal(top.styleExplanation.played.evaluation.factors["Highest future play found"], top.utility.highest);
+});
+
+test("multilingual lists select independently and a Danish play survives save and replay", async (t) => {
+  const { endpoint, store } = await fixture(t);
+  const profile = store.createProfile("Language fixture");
+  const danish = store.importDictionary("Danish fixture", "ÆA\nÆÜ\nAÜ", "scrabble-da");
+  const allForms = store.importDictionary("All forms fixture", "ÅR\nÅREN", "wordfeud-sv");
+  const strict = store.importDictionary("Strict fixture", "ÅR", "wordfeud-sv-strict");
+  const bokmal = store.importDictionary("Bokmål fixture", "BÅT\nBÅTENE", "wordfeud-nb");
+  const nynorsk = store.importDictionary("Nynorsk fixture", "BÅT\nBÅTANE", "wordfeud-nn");
+  assert.throws(() => store.importDictionary("Invalid Danish fixture", "ÆA\nABC-BOK", "scrabble-da"), /1 unsupported.*line 2/);
+  assert.equal(store.setWordListDefault("sv-WF", strict.id), false);
+  const cases = [
+    ["da", "scrabble", danish],
+    ["sv-WF", "wordfeud", allForms],
+    ["sv-WF-strict", "wordfeud", strict],
+    ["nb-WF", "wordfeud", bokmal],
+    ["nn-WF", "wordfeud", nynorsk],
+  ] as const;
+  const games: Game[] = [];
+  for (const [language, templateId, dictionary] of cases) {
+    assert.equal(store.setWordListDefault(language, dictionary.id), true);
+    const response = await endpoint("/games/new", {
+      name: language, templateId, language, profileId: profile.id, solo: true,
+    });
+    assert.equal(response.status, 201);
+    const game: Game = await response.json();
+    assert.equal(game.template.rules, dictionary.rules);
+    assert.equal(game.dictionaryId, dictionary.id);
+    games.push(game);
+  }
+  for (const [dictionary, word, found] of [
+    [allForms, "åren", true], [strict, "åren", false],
+    [bokmal, "båtene", true], [nynorsk, "båtene", false],
+  ] as const) {
+    const response = await endpoint("/word-check", { words: [word], dictionary: { id: dictionary.id } });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), [{ word: word.toUpperCase(), found }]);
+  }
+
+  const [game] = games;
+  const rackResponse = await endpoint(`/games/${game.id}/actions`, {
+    revision: game.revision,
+    command: { action: "rack", rack: "Æ?" },
+  });
+  assert.equal(rackResponse.status, 200);
+  const entered: Game = await rackResponse.json();
+  const response = await endpoint("/analysis", {
+    position: { gameId: entered.id, revision: entered.revision },
+    operation: { kind: "moves" },
+  });
+  assert.equal(response.status, 200);
+  const { rows } = await response.json();
+  const move = rows.find(({ word }: { word: string }) => word === "ÆÜ");
+  assert.ok(move);
+  const styled = await endpoint("/analysis", {
+    position: { gameId: entered.id, revision: entered.revision },
+    operation: { kind: "moves", style: "learner" },
+  });
+  assert.equal(styled.status, 200);
+  assert.ok((await styled.json()).rows.some(({ word }: { word: string }) => word === "ÆÜ"));
+  const result = await endpoint(`/games/${game.id}/actions`, {
+    revision: entered.revision,
+    command: { action: "play", tiles: move.tiles, direction: move.direction },
+  });
+  assert.equal(result.status, 200);
+  const played: Game = await result.json();
+  assert.ok(played.board.includes("Æ") && played.board.includes("ü"));
+  assert.equal(played.scoring?.you.points, 8);
+  const exported = JSON.parse(JSON.stringify(createGameExport(played, store.dictionaries())));
+  assert.equal(exported.game.template.rules, "scrabble-da");
+  assert.equal(exported.wordLists[0].rules, "scrabble-da");
+  assert.deepEqual(gameSchema.parse({ ...played, ...exported.game }).board, played.board);
+  const review = await endpoint("/analysis", {
+    position: { gameId: played.id, revision: played.revision },
+    operation: { kind: "review-turn", index: 0 },
+  });
+  assert.equal(review.status, 200);
+  assert.match(JSON.stringify(await review.json()), /ÆÜ/);
 });

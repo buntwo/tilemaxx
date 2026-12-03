@@ -1,7 +1,9 @@
+import { alphabetFor, boardTile, KNOWN_TILE_LETTERS, rackTile } from "../shared/alphabet";
+import type { Rules } from "../shared/model";
 import { z } from "zod";
 import { validateCrop } from "../shared/screenshot";
 import { countOtherGameTags, gameTagKey, MAX_GAME_TAG_LENGTH, MAX_GAME_TAGS } from "../shared/game-tags";
-import { MAX_TILE_COUNT, TILE_SYMBOLS } from "../shared/tile-pool";
+import { MAX_TILE_COUNT } from "../shared/tile-pool";
 import { MAX_GAME_NOTES, RULE_NAMES } from "../shared/model";
 import { PLAYER_PROFILES } from "../shared/player-profiles";
 import { SIMULATED_STYLES } from "../shared/simulated-styles";
@@ -12,7 +14,13 @@ export const gameTagSchema = z.string().trim().min(1).max(MAX_GAME_TAG_LENGTH);
 const gameTagsSchema = z.array(gameTagSchema).max(MAX_GAME_TAGS + 1)
   .refine((tags) => countOtherGameTags(tags) <= MAX_GAME_TAGS, `A game can have at most ${MAX_GAME_TAGS} other tags.`)
   .refine((tags) => new Set(tags.map(gameTagKey)).size === tags.length, "Tags must be unique regardless of case.");
-export const cell = z.string().regex(/^[a-zA-Z]?$/);
+const upper = KNOWN_TILE_LETTERS;
+const either = upper + upper.toLowerCase();
+export const tile = z.string().regex(new RegExp(`^[${either}]$`));
+export const cell = z.string().regex(new RegExp(`^[${either}]?$`));
+export const tileWord = z.string().regex(new RegExp(`^[${upper}]{2,25}$`));
+const occupiedRack = z.string().regex(new RegExp(`^[${upper}?]{1,10}$`));
+export const rulesSchema = z.enum(Object.keys(RULE_NAMES) as Rules[]);
 const premium = z.enum(["", "DL", "TL", "QL", "DW", "TW", "QW"]);
 export const premiums = z.array(premium).max(625);
 export const screenshotExampleSchema = z
@@ -74,7 +82,7 @@ export const screenshotExampleSchema = z
   }, "The example must match the cropped board.");
 export const rack = z
   .string()
-  .regex(/^[A-Z?.]*$/)
+  .regex(new RegExp(`^[${upper}?.]*$`))
   .max(10);
 export const rackSlots = z.array(z.number().int().min(0).max(9)).max(10).optional();
 export const exchangeSlots = rackSlots.unwrap().min(1);
@@ -91,15 +99,21 @@ export const templateSchema = z
     additionalBonuses: z
       .record(z.string().regex(/^[1-9]$/), z.number().int().min(1).max(200))
       .optional(),
-    rules: z.enum(Object.keys(RULE_NAMES) as (keyof typeof RULE_NAMES)[]),
+    rules: rulesSchema,
     tileCounts: z
-      .record(z.enum(TILE_SYMBOLS), z.number().int().min(0).max(MAX_TILE_COUNT))
+      .record(z.string().regex(new RegExp(`^[${upper}?]$`)), z.number().int().min(0).max(MAX_TILE_COUNT))
       .optional(),
     builtin: z.boolean().optional(),
   })
   .refine(
     (t) => t.premiums.length === t.size * t.size && t.start < t.size * t.size,
     "Invalid board dimensions",
+  )
+  .refine(
+    ({ tileCounts, rules }) => !tileCounts ||
+      [...alphabetFor(rules).natural, "?"].every((tile) => Object.hasOwn(tileCounts, tile)) &&
+      Object.entries(tileCounts).every(([letter, count]) => !count || rackTile(letter, rules)),
+    "Invalid letters in starting tile counts.",
   )
   .refine(
     (t) =>
@@ -133,6 +147,7 @@ const scoringSchema = z.object({
       z.object({
         out: z.enum(["you", "opponent"]),
         rackPoints: z.number().int().nonnegative(),
+        deductOnly: z.literal(true).optional(),
         ...finishTime,
       }),
       z.object({ finalRound: z.literal(true), ...finishTime }),
@@ -162,7 +177,7 @@ const review = z
       .array(
         z.object({
           index: z.number().int().min(0).max(624),
-          letter: z.string().regex(/^[a-zA-Z]$/),
+          letter: tile,
         }),
       )
       .max(10),
@@ -194,14 +209,14 @@ const styleEvaluation = z.object({
 });
 const styleCandidate = z.object({
   move: z.object({
-    word: z.string().regex(/^[A-Z]{2,25}$/),
+    word: tileWord,
     row: z.number().int().min(0).max(24),
     col: z.number().int().min(0).max(24),
     direction: z.enum(["across", "down"]),
     score: z.number().int().nonnegative(),
     tiles: z.array(z.object({
       index: z.number().int().min(0).max(624),
-      letter: z.string().regex(/^[A-Za-z]$/),
+      letter: tile,
     })).min(1).max(10).refine((tiles) => new Set(tiles.map(({ index }) => index)).size === tiles.length),
     leave: rack,
   }),
@@ -219,7 +234,7 @@ export const styleExplanationSchema = z.discriminatedUnion("kind", [
   }),
   z.object({
     ...explanationFields, kind: z.literal("exchange"),
-    tiles: z.string().regex(/^[A-Z?]{1,10}$/), problem: z.enum(["balance", "duplicates", "awkward", "leave"]),
+    tiles: occupiedRack, problem: z.enum(["balance", "duplicates", "awkward", "leave"]),
     edge: z.number().optional(),
   }),
   z.object({ ...explanationFields, kind: z.literal("pass"), evaluation: styleEvaluation.optional() }),
@@ -228,7 +243,7 @@ const trackedMoves = z
   .array(
     z.object({
       player: z.enum(["you", "opponent"]),
-      word: z.string().regex(/^[A-Z]{2,25}$/),
+      word: tileWord,
       score: z.number().int().nonnegative(),
       bingo: z.boolean().optional(),
       action: boardlessTurn,
@@ -260,7 +275,7 @@ const historySchema = z.object({
   serverVersion: moveServerVersion,
 });
 const savedBoardWordScores = z.object({
-  board: z.string().max(625).regex(/^[a-zA-Z.]+$/),
+  board: z.string().max(625).regex(new RegExp(`^[${either}.]+$`)),
   words: z.array(z.object({
     start: z.number().int().min(0).max(624),
     direction: z.enum(["across", "down"]),
@@ -288,7 +303,7 @@ const replayRecovery = z.array(z.object({
   observerRack: rack.optional(),
   afterRack: rack.optional(),
   draw: z.object({
-    tiles: z.string().regex(/^[A-Z?]{1,10}$/),
+    tiles: occupiedRack,
     count: z.number().int().min(1).max(10).optional(),
   }).optional(),
 }).nullable()).optional();
@@ -319,8 +334,12 @@ export const gameSchema = gameProgress
   })
   .refine((g) => {
     const size = g.template.size ** 2;
+    const { rules } = g.template;
+    const validBoard = (board: readonly string[]) => board.length === size &&
+      board.every((tile) => boardTile(tile, rules));
     const validRack = (rack: string, slots: number[] = []) =>
       rack.length <= g.template.rackSize &&
+      [...rack].every((tile) => tile === "." || rackTile(tile, rules)) &&
       new Set(slots).size === slots.length &&
       slots.every((slot) => slot < rack.length && rack[slot] !== ".");
     const validRackMarks = ({
@@ -334,13 +353,13 @@ export const gameSchema = gameProgress
     }) => validRack(rack, [...excludedRackSlots, ...requiredRackSlots]);
     const validReview = (position: z.infer<typeof review>, boardless = false) =>
       !position ||
-      (position.board.length === size &&
+      (validBoard(position.board) &&
         (boardless ? position.tiles.length === 0 : position.tiles.length > 0) &&
         (!position.premiums || position.premiums.length === size) &&
         validRackMarks(position) &&
         validRack(position.observerRack ?? "") &&
         position.tiles.every(
-          (tile) => tile.index < size && !position.board[tile.index],
+          (tile) => tile.index < size && !position.board[tile.index] && boardTile(tile.letter, rules),
         ) &&
         new Set(position.tiles.map((tile) => tile.index)).size ===
           position.tiles.length);
@@ -377,17 +396,17 @@ export const gameSchema = gameProgress
     const validProgress = (progress: z.infer<typeof gameProgress>) =>
       validTrackedMoves(progress.trackedMoves) &&
       (!progress.savedBoardWordScores ||
-        (progress.savedBoardWordScores.board.length === size &&
+        (validBoard([...progress.savedBoardWordScores.board].map((tile) => tile === "." ? "" : tile)) &&
           progress.savedBoardWordScores.words.every(({ start }) => start < size))) &&
       [progress, ...progress.past, ...progress.future].every(
         (entry) =>
           validRackMarks(entry) &&
           (!entry.scoring?.pendingBase ||
-            entry.scoring.pendingBase.length === size),
+            validBoard(entry.scoring.pendingBase)),
       ) &&
       [...progress.past, ...progress.future].every(
         (entry) =>
-          entry.board.length === size &&
+          validBoard(entry.board) &&
           (!entry.premiums || entry.premiums.length === size) &&
           validTurn(entry, entry.label) &&
           validTrackedMoves(entry.trackedMoves),
@@ -404,9 +423,9 @@ export const gameSchema = gameProgress
                 (turn.draw.count >= turn.draw.tiles.length && turn.draw.count <= g.template.rackSize))))),
       ) ?? true;
     return (
-      g.board.length === size &&
+      validBoard(g.board) &&
       (!g.originalPremiums || g.originalPremiums.length === size) &&
-      (!g.archivedBoard || g.archivedBoard.length === size) &&
+      (!g.archivedBoard || validBoard(g.archivedBoard)) &&
       validProgress(g) &&
       validRecovery(g.replayRecovery) &&
       (!g.archivedState ||
@@ -417,4 +436,4 @@ export const gameSchema = gameProgress
           validProgress(g.archivedState) &&
           validRecovery(g.archivedState.replayRecovery)))
     );
-  }, "Invalid position dimensions");
+  }, "Invalid position dimensions or tile alphabet.");

@@ -1,3 +1,4 @@
+import type { LanguageRules } from "../shared/language-rules";
 import { useSyncExternalStore } from "react";
 import {
   clearDraft,
@@ -823,10 +824,11 @@ export class GameStore {
     this.emit();
     return saved;
   }
-  async importDictionary(name: string, text: string) {
-    const dictionary = await api<Dictionary>("/dictionaries", "POST", {
+  async importDictionary(name: string, text: string, rules?: LanguageRules) {
+    const dictionary = await api<Dictionary & { rejected?: number }>("/dictionaries", "POST", {
       name,
       text,
+      rules,
     });
     this.snapshot.data = {
       ...this.snapshot.data!,

@@ -42,6 +42,18 @@ export const endgameStreaks: Record<
   wwf: { limit: 3 },
   wordfeud: wordfeudStreak,
   "wordfeud-fr": wordfeudStreak,
+  "scrabble-da": { limit: 4, passesOnly: true },
+  "scrabble-de": { limit: 4, passesOnly: true },
+  "scrabble-nl": { limit: 3, passesOnly: true },
+  "scrabble-nb": { limit: 6 },
+  "scrabble-sv": { limit: 6, passesOnly: true },
+  "wordfeud-da": wordfeudStreak,
+  "wordfeud-de": wordfeudStreak,
+  "wordfeud-nl": wordfeudStreak,
+  "wordfeud-nb": wordfeudStreak,
+  "wordfeud-nn": wordfeudStreak,
+  "wordfeud-sv": wordfeudStreak,
+  "wordfeud-sv-strict": wordfeudStreak,
   lexulous: lexulousStreak,
   "lexulous-fr": lexulousStreak,
   "lexulous-it": lexulousStreak,
@@ -302,6 +314,13 @@ export function searchEmptyBagCandidate(
   return finish(score - result.spread, result.line);
 }
 
+/** Danish tournament scoring charges the full swing to the rack that remains. */
+export function rackOutAdjustment(out: Player, points: number, deductOnly = false) {
+  return out === "you"
+    ? { you: deductOnly ? 0 : points, opponent: deductOnly ? -2 * points : -points }
+    : { you: deductOnly ? -2 * points : -points, opponent: deductOnly ? 0 : points };
+}
+
 export function finishEndgameLine(
   candidate: Move | null,
   leave: string,
@@ -322,10 +341,11 @@ export function finishEndgameLine(
   }
   const last = line.at(-1);
   if (last && !last.leave) {
-    const transfer =
-      line.length % 2 ? value(racks.opponent) : -value(racks.you);
-    points.you += transfer;
-    points.opponent -= transfer;
+    const out = line.length % 2 ? "you" : "opponent";
+    const remaining = out === "you" ? racks.opponent : racks.you;
+    const adjustment = rackOutAdjustment(out, value(remaining), template.rules === "scrabble-da");
+    points.you += adjustment.you;
+    points.opponent += adjustment.opponent;
   } else {
     points.you -= value(racks.you);
     points.opponent -= value(racks.opponent);

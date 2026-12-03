@@ -1,3 +1,4 @@
+import { rackTile, tileInputLetter } from "./alphabet";
 import { playTrackedMove, scorePlacement } from "./game-scoring";
 import { type Board, type Game, type Move, type Placement, type Position } from "./model";
 import { rackLetters } from "./rack-entry";
@@ -65,8 +66,8 @@ export function prepareOwnPlayRackCorrection(
   placement: Move,
   leave: string,
 ): OwnPlayRackCorrection | { error: string } {
-  const after = leave.toUpperCase().replace(/\s/g, "");
-  if (!/^[A-Z?]*$/.test(after))
+  const after = [...leave.normalize("NFC").replace(/\s/g, "")].map((letter) => tileInputLetter(letter, game.template.rules) || "!").join("");
+  if ([...after].some((tile) => !rackTile(tile, game.template.rules)))
     return { error: "Enter letters or ? for a blank." };
   const capacity = game.template.rackSize - placement.tiles.length;
   if (after.length > capacity) {

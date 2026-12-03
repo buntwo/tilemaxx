@@ -41,7 +41,7 @@ export function createEndgameSession(
     tableLimit > ENDGAME_TABLE_LIMIT
   )
     throw new Error("Invalid endgame table size.");
-  const positions = createEndgamePositionKeys(template.size ** 2, place);
+  const positions = createEndgamePositionKeys(template.size ** 2, place, template.rules);
   place = positions.place;
   const table = createEndgameTable(tableLimit);
   const points = new Map<string, number>();

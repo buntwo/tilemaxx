@@ -101,23 +101,25 @@ export type OptimalExchangeMessage =
 
 self.onmessage = async ({ data }: MessageEvent<PracticeRequest>) => {
   const dictionaries = new Map<string, Lexicon>();
-  async function loadWords(id: string) {
-    return parseWords(await dictionaryText(id));
+  async function loadWords(id: string, rules: string) {
+    return parseWords(await dictionaryText(id), rules);
   }
-  async function dictionary(id: string) {
-    const cached = dictionaries.get(id);
+  async function dictionary(id: string, rules: string) {
+    const key = JSON.stringify([id, rules]);
+    const cached = dictionaries.get(key);
     if (cached) return cached;
-    const lexicon = new Lexicon(await loadWords(id));
-    dictionaries.set(id, lexicon);
+    const lexicon = new Lexicon(await loadWords(id, rules), rules);
+    dictionaries.set(key, lexicon);
     return lexicon;
   }
   const progress = (completed: number, total: number) =>
     self.postMessage({ progress: { completed, total } });
   try {
     if (data.kind === "optimal-exchange") {
-      const words = await loadWords(data.dictionaryId);
+      const { rules } = data.exchange.template;
+      const words = await loadWords(data.dictionaryId, rules);
       const result = await parallelOptimalExchange(
-        new Lexicon(words),
+        new Lexicon(words, rules),
         new RackBingoIndex(words),
         data.exchange,
         (progress) =>
@@ -133,7 +135,7 @@ self.onmessage = async ({ data }: MessageEvent<PracticeRequest>) => {
       const { comparison, advice } = screenPlayerExchange(data.exchange);
       if (comparison) {
         const [lexicon, frequencies] = await Promise.all([
-          dictionary(data.dictionaryId),
+          dictionary(data.dictionaryId, data.exchange.template.rules),
           loadWordFrequencies(data.exchange.template.rules),
         ]);
         const choose = createPlayerProfiles(lexicon, data.exchange.template, frequencies);
@@ -145,21 +147,21 @@ self.onmessage = async ({ data }: MessageEvent<PracticeRequest>) => {
       return;
     }
     if (data.kind === "exchange-advice") {
-      const lexicon = await dictionary(data.dictionaryId);
+      const lexicon = await dictionary(data.dictionaryId, data.exchange.template.rules);
       self.postMessage({
         result: recommendExchange(lexicon, data.exchange),
       } satisfies ExchangeAdviceMessage);
       return;
     }
     if (data.kind === "exchange") {
-      const lexicon = await dictionary(data.dictionaryId);
+      const lexicon = await dictionary(data.dictionaryId, data.exchange.template.rules);
       self.postMessage({
         result: simulateExchange(lexicon, data.exchange, progress),
       });
       return;
     }
     if (data.kind === "opponent-policy") {
-      const lexicon = await dictionary(data.dictionaryId);
+      const lexicon = await dictionary(data.dictionaryId, data.input.template.rules);
       self.postMessage({
         result: analyzeOpponentPolicy(lexicon, data.input, {
           maxMs: data.refine ? POLICY_RETRY_BUDGET_MS : undefined,
@@ -172,9 +174,10 @@ self.onmessage = async ({ data }: MessageEvent<PracticeRequest>) => {
         performance.timeOrigin + performance.now() + POLICY_BATCH_BUDGET_MS;
       const groups = new Map<string, PolicyReviewJob[]>();
       for (const turn of data.turns) {
-        const group = groups.get(turn.dictionaryId);
+        const key = JSON.stringify([turn.dictionaryId, turn.input.template.rules]);
+        const group = groups.get(key);
         if (group) group.push(turn);
-        else groups.set(turn.dictionaryId, [turn]);
+        else groups.set(key, [turn]);
       }
       const total = data.turns.length;
       let completed = 0;
@@ -184,11 +187,11 @@ self.onmessage = async ({ data }: MessageEvent<PracticeRequest>) => {
           update: { key, result },
         } satisfies OpponentPolicyBatchMessage);
       }
-      for (const [dictionaryId, turns] of groups) {
+      for (const turns of groups.values()) {
         if (performance.timeOrigin + performance.now() >= deadline) break;
         let lexicon: Lexicon;
         try {
-          lexicon = await dictionary(dictionaryId);
+          lexicon = await dictionary(turns[0].dictionaryId, turns[0].input.template.rules);
         } catch {
           for (const { key } of turns)
             publish(key, {
@@ -224,7 +227,7 @@ self.onmessage = async ({ data }: MessageEvent<PracticeRequest>) => {
       return;
     }
     if (data.kind === "move-strength") {
-      const lexicon = await dictionary(data.dictionaryId);
+      const lexicon = await dictionary(data.dictionaryId, data.template.rules);
       self.postMessage({
         result: analyzeMoveStrength(lexicon, data.turns, data.template),
       } satisfies { result: MoveStrengthResult });
@@ -236,10 +239,10 @@ self.onmessage = async ({ data }: MessageEvent<PracticeRequest>) => {
       const template = turn.position.premiums
         ? { ...data.template, premiums: turn.position.premiums }
         : data.template;
-      const lexicon = await dictionary(turn.position.dictionaryId);
+      const lexicon = await dictionary(turn.position.dictionaryId, template.rules);
       self.postMessage({ result: reviewTurn(lexicon, turn.position, template).slice(0, 30) });
     } else {
-      const result = await reviewGame(data.turns, data.template, dictionary, data.solo, progress);
+      const result = await reviewGame(data.turns, data.template, (id) => dictionary(id, data.template.rules), data.solo, progress);
       self.postMessage({ result });
     }
   } catch (error) {

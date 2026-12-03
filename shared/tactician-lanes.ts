@@ -61,7 +61,7 @@ export function createBingoLaneScorer(
             choices = popcount(lexicon.crossMask(prefix, suffix));
             masks.set(key, choices);
           }
-          crossing[i] = choices ? 0.3 + 0.7 * Math.sqrt(choices / 26) : 0;
+          crossing[i] = choices ? 0.3 + 0.7 * Math.sqrt(choices / lexicon.alphabet.count) : 0;
         }
         let best = 0,
           second = 0;

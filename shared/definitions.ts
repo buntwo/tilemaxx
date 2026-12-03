@@ -36,5 +36,5 @@ export function definitionLanguageForRules(
   rules: Rules,
 ): DefinitionLanguage | undefined {
   const language = gameWordLanguage(rules);
-  return language === "it" ? undefined : language;
+  return language === "en" || language === "fr" ? language : undefined;
 }

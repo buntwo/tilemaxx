@@ -1,3 +1,4 @@
+import { boardTile } from "./alphabet";
 import type { Lexicon } from "./lexicon";
 import type { BoardTemplate, Move, Placement, TurnPosition } from "./model";
 import { randomGenerator } from "./move-analysis";
@@ -180,7 +181,7 @@ export function analyzeOpponentPolicy(
     tiles.length > template.rackSize ||
     new Set(tiles.map(({ index }) => index)).size !== tiles.length ||
     tiles.some(
-      ({ index, letter }) => board[index] !== "" || !/^[A-Za-z]$/.test(letter),
+      ({ index, letter }) => board[index] !== "" || !letter || !boardTile(letter, template.rules),
     )
   )
     return unavailable("The saved tile placement could not be replayed.");

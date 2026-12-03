@@ -1,10 +1,13 @@
 import { decode } from "@msgpack/msgpack";
 import { Lexicon } from "./lexicon";
-import { gameWordLanguage } from "./model";
+import { gameWordLanguage, type Rules } from "./model";
 
 export type WordFrequencyLanguage = "en" | "fr" | "it";
 
-export const wordFrequencyLanguage = gameWordLanguage;
+export function wordFrequencyLanguage(rules: Rules): WordFrequencyLanguage | undefined {
+  const language = gameWordLanguage(rules);
+  if (language === "en" || language === "fr" || language === "it") return language;
+}
 
 export function wordFrequencyUrl(language: WordFrequencyLanguage) {
   return `/dictionaries/wordfreq-${language}-3.1.1.msgpack.gz`;

@@ -1,6 +1,7 @@
+import { languageRuleIds, type LanguageRules } from "../../shared/language-rules";
 import { useState } from "react";
 import { BookOpen, Check, Trash2, Upload } from "lucide-react";
-import type { Dictionary } from "../../shared/model";
+import { RULE_NAMES, type Dictionary } from "../../shared/model";
 import { store } from "../store";
 import Modal from "./Modal";
 
@@ -16,6 +17,7 @@ export default function WordLists({
   onNotify: (message: string) => void;
 }) {
   const [deleting, setDeleting] = useState<Dictionary>();
+  const [rules, setRules] = useState<LanguageRules | "">("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -106,7 +108,7 @@ export default function WordLists({
                   {dictionary.count.toLocaleString()} words
                 </span>
               </strong>
-              <p>{dictionary.description}</p>
+              <p>{dictionary.rules ? RULE_NAMES[dictionary.rules] : dictionary.description}</p>
             </div>
             {selectedId === dictionary.id && (
               <Check size={18} role="img" aria-label="Selected for this game" />
@@ -132,9 +134,15 @@ export default function WordLists({
       <div className="import-box">
         <h3>Bring your own word list</h3>
         <p>
-          Use a .txt file with one word per line in A–Z tile spelling. You can
-          import Grammalecte for French play or supply your own list.
+          Use a UTF-8 .txt file with one playable word per line.
         </p>
+        <label>
+          Rules for imported list
+          <select disabled={busy} value={rules} onChange={(event) => setRules(event.target.value as LanguageRules | "")}>
+            <option value="">English, French, or Italian</option>
+            {languageRuleIds.map((rule) => <option key={rule} value={rule}>{RULE_NAMES[rule]}</option>)}
+          </select>
+        </label>
         <label
           className={`button secondary file-button ${busy ? "disabled" : ""}`}
         >
@@ -156,9 +164,10 @@ export default function WordLists({
                 const dictionary = await store.importDictionary(
                   file.name.replace(/\.txt$/i, ""),
                   await file.text(),
+                  rules || undefined,
                 );
                 onNotify(
-                  `${dictionary.name} imported: ${dictionary.count.toLocaleString()} words.`,
+                  `${dictionary.name} imported: ${dictionary.count.toLocaleString()} words.${dictionary.rejected ? ` Skipped ${dictionary.rejected.toLocaleString()} unsupported entries.` : ""}`,
                 );
               });
               event.target.value = "";

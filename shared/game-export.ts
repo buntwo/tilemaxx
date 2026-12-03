@@ -4,7 +4,7 @@ export interface GameExport {
   format: "tilemaxx-game";
   version: 1;
   game: Omit<Game, "id" | "profileId" | "revision" | "updatedAt">;
-  wordLists: Pick<Dictionary, "id" | "name" | "builtin">[];
+  wordLists: Pick<Dictionary, "id" | "name" | "builtin" | "rules">[];
 }
 
 export function createGameExport(
@@ -38,6 +38,6 @@ export function createGameExport(
     game: snapshot,
     wordLists: dictionaries
       .filter(({ id }) => wordListIds.has(id))
-      .map(({ id, name, builtin }) => ({ id, name, builtin })),
+      .map(({ id, name, builtin, rules }) => ({ id, name, builtin, ...(rules && { rules }) })),
   };
 }

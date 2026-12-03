@@ -1,8 +1,10 @@
+import { normalizeWord, playableWord } from "../../shared/alphabet";
+import { languageRuleIds, type LanguageRules } from "../../shared/language-rules";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { CircleCheck, CircleX, Upload } from "lucide-react";
 import { definitionTileKey } from "../../shared/definitions";
 import { dictionaryDefinitionLanguage, type WordListDefaults } from "../../shared/dictionaries";
-import type { Dictionary } from "../../shared/model";
+import { RULE_NAMES, type Dictionary } from "../../shared/model";
 import type {
   WordListCheckReply,
   WordListCheckRequest,
@@ -30,22 +32,24 @@ export default function WordListChecker({
   onSelectList: (id: string) => void;
   onClose: () => void;
 }) {
+  const [fileRules, setFileRules] = useState<LanguageRules | "">("");
   const [usingFile, setUsingFile] = useState(false);
   const [file, setFile] = useState<File>();
   const [input, setInput] = useState("");
   const [check, setCheck] = useState<Check>();
-  const worker = useRef<{ source: WordListSource; instance: Worker }>(null);
+  const worker = useRef<{ source: WordListSource; rules?: string; instance: Worker }>(null);
   const requestId = useRef(0);
   useEffect(() => setUsingFile(false), [selectedId]);
   const dictionary =
     dictionaries.find(({ id }) => id === selectedId) ??
     dictionaries[0];
   const local = usingFile ? file : undefined;
+  const rules = local ? fileRules || undefined : dictionary?.rules;
   const source = local ?? dictionary?.id;
   const listName = local?.name ?? dictionary?.name;
   const current = check?.source === source ? check : undefined;
   const result = current?.result;
-  const language = !local && dictionary ? dictionaryDefinitionLanguage(dictionary.id, wordListDefaults) : undefined;
+  const language = !local && dictionary && !rules ? dictionaryDefinitionLanguage(dictionary.id, wordListDefaults) : undefined;
   const definitionWords = useMemo(() => {
     if (current?.result === "found") return [{ word: current.word }];
   }, [current]);
@@ -60,12 +64,12 @@ export default function WordListChecker({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!source || result === "checking") return;
-    const word = (language ? definitionTileKey(input) ?? "" : input.trim()).toUpperCase();
-    if (!/^[A-Z]{2,25}$/.test(word)) {
+    const word = rules ? normalizeWord(input, rules) : (language ? definitionTileKey(input) ?? "" : input.trim()).toUpperCase();
+    if (!playableWord(word, rules)) {
       setCheck({
         source,
         word,
-        result: { error: language ? "Enter one word with 2–25 letters." : "Enter one word with 2–25 letters from A to Z." },
+        result: { error: rules || language ? "Enter one word with 2–25 letters." : "Enter one word with 2–25 letters from A to Z." },
       });
       return;
     }
@@ -87,11 +91,11 @@ export default function WordListChecker({
         });
     };
     try {
-      if (worker.current?.source !== source) {
+      if (worker.current?.source !== source || worker.current.rules !== rules) {
         worker.current?.instance.terminate();
         worker.current = null;
         worker.current = {
-          source,
+          source, rules,
           instance: new Worker(
             new URL("../word-list-checker.worker.ts", import.meta.url),
             { type: "module" },
@@ -113,7 +117,7 @@ export default function WordListChecker({
         });
       };
       instance.onerror = fail;
-      instance.postMessage({ id, word, source } satisfies WordListCheckRequest);
+      instance.postMessage({ id, word, source, ...(rules && { rules }) } satisfies WordListCheckRequest);
     } catch {
       fail();
     }
@@ -165,6 +169,16 @@ export default function WordListChecker({
             />
           </label>
         </div>
+        {local && <label>
+          Rules for local list
+          <select value={fileRules} onChange={(event) => {
+            clearCheck();
+            setFileRules(event.target.value as LanguageRules | "");
+          }}>
+            <option value="">English, French, or Italian</option>
+            {languageRuleIds.map((rule) => <option key={rule} value={rule}>{RULE_NAMES[rule]}</option>)}
+          </select>
+        </label>}
         <div className="word-list-checker-query">
           <label>
             Word

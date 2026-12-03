@@ -1,3 +1,4 @@
+import { alphabetFor } from "../../shared/alphabet";
 import { useState, type ReactNode } from "react";
 import { ArrowLeft, Check, RotateCcw } from "lucide-react";
 import Board from "./Board";
@@ -13,7 +14,6 @@ import { PRESETS } from "../../shared/presets";
 import {
   getTileCounts,
   MAX_TILE_COUNT,
-  TILE_SYMBOLS,
 } from "../../shared/tile-pool";
 
 export default function BoardEditor({
@@ -296,7 +296,7 @@ export default function BoardEditor({
         <details className="tile-count-editor">
           <summary>Starting tile counts · {tileTotal} tiles</summary>
           <div className="tile-count-fields">
-            {TILE_SYMBOLS.map((symbol) => (
+            {[...alphabetFor(draft.rules).natural, "?"].map((symbol) => (
               <label key={symbol}>
                 {symbol === "?" ? "Blank" : symbol}
                 <input
@@ -305,7 +305,7 @@ export default function BoardEditor({
                   inputMode="numeric"
                   min={0}
                   max={MAX_TILE_COUNT}
-                  value={tileCounts[symbol]}
+                  value={tileCounts[symbol] ?? 0}
                   onChange={(e) => {
                     const count = Math.max(
                       0,

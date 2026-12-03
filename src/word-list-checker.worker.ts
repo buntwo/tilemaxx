@@ -6,6 +6,7 @@ export type WordListCheckRequest = {
   id: number;
   word: string;
   source: WordListSource;
+  rules?: string;
 };
 export type WordListCheckReply = { id: number } & (
   | { found: boolean }
@@ -14,14 +15,14 @@ export type WordListCheckReply = { id: number } & (
 
 let words: Promise<Set<string>> | undefined;
 
-async function readWords(source: WordListSource) {
+async function readWords(source: WordListSource, rules?: string) {
   if (typeof source !== "string" && source.size > 12_000_000)
     throw new Error("Choose a text file smaller than 12 MB.");
   const text =
     typeof source === "string"
       ? await dictionaryText(source)
       : await source.text();
-  const list = new Set(parseWords(text));
+  const list = new Set(parseWords(text, rules));
   if (!list.size)
     throw new Error("This file contains no valid word list entries.");
   return list;
@@ -29,9 +30,9 @@ async function readWords(source: WordListSource) {
 
 // Each worker serves one list and parses it only once.
 self.onmessage = async ({
-  data: { id, word, source },
+  data: { id, word, source, rules },
 }: MessageEvent<WordListCheckRequest>) => {
-  const pending = (words ??= readWords(source));
+  const pending = (words ??= readWords(source, rules));
   let reply: WordListCheckReply;
   try {
     reply = { id, found: (await pending).has(word) };

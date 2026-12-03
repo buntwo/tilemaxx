@@ -1,3 +1,4 @@
+import { normalizeWord } from "../shared/alphabet";
 import { limitedCandidateWorker } from "./api-worker-adapter";
 import { parentPort, workerData } from "node:worker_threads";
 import { Lexicon } from "../shared/lexicon";
@@ -37,17 +38,18 @@ async function compute(input: ComputationWorkerInput) {
     return inferWordfeudPremiums(template, selected, squares, scores);
   }
   if (input.kind === "word-check") {
-    const list = new Set(loadDictionaryWords(input.dictionary));
+    const list = new Set(loadDictionaryWords(input.dictionary, input.rules));
     return input.words.map((entry) => {
-      const word = entry.toUpperCase();
+      const word = normalizeWord(entry, input.rules);
       return { word, found: list.has(word) };
     });
   }
   const workerLimit = input.threadLimit - 1;
   globalThis.Worker = limitedCandidateWorker(workerLimit) as unknown as typeof Worker;
   let words: string[] | undefined;
+  const { rules } = input.position.template;
   const graph = input.indexes?.dictionary ??
-    (builtIndexes.dictionary = buildDictionaryIndex(words = loadDictionaryWords(input.dictionary)));
+    (builtIndexes.dictionary = buildDictionaryIndex(words = loadDictionaryWords(input.dictionary, rules), rules));
   const lexicon = Lexicon.fromIndex(graph);
   const profiles = !needsPlayerIndex(input) ? undefined : input.indexes?.profiles ??
     (builtIndexes.profiles = buildPlayerIndex(input.root, lexicon,

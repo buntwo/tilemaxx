@@ -1,3 +1,4 @@
+import { boardTile } from "./alphabet";
 import {
   type Board,
   type Game,
@@ -32,6 +33,7 @@ export interface Glyph {
   assignedBlank: boolean;
   blueInkFraction: number;
   wordfeud?: boolean;
+  diacritic?: "ring" | "diaeresis";
 }
 export interface Recognition {
   board: Board;
@@ -66,6 +68,7 @@ export function extractGlyphs(
   image: Pixels,
   crop: Crop,
   size: number,
+  accented = false,
 ): Glyph[] {
   validateCrop(crop, image.width, image.height, size);
   const glyphs: Glyph[] = [],
@@ -73,9 +76,10 @@ export function extractGlyphs(
     ch = crop.height / size;
   for (let index = 0; index < size * size; index++) {
     const x = Math.round(crop.left + ((index % size) + 0.12) * cw);
-    const y = Math.round(crop.top + (Math.floor(index / size) + 0.1) * ch);
+    const topInset = accented ? 0.04 : 0.1;
+    const y = Math.round(crop.top + (Math.floor(index / size) + topInset) * ch);
     const w = Math.floor(cw * 0.76),
-      h = Math.floor(ch * 0.76);
+      h = Math.floor(ch * (0.86 - topInset));
     const gray = new Uint8Array(w * h),
       histogram = new Uint32Array(256);
     const blue = new Uint8Array(w * h);
@@ -136,13 +140,13 @@ export function extractGlyphs(
             }
           }
       }
-      if (pixels.length > 2)
+      if (pixels.length > (accented ? 0 : 2))
         components.push({ pixels, minX, minY, maxX, maxY });
     }
     const letters = components.filter(
       (c) =>
         c.maxY - c.minY + 1 >= ch * 0.32 &&
-        c.maxY - c.minY + 1 <= ch * 0.72 &&
+        c.maxY - c.minY + 1 <= ch * (accented ? 0.8 : 0.72) &&
         c.maxX - c.minX + 1 <= cw * (warmTile ? 0.75 : 0.69) &&
         c.pixels.length < w * h * 0.55 &&
         (c.minX + c.maxX) / 2 > w * 0.14 &&
@@ -170,6 +174,22 @@ export function extractGlyphs(
       blueInk += blue[p];
     }
     const blueInkFraction = warmTile ? blueInk / c.pixels.length : 0;
+    const marks = accented ? components.filter((mark) =>
+      mark.maxY < c.minY && c.minY - mark.maxY <= ch * 0.18 &&
+      mark.minY > 0 &&
+      mark.maxY - mark.minY + 1 <= ch * 0.17 &&
+      mark.maxX - mark.minX + 1 <= cw * 0.25 &&
+      (mark.maxX + mark.minX) / 2 >= c.minX &&
+      (mark.maxX + mark.minX) / 2 <= c.maxX
+    ).sort((a, b) => a.minX - b.minX) : [];
+    const midpoint = (c.minX + c.maxX) / 2;
+    const [leftMark, rightMark] = marks;
+    const points = (mark: typeof c) => mark.maxX - mark.minX + 1;
+    const pair = marks.length === 2 &&
+      leftMark.maxX < midpoint && rightMark.minX > midpoint &&
+      Math.abs(leftMark.minY - rightMark.minY) <= ch * 0.07;
+    const ring = marks.length === 1 && points(leftMark) >= ch * 0.075 &&
+      Math.abs((leftMark.minX + leftMark.maxX) / 2 - midpoint) < cw * 0.09;
     glyphs.push({
       index,
       width,
@@ -178,6 +198,7 @@ export function extractGlyphs(
       warmTile,
       assignedBlank: blueInkFraction > 0.55,
       blueInkFraction,
+      ...(pair ? { diacritic: "diaeresis" } : ring ? { diacritic: "ring" } : {}),
     });
   }
   return glyphs;
@@ -227,7 +248,7 @@ export function importBoard(
 ): Game {
   if (
     board.length !== game.template.size ** 2 ||
-    board.some((tile) => !/^[A-Za-z]?$/.test(tile)) ||
+    board.some((tile) => !boardTile(tile, game.template.rules)) ||
     (premiums &&
       (premiums.length !== board.length ||
         premiums.some(

@@ -1,14 +1,34 @@
-export function parseWords(text: string): string[] {
-  return [
-    ...new Set(
-      text
-        .split(/\r?\n/)
-        .map((line) =>
-          line.trim().replace(/^"|"$/g, "").split(/\s+/)[0].toUpperCase(),
-        )
-        .filter((word) => /^[A-Z]{2,25}$/.test(word)),
-    ),
-  ].sort();
+import { alphabetFor, LATIN_LETTERS, normalizeWord, playableWord } from "./alphabet";
+import { languageRule } from "./language-rules";
+
+export function parseWordList(text: string, rules = "scrabble") {
+  const words = new Set<string>();
+  const examples: number[] = [];
+  const variant = languageRule(rules);
+  let rejected = 0;
+  for (const [index, line] of text.split(/\r?\n/).entries()) {
+    const trimmed = line.trim().replace(/^"|"$/g, "");
+    if (!trimmed) continue;
+    // Legacy lists can contain trailing commentary separated by whitespace.
+    const word = variant ? normalizeWord(trimmed, rules) : trimmed.split(/\s+/)[0].toUpperCase();
+    if (variant ? playableWord(word, rules) : /^[A-Z]{2,25}$/.test(word)) words.add(word);
+    else {
+      rejected++;
+      if (examples.length < 5) examples.push(index + 1);
+    }
+  }
+  return { words: [...words].sort(), rejected, examples };
+}
+
+export function parseWords(text: string, rules = "scrabble"): string[] {
+  if (languageRule(rules)) return parseWordList(text, rules).words;
+  return [...new Set(text.split(/\r?\n/).map((line) =>
+    line.trim().replace(/^"|"$/g, "").split(/\s+/)[0].toUpperCase(),
+  ).filter((word) => /^[A-Z]{2,25}$/.test(word)))].sort();
+}
+
+export function edgeOffset(mask: number, letter: number) {
+  return letter === 31 ? 0 : popcount(mask >>> (letter + 1));
 }
 
 export function popcount(bits: number): number {
@@ -17,7 +37,7 @@ export function popcount(bits: number): number {
   return (((bits + (bits >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
 }
 
-export type LexiconIndex = Pick<Lexicon, "first" | "mask" | "terminal" | "maxTail" | "count">;
+export type LexiconIndex = Pick<Lexicon, "first" | "mask" | "terminal" | "maxTail" | "count"> & { rules?: string };
 
 /** A DAWG with shared outgoing blocks, in descending letter order.
  * Each array entry describes an incoming edge's target; index zero is the root.
@@ -30,11 +50,22 @@ export class Lexicon {
   readonly maxTail: Uint8Array;
   readonly count: number;
 
+  readonly rules: string;
+  declare readonly alphabet: ReturnType<typeof alphabetFor>;
+
   static fromIndex(index: LexiconIndex): Lexicon {
-    return Object.assign(Object.create(Lexicon.prototype) as Lexicon, index);
+    const lexicon = Object.assign(Object.create(Lexicon.prototype) as Lexicon, index, {
+      rules: index.rules ?? "scrabble",
+    });
+    Object.defineProperty(lexicon, "alphabet", { value: alphabetFor(lexicon.rules) });
+    return lexicon;
   }
 
-  constructor(words: string[]) {
+  constructor(words: string[], rules = "scrabble") {
+    Object.defineProperty(this, "alphabet", { value: alphabetFor(rules) });
+    this.rules = this.alphabet.rules;
+    const { codeAt, letters: alphabetLetters } = this.alphabet;
+    const latin = alphabetLetters === LATIN_LETTERS;
     const capacity = 1 + words.reduce((n, w) => n + w.length, 0);
     const first = new Int32Array(capacity),
       next = new Int32Array(capacity);
@@ -52,7 +83,9 @@ export class Lexicon {
       for (let i = prefix; i < word.length; i++) {
         const parent = path[i],
           node = used++;
-        letters[node] = word.charCodeAt(i) - 65;
+        const code = latin ? word.charCodeAt(i) - 65 : codeAt(word, i);
+        if (code < 0 || code >= alphabetLetters.length) throw new Error("Word contains a tile outside the lexicon alphabet.");
+        letters[node] = code;
         next[node] = first[parent];
         first[parent] = node;
         path.push(node);
@@ -122,39 +155,44 @@ export class Lexicon {
     }
   }
 
+  toIndex(): LexiconIndex {
+    const { first, mask, terminal, maxTail, count, rules } = this;
+    return { first, mask, terminal, maxTail, count, rules };
+  }
+
   /** Enumerate the indexed words without retaining a second full word list. */
   *words(): Generator<string> {
-    const { first, mask, terminal } = this;
+    const { first, mask, terminal, alphabet: { letters } } = this;
     function* visit(node: number, prefix: string): Generator<string> {
       if (terminal[node]) yield prefix;
       let child = first[node];
       for (let bits = mask[node]; bits; child++) {
         const code = 31 - Math.clz32(bits);
         bits ^= 1 << code;
-        yield* visit(child, prefix + String.fromCharCode(65 + code));
+        yield* visit(child, prefix + letters[code]);
       }
     }
     yield* visit(0, "");
   }
 
   child(node: number, letter: number): number {
-    if (letter < 0 || letter >= 26) return 0;
+    if (letter < 0 || letter >= this.alphabet.count) return 0;
     const mask = this.mask[node];
     return mask & (1 << letter)
-      ? this.first[node] + popcount(mask >>> (letter + 1))
+      ? this.first[node] + edgeOffset(mask, letter)
       : 0;
   }
 
   private follow(node: number, text: string): number {
     for (let i = 0; i < text.length; i++) {
-      node = this.child(node, text.charCodeAt(i) - 65);
+      node = this.child(node, this.alphabet.codeAt(text, i));
       if (!node) break;
     }
     return node;
   }
 
   has(word: string): boolean {
-    const node = this.follow(0, word.toUpperCase());
+    const node = this.follow(0, this.rules === "scrabble" ? word.toUpperCase() : normalizeWord(word, this.rules));
     return (node !== 0 || word.length === 0) && !!this.terminal[node];
   }
 

@@ -1,3 +1,5 @@
+import { dictionaryMatchesRules } from "../shared/dictionaries";
+import type { Rules } from "../shared/model";
 import { json, Router, type Request, type Response } from "express";
 import { z } from "zod";
 import { version } from "../version.json";
@@ -44,10 +46,13 @@ export function createProgrammaticRouter(
 ) {
   const router = Router();
   const compute = createComputationRunner();
-  const dictionaryFile = (id: string) => {
+  const dictionaryFile = (id: string, rules?: Rules) => {
     const file = store.dictionaryFile(id);
     if (!file) throw new ApiError(404, "Word list not found.");
-    return { file };
+    const list = store.dictionaries().find((dictionary) => dictionary.id === id);
+    if (rules && list && !dictionaryMatchesRules(list, rules))
+      throw new ApiError(422, "This word list is for a different ruleset.");
+    return { file, rules: list?.rules };
   };
   async function run(res: Response, input: Computation) {
     const controller = new AbortController();
@@ -103,12 +108,13 @@ export function createProgrammaticRouter(
     );
   });
   router.post("/word-check", async (req, res) => {
-    const { dictionary, words } = wordCheck.parse(req.body);
+    const { dictionary, words, rules } = wordCheck.parse(req.body);
+    const source = "id" in dictionary ? dictionaryFile(dictionary.id, rules) : dictionary;
     await run(res, {
       kind: "word-check",
       words,
-      dictionary:
-        "id" in dictionary ? dictionaryFile(dictionary.id) : dictionary,
+      dictionary: source,
+      rules: rules ?? ("rules" in source ? source.rules : undefined),
     });
   });
   router.post("/screenshots/read", async (req, res) => {
@@ -163,7 +169,7 @@ export function createProgrammaticRouter(
       } = game;
       await run(res, {
         kind: "analysis",
-        dictionary: dictionaryFile(dictionaryId),
+        dictionary: dictionaryFile(dictionaryId, template.rules),
         root,
         operation,
         position: {
@@ -182,7 +188,7 @@ export function createProgrammaticRouter(
     } else {
       await run(res, {
         kind: "analysis",
-        dictionary: dictionaryFile(position.dictionaryId),
+        dictionary: dictionaryFile(position.dictionaryId, position.template.rules),
         position,
         operation,
         root,

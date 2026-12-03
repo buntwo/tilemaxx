@@ -1,3 +1,5 @@
+import { rackOutAdjustment } from "./endgame";
+import { playableWord } from "./alphabet";
 import {
   applyMove,
   archiveGame,
@@ -82,11 +84,12 @@ export function nextPlayerToMove(game: Game): Player | undefined {
 export function gameScoreTotals(scoring: GameScoring | undefined) {
   const end = scoring?.end;
   if (end && "manual" in end && end.scores) return end.scores;
-  const rackAdjustment =
-    end && "out" in end ? end.rackPoints * (end.out === "you" ? 1 : -1) : 0;
+  const adjustment = end && "out" in end
+    ? rackOutAdjustment(end.out, end.rackPoints, end.deductOnly)
+    : { you: 0, opponent: 0 };
   return {
-    you: (scoring?.you.points ?? 0) + rackAdjustment,
-    opponent: (scoring?.opponent.points ?? 0) - rackAdjustment,
+    you: (scoring?.you.points ?? 0) + adjustment.you,
+    opponent: (scoring?.opponent.points ?? 0) + adjustment.opponent,
   };
 }
 
@@ -802,10 +805,12 @@ function rackOutResult(game: Game, out: Player): GameScoring["end"] {
   if (excess.length) return;
   if (game.solo)
     return out === "you" && !total ? { out, rackPoints: 0 } : undefined;
+  const deductOnly = game.template.rules === "scrabble-da" ? true : undefined;
   if (out === "you") {
     if (!total || total > game.template.rackSize) return;
     return {
       out,
+      ...(deductOnly && { deductOnly }),
       rackPoints: tiles.reduce(
         (points, tile) => points + tile.count * tile.score,
         0,
@@ -815,6 +820,7 @@ function rackOutResult(game: Game, out: Player): GameScoring["end"] {
   if (total) return;
   return {
     out,
+      ...(deductOnly && { deductOnly }),
     rackPoints: [...rack].reduce(
       (total, tile) => total + tileScore(tile, game.template.rules),
       0,
@@ -1538,7 +1544,7 @@ export function correctTrackedMove(
   )
     throw new Error("That move position is no longer available.");
   if (
-    !/^[A-Z]{2,25}$/.test(change.word) ||
+    !playableWord(change.word, game.template.rules) ||
     !Number.isSafeInteger(change.score) ||
     change.score < 0
   )

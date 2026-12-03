@@ -43,6 +43,7 @@ export function createCandidatePool(
   dedicated = false,
   analyze = createCandidateAnalyzer(lexicon),
 ) {
+  const index = lexicon.toIndex();
   const slots: { worker?: Worker; initialized: boolean }[] = [];
   let capacity = concurrency;
   let closed = false;
@@ -80,7 +81,7 @@ export function createCandidatePool(
         let result: CandidateResult;
         if (slot?.worker) {
           try {
-            const dictionary = slot.initialized ? undefined : lexicon;
+            const dictionary = slot.initialized ? undefined : index;
             result = await requestCandidate(slot.worker, { job, dictionary }, abort.signal);
             slot.initialized = true;
           } catch {

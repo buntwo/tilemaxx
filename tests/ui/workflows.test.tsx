@@ -1496,7 +1496,7 @@ test.each(["lexulous", "super-lexulous"])(
     const layout = dialog.getByRole<HTMLSelectElement>("combobox", { name: "Board layout" });
     const dictionary = dialog.getByRole<HTMLSelectElement>("combobox", { name: "Word list" });
     const language = { name: "Language" };
-    expect(dialog.queryByRole("combobox", language)).toBeNull();
+    expect(dialog.getByRole<HTMLSelectElement>("combobox", language).value).toBe("en");
     await user.selectOptions(layout, boardId);
     const picker = dialog.getByRole<HTMLSelectElement>("combobox", language);
     expect(Array.from(picker.options, ({ text }) => text)).toEqual([

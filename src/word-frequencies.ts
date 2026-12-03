@@ -29,6 +29,7 @@ async function loadCompressedAsset(url: string, message: string) {
 
 export function loadWordFrequencies(rules: Rules) {
   const language = wordFrequencyLanguage(rules);
+  if (!language) return Promise.resolve(new Map<string, number>());
   const cached = frequencies.get(language);
   if (cached) return cached;
   const pending = loadCompressedAsset(wordFrequencyUrl(language), "Could not load this game's word frequency data.")

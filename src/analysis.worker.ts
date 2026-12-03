@@ -16,20 +16,20 @@ import type {
   EndgamePrecomputeRequest,
 } from "./useEndgameLines";
 
-let dictionary: { id: string; lexicon: Lexicon; words: string[] } | undefined;
+let dictionary: { id: string; rules: string; lexicon: Lexicon; words: string[] } | undefined;
 let endgames:
   | { key: string; pool: ReturnType<typeof createEndgamePrecompute> }
   | undefined;
 let exactEndgame: ReturnType<typeof createExactEndgameSearch> | undefined;
 
-async function words(url: string) {
-  return parseWords((await loadWordList(url)).text);
+async function words(url: string, rules: string) {
+  return parseWords((await loadWordList(url)).text, rules);
 }
 
-async function loadDictionary(id: string) {
-  if (dictionary?.id !== id) {
-    const list = await words(`/api/dictionaries/${encodeURIComponent(id)}`);
-    dictionary = { id, lexicon: new Lexicon(list), words: list };
+async function loadDictionary(id: string, rules: string) {
+  if (dictionary?.id !== id || dictionary.rules !== rules) {
+    const list = await words(`/api/dictionaries/${encodeURIComponent(id)}`, rules);
+    dictionary = { id, rules, lexicon: new Lexicon(list, rules), words: list };
   }
   return dictionary;
 }
@@ -41,7 +41,7 @@ async function precomputeEndgames(request: EndgamePrecomputeRequest) {
     const key = JSON.stringify([dictionaryId, position]);
     if (kind === "precompute-endgames") {
       endgames?.pool.close();
-      const { lexicon } = await loadDictionary(dictionaryId);
+      const { lexicon } = await loadDictionary(dictionaryId, position.template.rules);
       endgames = {
         key,
         pool: createEndgamePrecompute(lexicon, position, moves, workerLimit),
@@ -105,7 +105,7 @@ self.onmessage = async (
           const resume = request.kind === "resume-exact-endgame" ? request : undefined;
           const initial = request.kind === "resume-exact-endgame" ? request.request : request;
           const { dictionaryId, workerLimit, kind, ...position } = initial;
-          const { lexicon } = await loadDictionary(dictionaryId);
+          const { lexicon } = await loadDictionary(dictionaryId, position.template.rules);
           exactEndgame = createExactEndgameSearch(
             lexicon,
             { ...position, firstPlayer: kind === "solve-own-endgame" ? "you" : "opponent" },
@@ -132,7 +132,7 @@ self.onmessage = async (
     return;
   }
   try {
-    const dictionary = await loadDictionary(request.dictionaryId);
+    const dictionary = await loadDictionary(request.dictionaryId, request.template.rules);
     const { lexicon } = dictionary;
     const [frequencies, vocabulary] = await loadProfileVocabulary(request.template.rules, dictionary);
     const profiles = createPlayerProfiles(lexicon, request.template, frequencies, undefined, vocabulary);

@@ -1,3 +1,4 @@
+import { alphabetFor } from "./alphabet";
 import type { Board, Move } from "./model";
 
 export const ENDGAME_DELTA_LIMIT = 20;
@@ -11,19 +12,24 @@ export type EndgamePositionKey = {
 };
 type BoardKey = Pick<EndgamePositionKey, "lo" | "hi" | "delta">;
 
-// Reserve distinct codes for natural tiles and assigned blanks.
-function tileCode(letter: string) {
-  if (!/^[A-Za-z]$/.test(letter)) throw new Error("Invalid endgame tile.");
-  return letter.charCodeAt(0) - (letter === letter.toUpperCase() ? 64 : 70);
-}
-
 /** A session has an immutable root. Store only placements added to that root;
  * this exact, sorted delta is also the collision check for the position hash.
  */
 export function createEndgamePositionKeys(
   cells: number,
   place: (board: Board, move: Move) => Board,
+  rules?: string,
 ) {
+  const { count, code } = alphabetFor(rules);
+  // Board deltas have up to 10 square bits and six placement bits. The
+  // delta length already identifies used entries, so tile code zero is valid.
+  function tileCode(letter: string) {
+    const upper = letter.toUpperCase();
+    const index = code(upper);
+    if (letter.length !== 1 || index < 0) throw new Error("Invalid endgame tile.");
+    return index + (letter === upper ? 0 : count);
+  }
+  const codesPerCell = 2 * count;
   if (!Number.isInteger(cells) || cells < 1 || cells > 1024)
     throw new Error("Invalid endgame board size.");
   let seed = 73193;
@@ -33,8 +39,8 @@ export function createEndgamePositionKeys(
     n = Math.imul(n ^ (n >>> 15), 0x735a2d97);
     return (n ^ (n >>> 15)) >>> 0;
   };
-  const lows = Uint32Array.from({ length: cells * 53 }, random);
-  const highs = Uint32Array.from({ length: cells * 53 }, random);
+  const lows = Uint32Array.from({ length: cells * codesPerCell }, random);
+  const highs = Uint32Array.from({ length: cells * codesPerCell }, random);
   const boards = new WeakMap<Board, BoardKey>();
   const racks = new Map<string, number>();
   let root: Board | undefined;
@@ -60,8 +66,8 @@ export function createEndgamePositionKeys(
         throw new Error("Endgame root position changed.");
       const code = tileCode(board[i]);
       delta.push(i * 64 + code);
-      lo ^= lows[i * 53 + code];
-      hi ^= highs[i * 53 + code];
+      lo ^= lows[i * codesPerCell + code];
+      hi ^= highs[i * codesPerCell + code];
     }
     if (delta.length > ENDGAME_DELTA_LIMIT)
       throw new Error("Too many endgame tiles.");
@@ -117,8 +123,8 @@ export function createEndgamePositionKeys(
           throw new Error("Invalid endgame placement.");
         changed.add(index);
         const code = tileCode(letter);
-        lo ^= lows[index * 53 + code];
-        hi ^= highs[index * 53 + code];
+        lo ^= lows[index * codesPerCell + code];
+        hi ^= highs[index * codesPerCell + code];
         delta.push(index * 64 + code);
       }
       delta.sort((a, b) => a - b);

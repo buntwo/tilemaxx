@@ -1,3 +1,4 @@
+import { rackTile, tileInputLetter } from "./alphabet";
 import type { Placement, Position } from "./model";
 
 // A dot is an empty rack slot; ? is an unassigned blank tile.
@@ -128,11 +129,11 @@ export function enterRack(
   cursor: number,
   text: string,
   capacity: number,
+  rules = "scrabble",
 ) {
-  const letters = text
-    .toUpperCase()
-    .replaceAll(" ", "?")
-    .replace(/[^A-Z?]/g, "");
+  const letters = [...text.normalize("NFC")].map((letter) =>
+    letter === " " ? "?" : tileInputLetter(letter, rules),
+  ).filter((letter) => rackTile(letter, rules));
   let next = rack;
   let position = Math.max(0, Math.min(cursor, capacity));
   for (const letter of letters) {

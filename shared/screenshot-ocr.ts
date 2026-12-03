@@ -1,3 +1,4 @@
+import { alphabetFor, boardTile } from "./alphabet";
 import { extractGlyphs, type Crop, type Pixels } from "./screenshot";
 import { readScreenshotPremiums, wordfeudBlank } from "./screenshot-premiums";
 import { emptyBoard } from "./model";
@@ -58,7 +59,9 @@ export function renderGlyph(
 }
 
 function normalizeCharacter(text: string, glyph: Glyph): string {
-  if (/^[a-z]$/i.test(text)) return text.toUpperCase();
+  if (/^[\p{L}]$/u.test(text)) return text.toUpperCase();
+  // A single connected ligature is sometimes split into its two components.
+  if (glyph.wordfeud && /^ae$/i.test(text) && glyph.width / glyph.height > 0.8) return "Æ";
   if (/^(?:1|\|)$/.test(text) && glyph.width / glyph.height < 0.3) return "I";
   if (
     text === "0" &&
@@ -69,6 +72,47 @@ function normalizeCharacter(text: string, glyph: Glyph): string {
   // OCR can split a wide uppercase letter into repeated cases of itself.
   if (/^([a-z])\1{1,2}$/i.test(text)) return text[0].toUpperCase();
   return "";
+}
+
+// Wordfeud's hooked strokes can go unread by the Latin OCR model. Ø has a
+// descending ink path from upper right to lower left through the open counter.
+function looksLikeSlashedO({ width, height, data }: Glyph) {
+  if (width / height < 0.64 || width / height > 1.05) return false;
+  let checked = 0;
+  let diagonal = 0;
+  for (let y = Math.ceil(height * 0.27); y <= height * 0.72; y++) {
+    const row = (y * width) * 4;
+    const x = Math.round((1 - y / (height - 1)) * (width - 1));
+    if (data[row] > 128 || data[row + (width - 1) * 4] > 128) continue;
+    if (data[row + x * 4] < 128) diagonal++;
+    checked++;
+  }
+  return checked >= height * 0.3 && diagonal / checked >= 0.8;
+}
+
+// Æ has the three right-facing crossbars of an E, with its top and bottom
+// left edges separated by the slanted stem of the A.
+function looksLikeAE({ width, height, data }: Glyph) {
+  if (width / height < 0.76) return false;
+  const at = (x: number, y: number) =>
+    data[(Math.round(y * (height - 1)) * width + Math.round(x * (width - 1))) * 4] < 128;
+  return at(0.87, 0.08) && at(0.87, 0.46) && at(0.87, 0.94) &&
+    !at(0.87, 0.28) && !at(0.87, 0.68) &&
+    !at(0.15, 0.08) && at(0.15, 0.91) && at(0.52, 0.61);
+}
+
+// At small sizes the ring can touch the apex of A. Detect the enclosed white
+// center near the top of the combined glyph before offering the OCR suggestion.
+function looksLikeRingA({ width, height, data }: Glyph) {
+  if (height / width < 1.38) return false;
+  const center = Math.round((width - 1) / 2);
+  for (let y = 1; y < height * 0.26; y++) {
+    const row = y * width * 4;
+    if (data[row + center * 4] >= 128 &&
+      data[row + (center - 2) * 4] < 128 &&
+      data[row + (center + 2) * 4] < 128) return true;
+  }
+  return false;
 }
 
 // On Scrabble GO tiles, a Z has broad top and bottom bars and a single
@@ -227,8 +271,11 @@ export async function readGlyphs(
   read: (glyph: Glyph, pass: GlyphPass) => Promise<GlyphReading>,
   progress: (completed: number, total: number) => void,
   check: () => void,
+  rules = "scrabble",
 ): Promise<Recognition> {
   const board = emptyBoard(size);
+  const { letters, code } = alphabetFor(rules);
+  const accented = /[^A-Z]/.test(letters);
   const uncertain: number[] = [];
   const tiles: ReadTile[] = [];
   for (const [i, glyph] of glyphs.entries()) {
@@ -236,10 +283,10 @@ export async function readGlyphs(
     progress(i + 1, glyphs.length);
     const primary = await read(glyph, "block");
     check();
-    const text = primary.text.trim();
-    let letter = /^[A-Z]$/.test(text) ? text : "";
+    const text = primary.text.trim().normalize("NFC");
+    let letter = code(text) >= 0 ? text : "";
     let confidence = primary.confidence;
-    if (glyph.warmTile && (!letter || confidence < 65)) {
+    if ((glyph.warmTile || accented) && (!letter || confidence < 65)) {
       const fallback = await read(glyph, "character");
       check();
       const fallbackText = fallback.text.trim();
@@ -248,7 +295,7 @@ export async function readGlyphs(
       const minConfidence =
         fallbackText === "|" && candidate === "I" && !letter ? 40 : 55;
       if (
-        candidate &&
+        code(candidate) >= 0 &&
         fallback.confidence >= minConfidence &&
         (!letter || fallback.confidence > confidence)
       ) {
@@ -256,11 +303,12 @@ export async function readGlyphs(
         confidence = fallback.confidence;
       }
     }
-    if (glyph.warmTile && !letter) {
+    if ((glyph.warmTile || accented) && !letter) {
       const smaller = await read(glyph, "smallCharacter");
       check();
       if (smaller.confidence >= 60) {
-        letter = normalizeCharacter(smaller.text.trim(), glyph);
+        const candidate = normalizeCharacter(smaller.text.trim(), glyph);
+        if (code(candidate) >= 0) letter = candidate;
         // A reading only visible at this scale needs corroboration.
         confidence = Math.min(smaller.confidence, 74);
       }
@@ -278,8 +326,30 @@ export async function readGlyphs(
       confidence < 40 &&
       shapeAgrees(glyph, "V");
     if (correctedV) letter = "V";
-    if (letter)
-      board[glyph.index] = glyph.assignedBlank ? letter.toLowerCase() : letter;
+    if (glyph.wordfeud) {
+      if (code("Ø") >= 0 && confidence < 85 && (!letter || letter === "O") && looksLikeSlashedO(glyph)) {
+        letter = "Ø";
+        confidence = Math.min(confidence, 74);
+      } else if (letter !== "Æ" && code("Æ") >= 0 && looksLikeAE(glyph)) {
+        letter = "Æ";
+        confidence = Math.min(confidence, 74);
+      }
+    }
+    const marked = letter === "A" && (glyph.diacritic === "ring" || looksLikeRingA(glyph)) ? "Å"
+      : glyph.diacritic === "diaeresis" && /^[AOU]$/.test(letter)
+        ? letter.normalize("NFD").concat("\u0308").normalize("NFC")
+        : "";
+    if (marked && code(marked) >= 0) {
+      letter = marked;
+      confidence = Math.min(confidence, 74);
+    }
+    // Wordfeud/Scrabble GO distinguish blanks by appearance. A letter permitted
+    // only on blanks also has an unambiguous tile type when recognized.
+    if (letter) {
+      const blank = glyph.assignedBlank || !boardTile(letter, rules);
+      const placed = blank ? letter.toLowerCase() : letter;
+      if (boardTile(placed, rules)) board[glyph.index] = placed;
+    }
     tiles.push({ glyph, letter, confidence });
   }
   const references = tiles
@@ -297,7 +367,8 @@ export async function readGlyphs(
     const mixedInk =
       glyph.blueInkFraction > 0.15 && glyph.blueInkFraction < 0.85;
     if (
-      !letter ||
+      !board[glyph.index] ||
+      (accented && (glyph.diacritic || "AEOU".includes(letter))) ||
       mixedInk ||
       (confidence < 75 &&
         !(
@@ -311,8 +382,8 @@ export async function readGlyphs(
   return { board, uncertain, candidates: glyphs.length };
 }
 
-export function prepareScreenshotRecognition(pixels: Pixels, crop: Crop, size: number) {
-  const glyphs = extractGlyphs(pixels, crop, size);
+export function prepareScreenshotRecognition(pixels: Pixels, crop: Crop, size: number, rules?: string) {
+  const glyphs = extractGlyphs(pixels, crop, size, /[ÄÅÖÜ]/.test(alphabetFor(rules).letters));
   const premiums = readScreenshotPremiums(pixels, crop, size, new Set(glyphs.map(({ index }) => index)));
   if (premiums?.style === "wordfeud") {
     for (const glyph of glyphs) {

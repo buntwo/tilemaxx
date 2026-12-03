@@ -28,30 +28,31 @@ function share(source: Int32Array | Uint8Array) {
   return buffer;
 }
 
-function shareLexicon({ first, mask, terminal, maxTail, count }: Lexicon) {
+function shareLexicon({ first, mask, terminal, maxTail, count, alphabet }: Lexicon) {
   return {
     first: new Int32Array(share(first)),
     mask: new Int32Array(share(mask)),
     terminal: new Uint8Array(share(terminal)),
     maxTail: new Uint8Array(share(maxTail)),
     count,
+    rules: alphabet.rules,
   };
 }
 
-export function loadDictionaryWords(dictionary: Extract<Computation, { kind: "analysis" }>["dictionary"]) {
+export function loadDictionaryWords(dictionary: Extract<Computation, { kind: "analysis" }>["dictionary"], rules?: string) {
   let text: string;
   try {
     text = "text" in dictionary ? dictionary.text : readFileSync(dictionary.file, "utf8");
   } catch {
     throw new ApiError(404, "Word list is unavailable.");
   }
-  const words = parseWords(text);
+  const words = parseWords(text, rules);
   if (!words.length) throw new ApiError(422, "The word list contains no valid entries.");
   return words;
 }
 
-export function buildDictionaryIndex(words: string[]): LexiconIndex {
-  return shareLexicon(new Lexicon(words));
+export function buildDictionaryIndex(words: string[], rules: string): LexiconIndex {
+  return shareLexicon(new Lexicon(words, rules));
 }
 
 export function buildPlayerIndex(
@@ -62,6 +63,8 @@ export function buildPlayerIndex(
   vocabulary?: Uint8Array,
 ) {
   const language = wordFrequencyLanguage(template.rules);
+  if (!language)
+    return packPlayerProfileIndex([], new Map(), shareLexicon(new Lexicon([], template.rules)));
   const bytes = gunzipSync(readFileSync(join(root, "public", wordFrequencyUrl(language))));
   const frequencies = decodeWordFrequencies(bytes, language);
   const anchors = shareLexicon(createFrequencyAnchors(lexicon, frequencies));

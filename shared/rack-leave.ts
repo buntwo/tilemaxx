@@ -1,3 +1,4 @@
+import { alphabetFor, KNOWN_TILE_LETTERS } from "./alphabet";
 /** Base contribution before duplicate and vowel balance penalties. */
 export function leaveTileValue(letter: string) {
   if (letter === "?") return 12;
@@ -9,7 +10,8 @@ export function leaveTileValue(letter: string) {
 }
 
 /** Approximate point value of a leave, for ranking moves before simulation. */
-export function leaveValue(leave: string): number {
+export function leaveValue(leave: string, rules?: string): number {
+  const alphabet = rules ? alphabetFor(rules) : undefined;
   let value = 0;
   let vowels = 0;
   let consonants = 0;
@@ -19,9 +21,9 @@ export function leaveValue(leave: string): number {
       value += leaveTileValue(letter);
       continue;
     }
-    if ("AEIOU".includes(letter)) vowels++;
+    if (alphabet ? alphabet.vowel(letter) : "AEIOUÄÅÆÖØÜ".includes(letter)) vowels++;
     else consonants++;
-    const bit = 1 << (letter.charCodeAt(0) - 65);
+    const bit = 1 << KNOWN_TILE_LETTERS.indexOf(letter);
     if (used & bit) value -= 2;
     used |= bit;
     value += leaveTileValue(letter);
@@ -31,7 +33,8 @@ export function leaveValue(leave: string): number {
 
 /** Static rack management for human styles. A blank can cover either side of
  * the vowel balance, and Q and U together have more uses than either alone. */
-export function profileLeaveValue(leave: string) {
+export function profileLeaveValue(leave: string, rules?: string) {
+  const alphabet = rules ? alphabetFor(rules) : undefined;
   let value = 0;
   let vowels = 0;
   let consonants = 0;
@@ -43,9 +46,9 @@ export function profileLeaveValue(leave: string) {
       blanks++;
       continue;
     }
-    if ("AEIOU".includes(letter)) vowels++;
+    if (alphabet ? alphabet.vowel(letter) : "AEIOUÄÅÆÖØÜ".includes(letter)) vowels++;
     else consonants++;
-    const bit = 1 << (letter.charCodeAt(0) - 65);
+    const bit = 1 << KNOWN_TILE_LETTERS.indexOf(letter);
     if (used & bit) value -= letter === "S" ? 1 : "CIUVW".includes(letter) ? 3 : 2;
     used |= bit;
   }

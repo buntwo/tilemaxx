@@ -6,7 +6,10 @@ import { matchGamePlatform } from "../premium-palettes";
 import type { StatsView } from "../navigation";
 import "./archive-stats.css";
 
+import { gameLanguageLabels } from "../../shared/presets";
+
 const languages = {
+  ...gameLanguageLabels,
   en: "English",
   fr: "French",
   it: "Italian",

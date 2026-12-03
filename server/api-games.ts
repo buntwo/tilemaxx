@@ -1,3 +1,5 @@
+import { tile, tileWord } from "./validation";
+import { dictionaryMatchesRules } from "../shared/dictionaries";
 import { Router } from "express";
 import { z } from "zod";
 import { BoardEditHistory } from "../shared/board-entry";
@@ -76,7 +78,7 @@ const details = {
 const direction = z.enum(["across", "down"]);
 const placement = z.object({
   index: square,
-  letter: z.string().regex(/^[A-Za-z]$/),
+  letter: tile,
 });
 const action = z.discriminatedUnion("action", [
   z.strictObject({
@@ -148,7 +150,7 @@ const action = z.discriminatedUnion("action", [
     index: z.number().int().nonnegative(),
     insert: z.boolean().default(false),
     player: z.enum(["you", "opponent"]),
-    word: z.string().regex(/^[A-Z]{2,25}$/),
+    word: tileWord,
     score: z.number().int().nonnegative(),
     bingo: z.boolean().optional(),
   }),
@@ -481,7 +483,7 @@ export function createGameCommands(store: Store) {
         selectedLanguage ?? gameWordLanguage(template.rules),
         wordListDefaults,
       )?.id;
-    if (!dictionaryId || !dictionaries.some(({ id }) => id === dictionaryId))
+    if (!dictionaryId || !dictionaries.some((list) => list.id === dictionaryId && dictionaryMatchesRules(list, template.rules)))
       throw new ApiError(422, "Select an installed word list.");
     const saved = create(
       {
@@ -561,7 +563,7 @@ export function createGameCommands(store: Store) {
     }
     if (
       next.dictionaryId !== game.dictionaryId &&
-      !store.dictionaries().some(({ id }) => id === next.dictionaryId)
+      !store.dictionaries().some((list) => list.id === next.dictionaryId && dictionaryMatchesRules(list, next.template.rules))
     )
       throw new ApiError(422, "Select an installed word list.");
     if (game.archived && !game.archivedBoard && next.archived &&

@@ -1,3 +1,4 @@
+import { languageRuleIds, languageRules } from "./language-rules";
 import {
   RULE_NAMES,
   type BoardTemplate,
@@ -12,6 +13,13 @@ export const gameLanguageLabels = {
   "en-GB": "UK English",
   fr: "French",
   it: "Italian",
+  da: "Danish (Scrabble)", "da-WF": "Danish (Wordfeud)",
+  de: "German (Scrabble)", "de-WF": "German (Wordfeud)",
+  nl: "Dutch (Scrabble)", "nl-WF": "Dutch (Wordfeud)",
+  nb: "Norwegian Bokmål (Scrabble)", "nb-WF": "Norwegian Bokmål (Wordfeud)",
+  "nn-WF": "Norwegian Nynorsk (Wordfeud)",
+  sv: "Tournament Swedish (Scrabble)", "sv-WF": "Swedish All Forms (Wordfeud)",
+  "sv-WF-strict": "Swedish Strict (Wordfeud)",
 } as const;
 export type GameLanguage = keyof typeof gameLanguageLabels;
 export const gameLanguages = Object.keys(gameLanguageLabels) as GameLanguage[];
@@ -24,8 +32,19 @@ const lexulousLanguages: readonly LanguageOption[] = [
   { id: "it", label: gameLanguageLabels.it, rules: "lexulous-it" },
 ];
 
+function languageOptions(platform: "scrabble" | "wordfeud"): LanguageOption[] {
+  return languageRuleIds.filter((rules) => rules.startsWith(platform + "-")).map((rules) => {
+    const { label, language: id } = languageRules[rules];
+    return { id, label, rules };
+  });
+}
+
 export const boardLanguages: ReadonlyMap<string, readonly LanguageOption[]> =
   new Map([
+    ["scrabble", [
+      { id: "en", label: gameLanguageLabels.en, rules: "scrabble" },
+      ...languageOptions("scrabble"),
+    ]],
     ["lexulous", lexulousLanguages],
     ["super-lexulous", lexulousLanguages],
     [
@@ -33,6 +52,7 @@ export const boardLanguages: ReadonlyMap<string, readonly LanguageOption[]> =
       [
         { id: "en", label: gameLanguageLabels.en, rules: "wordfeud" },
         { id: "fr", label: gameLanguageLabels.fr, rules: "wordfeud-fr" },
+        ...languageOptions("wordfeud"),
       ],
     ],
   ]);

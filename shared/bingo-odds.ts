@@ -1,4 +1,4 @@
-import { popcount, type Lexicon } from "./lexicon";
+import { edgeOffset, type Lexicon } from "./lexicon";
 import {
   bingoTileCounts,
   minimumBingoTiles,
@@ -8,7 +8,7 @@ import {
 } from "./model";
 import { placeTiles, sampleTiles, weightedDraws } from "./move-analysis";
 import { prepareSolver, SEARCH_LIMITS, SearchLimitError } from "./solver";
-import { choose, TILE_SYMBOLS, unseenTiles } from "./tile-pool";
+import { choose, unseenTiles } from "./tile-pool";
 
 export const BOARD_ODDS_LIMIT = 20;
 const SAMPLES = 200;
@@ -16,8 +16,6 @@ const MIN_BOARD_SAMPLES = 20;
 const INDEX_LIMIT = 350_000;
 const DRAW_TIMEOUT = 350;
 const sortTiles = (letters: string) => [...letters].sort().join("");
-const letterCode = (letter: string) =>
-  letter === "?" ? 26 : letter.charCodeAt(0) - 65;
 
 export interface RackOdds {
   byLeave: Record<string, number>;
@@ -50,16 +48,17 @@ export class RackBingoIndex {
     size: number;
     lengths: number;
     blanks: number;
+    alphabet: Lexicon["alphabet"];
     racks: Set<string> | null;
   };
 
   constructor(private words: readonly string[]) {}
 
-  private winningRacks(size: number, lengths: number, blanks: number) {
+  private winningRacks(size: number, lengths: number, blanks: number, alphabet: Lexicon["alphabet"]) {
     if (
       this.cached?.size === size &&
       this.cached.lengths === lengths &&
-      this.cached.blanks === blanks
+      this.cached.blanks === blanks && this.cached.alphabet === alphabet
     )
       return this.cached.racks;
     // Filling two or more spare slots for every anagram grows too quickly.
@@ -76,7 +75,7 @@ export class RackBingoIndex {
       const rack = "?".repeat(count) + letters;
       if (rack.length === size) racks.add(rack);
       else {
-        for (const tile of TILE_SYMBOLS) {
+        for (const tile of alphabet.physical) {
           if (tile !== "?" || count < blanks) racks.add(sortTiles(rack + tile));
         }
       }
@@ -100,10 +99,10 @@ export class RackBingoIndex {
         record(letters, 0);
         addBlanks(letters, 0, 1);
       }
-      this.cached = { size, lengths, blanks, racks };
+      this.cached = { size, lengths, blanks, alphabet, racks };
     } catch (error) {
       if (!(error instanceof SearchLimitError)) throw error;
-      this.cached = { size, lengths, blanks, racks: null };
+      this.cached = { size, lengths, blanks, alphabet, racks: null };
     }
     return this.cached.racks;
   }
@@ -140,9 +139,10 @@ export class RackBingoIndex {
       return false;
     });
     if (!eligible.length) return { byLeave, exact: true, bagSize };
+    const { count, code } = lexicon.alphabet;
     const blanks = Math.min(
       size,
-      tiles[26].count +
+      tiles[count].count +
         [...position.rack].filter((letter) => letter === "?").length,
     );
     const rackSizes = new Set(
@@ -152,7 +152,7 @@ export class RackBingoIndex {
     const refillLengths = lengths & ((1 << (refillSize + 1)) - 1);
     const winning =
       rackSizes.size === 1
-        ? this.winningRacks(refillSize, refillLengths, blanks)
+        ? this.winningRacks(refillSize, refillLengths, blanks, lexicon.alphabet)
         : null;
     const deadline = performance.now() + 700;
     if (winning) {
@@ -187,7 +187,7 @@ export class RackBingoIndex {
         const letter = letters[i];
         let end = i + 1;
         while (letters[end] === letter) end++;
-        const row = weights[letterCode(letter)];
+        const row = weights[letter === "?" ? count : code(letter)];
         let at: LeaveNode | undefined = node;
         for (let draws = end - i; draws >= 0 && at; draws--) {
           if (row[draws]) addRack(letters, end, at, weight * row[draws]);
@@ -257,12 +257,14 @@ export function canSpellRack(
   minimum: number,
   deadline: number,
 ) {
-  const counts = new Uint8Array(27);
+  const { count, code: tileCode } = lexicon.alphabet;
+  const counts = new Uint8Array(count + 1);
   let available = 0;
   for (const tile of rack) {
-    const code = letterCode(tile);
+    const code = tile === "?" ? count : tileCode(tile);
+    if (code < 0) return false;
     counts[code]++;
-    if (code < 26) available |= 1 << code;
+    if (code < count) available |= 1 << code;
   }
   let visited = 0;
   function walk(
@@ -281,7 +283,7 @@ export function canSpellRack(
       const code = 31 - Math.clz32(possible),
         bit = 1 << code;
       possible ^= bit;
-      const child = lexicon.first[node] + popcount(all >>> (code + 1));
+      const child = lexicon.first[node] + edgeOffset(all, code);
       if (letters & bit) {
         const remaining = --counts[code] ? letters : letters ^ bit;
         const found = walk(child, left - 1, remaining, blanks);
@@ -292,7 +294,7 @@ export function canSpellRack(
     }
     return false;
   }
-  return walk(0, rack.length, available, counts[26]);
+  return walk(0, rack.length, available, counts[count]);
 }
 
 export const BOARD_BINGO_BUDGET_MS = 8_000;

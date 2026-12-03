@@ -55,7 +55,7 @@ export function exchangeAdvicePlays(
   for (const move of moves) {
     // Find Moves supplies score order, so the first move for each leave scores highest.
     if (!bestByLeave.has(move.leave)) {
-      const equity = move.score + leaveValue(playableLeave(move.leave, held));
+      const equity = move.score + leaveValue(playableLeave(move.leave, held), template.rules);
       if (equity > STRONG_PLAY_EQUITY) return;
       bestByLeave.set(move.leave, { move, equity });
     }
@@ -73,6 +73,7 @@ export function exchangeAdvicePlays(
 function exchangeCandidates(
   { rack, excludedRackSlots = [] }: Position,
   maxSwap: number,
+  rules: BoardTemplate["rules"],
 ) {
   const letters = [...rack].flatMap((letter, slot) =>
     letter === "." || excludedRackSlots.includes(slot)
@@ -96,7 +97,7 @@ function exchangeCandidates(
     if (seen.has(keep)) continue;
     seen.add(keep);
     const options = bySize.get(slots.length) ?? [];
-    options.push({ slots, keep, value: leaveValue(keep) });
+    options.push({ slots, keep, value: leaveValue(keep, rules) });
     bySize.set(slots.length, options);
   }
   return [...bySize.values()].flatMap((options) =>
@@ -116,7 +117,7 @@ export function recommendExchange(
   const pool = tiles.flatMap(({ symbol, count }) =>
     Array<string>(count).fill(symbol),
   );
-  const choices = exchangeCandidates(request, bagSize);
+  const choices = exchangeCandidates(request, bagSize, template.rules);
   if (!choices.length) return;
   const start = performance.now();
   const deadline = start + maxMs;

@@ -1,4 +1,5 @@
-import { type Lexicon, popcount } from "./lexicon";
+import { alphabetFor, rackTile } from "./alphabet";
+import { type Lexicon, edgeOffset } from "./lexicon";
 import {
   type Board,
   type BoardTemplate,
@@ -20,8 +21,6 @@ import { searchBingoDrawLanes } from "./bingo-draw-lanes";
 // Paired bingo searches start consistently benefiting around this density.
 const MIN_BINGO_LANE_DENSITY = 0.04;
 
-const ALL = (1 << 26) - 1;
-const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 export const SEARCH_LIMITS = {
   maxNodes: 2_000_000,
   maxMoves: 150_000,
@@ -91,6 +90,7 @@ function prepareDirection(
   size: number,
   rackSize: number,
   across: boolean,
+  allLetters: number,
   prior?: Direction,
   dirty?: Set<number>,
 ): Direction {
@@ -101,7 +101,7 @@ function prepareDirection(
   const anchorSquares: Start[] = [];
   const toAnchor = prior ? prior.toAnchor.slice() : new Uint8Array(cellCount);
   const space = prior ? prior.space.slice() : new Uint8Array(cellCount);
-  const mask = prior ? prior.mask.slice() : new Int32Array(cellCount).fill(ALL);
+  const mask = prior ? prior.mask.slice() : new Int32Array(cellCount).fill(allLetters);
   const crossScore = prior
     ? prior.crossScore.slice()
     : new Uint8Array(cellCount);
@@ -146,7 +146,7 @@ function prepareDirection(
         starts.push({ line, position, cell });
       }
       if (anchors[cell]) anchorSquares.push({ line, position, cell });
-      mask[cell] = ALL;
+      mask[cell] = allLetters;
       crossScore[cell] = 0;
       prefix[cell] = "";
       suffix[cell] = "";
@@ -272,7 +272,9 @@ function prepareLayout(template: BoardTemplate) {
   ) {
     throw new Error("The board size does not match its layout.");
   }
+  const alphabet = alphabetFor(rules);
   return {
+    alphabet,
     size,
     rackSize,
     rules,
@@ -287,7 +289,7 @@ function prepareLayout(template: BoardTemplate) {
     lm: Uint8Array.from(template.premiums, (p) => letterBonuses[p] ?? 1),
     wm: Uint8Array.from(template.premiums, (p) => wordBonuses[p] ?? 1),
     letterPoints: Uint8Array.from(
-      LETTERS.slice(0, 26),
+      alphabet.letters,
       (letter) => SCORES[rules][letter],
     ),
     indexPrefixes: Array.from({ length: size ** 2 }, (_, i) => `${i}:`),
@@ -391,7 +393,11 @@ function prepareBoardSolver(
     wm,
     letterPoints,
     indexPrefixes,
+    alphabet,
   } = layout;
+  const { count: letterCount, code, all: allLetters, placementLetters } = alphabet;
+  if (lexicon.alphabet.letters !== alphabet.letters)
+    throw new Error("The word list index does not match the game alphabet.");
   if (board.length !== size ** 2)
     throw new Error("The board size does not match its layout.");
   const { letters, codes, points, anchors, directions } =
@@ -449,7 +455,7 @@ function prepareBoardSolver(
     }
     const deadline = performance.now() + budget.maxMs;
     if (
-      !/^[A-Z?.]*$/i.test(rack) ||
+      [...rack].some((tile) => tile !== "." && !rackTile(tile.toUpperCase(), rules)) ||
       rack.length > rackSize ||
       rack.length > 10
     ) {
@@ -473,15 +479,15 @@ function prepareBoardSolver(
       return { moves, bestScore, hasBingo };
     if (performance.now() >= deadline) throw new SearchLimitError("time");
 
-    const counts = premiumSearch ? new Uint16Array(26) : new Uint8Array(26);
+    const counts = premiumSearch ? new Uint16Array(letterCount) : new Uint8Array(letterCount);
     let rackMask = 0,
       blankCount = 0;
     for (const letter of rack) {
       if (letter === "?") blankCount++;
       else {
-        const code = letter.charCodeAt(0) - 65;
-        counts[code]++;
-        rackMask |= 1 << code;
+        const index = code(letter);
+        counts[index]++;
+        rackMask |= 1 << index;
       }
     }
     const bingoOnly = options.bingoOnly === true;
@@ -513,18 +519,18 @@ function prepareBoardSolver(
       }
     }
     if (premiumSearch) {
-      counts.set(premiumSearch.counts.slice(0, 26));
+      counts.set(premiumSearch.counts.slice(0, letterCount));
       for (let code = 0; code < counts.length; code++) {
         if (counts[code]) rackMask |= 1 << code;
       }
-      blankCount = premiumSearch.counts[26];
+      blankCount = premiumSearch.counts[letterCount];
     }
 
     // Each remaining subrack has one key, including repeated natural tiles.
     // The product of the radices is at most 2 to the power of the rack size.
-    const weights = replyOnly && options.rankLeave ? new Uint16Array(26) : undefined;
+    const weights = replyOnly && options.rankLeave ? new Uint16Array(letterCount) : undefined;
     const leaveCeilings =
-      weights && pruneScore ? new Uint8Array(26) : undefined;
+      weights && pruneScore ? new Uint8Array(letterCount) : undefined;
     let radix = 1;
     let leaveKey = 0;
     let leaveCeiling = 0;
@@ -535,7 +541,7 @@ function prepareBoardSolver(
         leaveKey += counts[code] * radix;
         radix *= counts[code] + 1;
         if (leaveCeilings) {
-          leaveCeilings[code] = Math.max(0, leaveTileValue(LETTERS[code]));
+          leaveCeilings[code] = Math.max(0, leaveTileValue(placementLetters[code]));
           leaveCeiling += counts[code] * leaveCeilings[code];
         }
       }
@@ -549,7 +555,7 @@ function prepareBoardSolver(
       let leave = "";
       for (let bits = available; bits; bits &= bits - 1) {
         const code = 31 - Math.clz32(bits & -bits);
-        leave += LETTERS[code].repeat(counts[code]);
+        leave += placementLetters[code].repeat(counts[code]);
       }
       return leave + "?".repeat(blanks);
     }
@@ -563,8 +569,8 @@ function prepareBoardSolver(
       for (const letter of required) {
         if (letter === "?") maxBlanks--;
         else {
-          const code = letter.charCodeAt(0) - 65;
-          maxRemaining.set(code, (maxRemaining.get(code) ?? counts[code]) - 1);
+          const index = code(letter);
+          maxRemaining.set(index, (maxRemaining.get(index) ?? counts[index]) - 1);
         }
       }
       if (maxBlanks < 0 || [...maxRemaining.values()].some((n) => !(n >= 0)))
@@ -689,13 +695,13 @@ function prepareBoardSolver(
             )
               continue;
             let word = "";
-            for (let i = 0; i < length; i++) word += LETTERS[wordCodes[i]];
+            for (let i = 0; i < length; i++) word += placementLetters[wordCodes[i]];
             premiumSearch.replies.set(square, {
               word,
               score,
               tiles: Array.from({ length: used }, (_, i) => ({
                 index: tileCells[i],
-                letter: LETTERS[tileCodes[i]],
+                letter: placementLetters[tileCodes[i]],
               })),
             });
           }
@@ -713,13 +719,13 @@ function prepareBoardSolver(
           }
           if (bigReplies && score >= BIG_REPLY_SCORE && score === bestScore) {
             let word = "";
-            for (let i = 0; i < length; i++) word += LETTERS[wordCodes[i]];
+            for (let i = 0; i < length; i++) word += placementLetters[wordCodes[i]];
             bigReplies.push({
               word,
               score,
               tiles: Array.from({ length: used }, (_, i) => ({
                 index: tileCells[i],
-                letter: LETTERS[tileCodes[i]],
+                letter: placementLetters[tileCodes[i]],
               })),
             });
           }
@@ -733,7 +739,7 @@ function prepareBoardSolver(
             let cached = leaveCache[leaveKey];
             if (Number.isNaN(cached)) {
               leave = remainingLeave(available, blanks);
-              cached = leaveCache[leaveKey] = leaveValue(leave);
+              cached = leaveCache[leaveKey] = leaveValue(leave, rules);
             }
             replyValue += cached;
           }
@@ -746,7 +752,7 @@ function prepareBoardSolver(
         const crosses: string[] = [];
         for (let k = 0; k < used; k++) {
           const index = tileCells[k];
-          const letter = LETTERS[tileCodes[k]];
+          const letter = placementLetters[tileCodes[k]];
           tiles.push({ index, letter });
           keys.push(indexPrefixes[index] + letter);
           if (prefix[index] || suffix[index]) {
@@ -754,7 +760,7 @@ function prepareBoardSolver(
           }
         }
         let word = "";
-        for (let k = 0; k < length; k++) word += LETTERS[wordCodes[k]];
+        for (let k = 0; k < length; k++) word += placementLetters[wordCodes[k]];
         const move: Move = {
           id: keys.sort().join(","),
           word,
@@ -861,7 +867,7 @@ function prepareBoardSolver(
         }
         if (used === rackLength) return false;
         const allChildren = children[node];
-        let possible = allChildren & mask[cell] & (blanks ? ALL : available);
+        let possible = allChildren & mask[cell] & (blanks ? allLetters : available);
         if (!possible) return false;
         const nextMultiplier = multiplier * wm[cell];
         const hasCross = !!(prefix[cell] || suffix[cell]);
@@ -873,7 +879,7 @@ function prepareBoardSolver(
           const code = 31 - Math.clz32(possible);
           const bit = 1 << code;
           possible ^= bit;
-          const child = first[node] + popcount(allChildren >>> (code + 1));
+          const child = first[node] + edgeOffset(allChildren, code);
           if (!summaryOnly || bigReplies) wordCodes[length] = code;
           if (available & bit) {
             const value = letterPoints[code];
@@ -907,7 +913,7 @@ function prepareBoardSolver(
             if (found) return true;
           }
           if (blanks) {
-            tileCodes[used] = code + 26;
+            tileCodes[used] = code + letterCount;
             if (weights) {
               leaveKey -= radix;
               leaveCeiling -= blankLeave;
@@ -992,8 +998,8 @@ function prepareBoardSolver(
                 const code = leftCodes[i];
                 tileCells[i] = cell;
                 tileCodes[i] = code;
-                wordCodes[i] = code % 26;
-                sum += (code < 26 ? letterPoints[code] : 0) * lm[cell];
+                wordCodes[i] = code % letterCount;
+                sum += (code < letterCount ? letterPoints[code] : 0) * lm[cell];
                 multiplier *= wm[cell];
                 hitsPremium ||= !!premiumSearch?.targets.has(cell);
               }
@@ -1017,13 +1023,13 @@ function prepareBoardSolver(
             if (length === limit) return false;
             const allChildren = children[node];
             for (
-              let possible = allChildren & (blanks ? ALL : available);
+              let possible = allChildren & (blanks ? allLetters : available);
               possible;
             ) {
               const code = 31 - Math.clz32(possible),
                 bit = 1 << code;
               possible ^= bit;
-              const child = first[node] + popcount(allChildren >>> (code + 1));
+              const child = first[node] + edgeOffset(allChildren, code);
               if (available & bit) {
                 const left = --counts[code] ? available : available ^ bit;
                 leftCodes[length] = code;
@@ -1042,7 +1048,7 @@ function prepareBoardSolver(
                 if (found) return true;
               }
               if (blanks) {
-                leftCodes[length] = code + 26;
+                leftCodes[length] = code + letterCount;
                 if (weights) {
                   leaveKey -= radix;
                   leaveCeiling -= blankLeave;
@@ -1302,7 +1308,7 @@ function buildGeometry(
   prior?: Geometry,
   changed?: number[],
 ): Geometry {
-  const { size, rackSize, rules, start } = layout;
+  const { size, rackSize, rules, start, alphabet } = layout;
   const letters = prior
     ? prior.letters.slice()
     : board.map((tile) => tile.toUpperCase());
@@ -1311,10 +1317,10 @@ function buildGeometry(
   const codes = prior
     ? prior.codes.slice()
     : Int16Array.from(letters, (letter) =>
-        letter ? letter.charCodeAt(0) - 65 : -1,
+        alphabet.code(letter),
       );
   if (prior && changed)
-    for (const i of changed) codes[i] = letters[i].charCodeAt(0) - 65;
+    for (const i of changed) codes[i] = alphabet.code(letters[i]);
   const points = prior
     ? prior.points.slice()
     : Uint8Array.from(board, (tile) => tileScore(tile, rules));
@@ -1382,6 +1388,7 @@ function buildGeometry(
       size,
       rackSize,
       across,
+      alphabet.all,
       prior?.directions[axis],
       dirtyAxes[axis],
     ),
@@ -1399,7 +1406,9 @@ function singleTileMoves(
   const moves: Move[] = [];
   const [across, down] = data.directions;
   const blank = rack === "?";
-  const available = blank ? ALL : 1 << (rack.toUpperCase().charCodeAt(0) - 65);
+  const { all, code: tileCode, letters } = layout.alphabet;
+  const natural = tileCode(rack.toUpperCase());
+  const available = blank ? all : natural < 0 ? 0 : 1 << natural;
   for (let cell = 0; cell < board.length; cell++) {
     if (board[cell] || !data.anchors[cell]) continue;
     const hp = down.prefix[cell],
@@ -1413,7 +1422,7 @@ function singleTileMoves(
     while (allowed) {
       const code = 31 - Math.clz32(allowed);
       allowed ^= 1 << code;
-      const letter = LETTERS[code],
+      const letter = letters[code],
         placed = blank ? letter.toLowerCase() : letter;
       const point = blank ? 0 : layout.letterPoints[code] * layout.lm[cell];
       const score =

@@ -1,3 +1,4 @@
+import { alphabetFor } from "../shared/alphabet";
 import type { Worker } from "tesseract.js";
 import { emptyBoard } from "../shared/model";
 import {
@@ -18,6 +19,7 @@ export async function recognizeBoard(
   size: number,
   progress: (text: string) => void,
   signal: AbortSignal,
+  rules?: string,
 ): Promise<Recognition> {
   const check = () => {
     if (signal.aborted) throw new DOMException("Cancelled", "AbortError");
@@ -29,7 +31,7 @@ export async function recognizeBoard(
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.drawImage(image, 0, 0);
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const { glyphs, premiums } = prepareScreenshotRecognition(pixels, crop, size);
+  const { glyphs, premiums } = prepareScreenshotRecognition(pixels, crop, size, rules);
   if (!glyphs.length)
     return { board: emptyBoard(size), uncertain: [], candidates: 0, premiums };
   progress("Loading letter recognition…");
@@ -47,7 +49,7 @@ export async function recognizeBoard(
       langPath: "/ocr",
       logger: (m) => {
         if (!signal.aborted && m.status === "loading language traineddata")
-          progress("Loading English letters…");
+          progress("Loading letter recognition…");
       },
     }));
     check();
@@ -64,7 +66,7 @@ export async function recognizeBoard(
           await engine.setParameters({
             user_defined_dpi: "300",
             tessedit_char_whitelist:
-              pass === "block" ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : "",
+              pass === "block" ? alphabetFor(rules).letters : "",
             tessedit_pageseg_mode:
               pass === "block" ? PSM.SINGLE_BLOCK : PSM.SINGLE_CHAR,
           });
@@ -80,6 +82,7 @@ export async function recognizeBoard(
       },
       (completed, total) => progress(`Reading tile ${completed} of ${total}…`),
       check,
+      rules,
     );
     return { ...result, premiums };
   } finally {

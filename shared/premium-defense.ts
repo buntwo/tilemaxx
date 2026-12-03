@@ -13,7 +13,6 @@ import { prepareSolver, SearchLimitError, type PremiumReply } from "./solver";
 import { unseenTiles } from "./tile-pool";
 
 export const DEFENSE_LIMIT = 20;
-const ALL_LETTERS = (1 << 26) - 1;
 const HIGH_PREMIUMS = new Set<Premium>(["TW", "QW", "TL", "QL"]);
 
 export interface PremiumChange {
@@ -48,10 +47,11 @@ export function checkPremiumDefense(
 
   // Playing our rack tiles does not change the unseen pool. Held tiles are
   // still ours, and an unseen tile may already be on the opponent's rack.
+  const { count: letterCount, letters, all } = lexicon.alphabet;
   const counts = unseen.tiles.map(({ count }) => count);
   let natural = 0;
-  for (let i = 0; i < 26; i++) if (counts[i]) natural |= 1 << i;
-  const possible = counts[26] ? ALL_LETTERS : natural;
+  for (let i = 0; i < letterCount; i++) if (counts[i]) natural |= 1 << i;
+  const possible = counts[letterCount] ? all : natural;
   const targets = new Set(
     premiums.flatMap((premium, i) =>
       !board[i] && HIGH_PREMIUMS.has(premium) ? [i] : [],
@@ -118,7 +118,7 @@ export function checkPremiumDefense(
     let best: PremiumReply | undefined;
     for (let bits = allowed; bits; bits &= bits - 1) {
       const bit = bits & -bits;
-      const letter = String.fromCharCode(65 + 31 - Math.clz32(bit));
+      const letter = letters[31 - Math.clz32(bit)];
       const tile = natural & bit ? letter : letter.toLowerCase();
       const score =
         (base +

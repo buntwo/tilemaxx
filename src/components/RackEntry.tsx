@@ -1,3 +1,4 @@
+import { alphabetFor, LATIN_LETTERS } from "../../shared/alphabet";
 import type { ReplayFrame, ReplayRackLayout } from "../../shared/game-replay";
 import { ReplayDrawShelf } from "./GameReplay";
 import {
@@ -363,10 +364,9 @@ export default function RackEntry({
     }
   }
   function enter(text: string) {
-    if (!/[a-z ?]/i.test(text)) return;
     eraseSelected.current = false;
     const start = selectAll ? 0 : Math.min(position, capacity - 1);
-    const result = enterRack(selectAll ? "" : game.rack, start, text, capacity);
+    const result = enterRack(selectAll ? "" : game.rack, start, text, capacity, game.template.rules);
     if (result.cursor !== start) save(result, start);
   }
   function erase(forward = false) {
@@ -884,6 +884,18 @@ export default function RackEntry({
         <OpponentRack rack={opponentRack}>{!phoneLayout && rackTools}</OpponentRack>
       )}
       {phoneLayout && bagButton}
+      {focused && !recording && !onReviewEdit && mode === "entry" &&
+        alphabetFor(game.template.rules).natural.split("").some((letter) => !LATIN_LETTERS.includes(letter)) && (
+          <div className="tile-letter-picker" role="group" aria-label="Rack letter shortcuts">
+            {[...alphabetFor(game.template.rules).natural].filter((letter) => !LATIN_LETTERS.includes(letter)).map((letter) => (
+              <button key={letter} type="button" className="button secondary" aria-label={`Rack letter ${letter}`}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => enter(letter)}>
+                {letter}
+              </button>
+            ))}
+          </div>
+        )}
       <input
         className="rack-keyboard-input"
         ref={input}

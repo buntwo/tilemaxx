@@ -1,3 +1,4 @@
+import { alphabetFor } from "../shared/alphabet";
 import { unseenTiles } from "../shared/tile-pool";
 import { SIMULATED_STYLE_LABELS, isSimulatedStyle, isSoloSimulatedStyle, supportsSimulatedStyle, type SimulatedStyle } from "../shared/simulated-styles";
 import { createMasterSession } from "./parallel-master";
@@ -431,7 +432,7 @@ self.onmessage = async (event: MessageEvent<SolverRequest>) => {
   try {
     let index = dictionary;
     let dictionaryElapsed: number | undefined;
-    if (index?.id !== dictionaryId) {
+    if (index?.id !== dictionaryId || index.lexicon.alphabet !== alphabetFor(template.rules)) {
       const started = performance.now();
       const { text } = await loadWordList(dictionaryUrl(dictionaryId), {
         onDownload: () => {
@@ -442,11 +443,11 @@ self.onmessage = async (event: MessageEvent<SolverRequest>) => {
       if (abort?.signal.aborted) return;
       if (request.kind === "solve")
         post({ id, kind: "solve-status", status: "Indexing word list…" });
-      const words = parseWords(text);
+      const words = parseWords(text, template.rules);
       dictionary = index = {
         id: dictionaryId,
         words,
-        lexicon: new Lexicon(words),
+        lexicon: new Lexicon(words, template.rules),
         bingo: new RackBingoIndex(words),
       };
       dictionaryElapsed = performance.now() - started;

@@ -1,3 +1,4 @@
+import { languageRules, languageRuleIds, languageRule, type LanguageRules } from "./language-rules";
 import { rackAfterMove } from "./rack-entry";
 import type { StyleExplanation } from "./style-explanation";
 import type { WordListDefaults } from "./dictionaries";
@@ -13,12 +14,17 @@ export const RULE_NAMES = {
   lexulous: "Lexulous",
   "lexulous-fr": "Lexulous (French)",
   "lexulous-it": "Lexulous (Italian)",
+  ...Object.fromEntries(languageRuleIds.map((rules) => [
+    rules, `${rules.startsWith("wordfeud-") ? "Wordfeud" : "Scrabble"} (${languageRules[rules].label})`,
+  ])) as Record<LanguageRules, string>,
 } as const;
 export type Rules = keyof typeof RULE_NAMES;
 export const isWordfeudRules = (rules: Rules) =>
-  rules === "wordfeud" || rules === "wordfeud-fr";
+  rules === "wordfeud" || rules.startsWith("wordfeud-");
 
 export function gameWordLanguage(rules: Rules) {
+  const variant = languageRule(rules);
+  if (variant) return variant.language;
   switch (rules) {
     case "scrabble-fr":
     case "wordfeud-fr":
@@ -48,7 +54,7 @@ export interface BoardTemplate {
 export type Board = string[];
 export interface Position {
   board: Board;
-  // A–Z are letters, ? is a blank, and . preserves an empty slot.
+  // Uppercase tiles follow the active rules. ? is a blank and . is an empty slot.
   rack: string;
   excludedRackSlots?: number[];
   requiredRackSlots?: number[];
@@ -112,7 +118,7 @@ export interface GameScoring {
   // The score can cover only a suffix of the saved move log after a reset.
   historyStart?: number;
   incomplete?: boolean;
-  end?: ({ out: Player; rackPoints: number } | { finalRound: true } | ManualGameEnd) & {
+  end?: ({ out: Player; rackPoints: number; deductOnly?: true } | { finalRound: true } | ManualGameEnd) & {
     endedOn?: string;
     endedAt?: string;
   };
@@ -318,6 +324,7 @@ export interface Dictionary {
   count: number;
   description: string;
   builtin: boolean;
+  rules?: LanguageRules;
 }
 export interface AppState {
   profiles: Profile[];
@@ -349,6 +356,7 @@ function letterValues(values: readonly number[]) {
 }
 
 export const SCORES: Record<Rules, Record<string, number>> = {
+  ...Object.fromEntries(languageRuleIds.map((rules) => [rules, languageRules[rules].scores])) as Record<LanguageRules, Record<string, number>>,
   scrabble: letterValues([
     1, 3, 3, 2, 1, 4, 2, 4, 1, 8, 5, 1, 3, 1, 1, 3, 10, 1, 1, 1, 1, 4, 4, 8, 4,
     10,
