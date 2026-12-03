@@ -2,6 +2,8 @@
 
 ## Game workspace
 
+For Danish, Dutch, German, Norwegian, and Swedish, see the [tile alphabet guide](language-guide.md).
+
 Choose **1 player · Solo** in **New game** to practice on your own. Type your
 rack, then use **Find moves** for suggestions or **Enter your play** to record
 a word directly. Refill your rack after each turn. All unseen tiles are in the

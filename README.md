@@ -60,6 +60,8 @@ The defaults are `PORT=4173`, `HOST=0.0.0.0`, and `DATA_DIR=./data`. Set `HOST=1
 
 Tilemaxx ships with **Wordnik (2021)** and **ENABLE**, so you can try it right away. Choose a list when you create a game. For league or tournament play, install the list your game uses.
 
+For Danish, Dutch, German, Norwegian, and Swedish, see the [tile alphabet guide](docs/language-guide.md) for Scrabble and Wordfeud spelling and blank rules.
+
 - **WOW24.** Download the [WGPO Official Words 2024 list](https://wordgameplayers.org/wgpo-official-words/) and import it under **Word lists**. You can also save it as `data/dictionaries/WOW24.txt` and restart. New games prefer WOW24 when available.
 - **Grammalecte for French play.** Download the [Grammalecte 7.7 word list prepared by LetterUnmix](https://letterunmix.com/words/fr.d61940ba.txt) and import it under **Word lists**. You can also save it as `data/dictionaries/Grammalecte 7.7.txt` and restart. Classic Lexulous and Wordfeud can use it as a casual French word list.
 - **Classic Lexulous.** Choose **Lexulous** as the **Board layout**, then select a **Language**. US and UK English share a tile bag. French and Italian have their own bags and letter values. Import any compatible word list manually. For Italian casual play, the [Morph-it!-derived Italian text list](https://github.com/FredrikBorgstrom/dict-it-it/blob/main/output/italian_it_it_morphit.txt) is one option. Word validity can differ from Lexulous.
