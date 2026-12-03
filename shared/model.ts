@@ -1,7 +1,7 @@
 import { languageRules, languageRuleIds, languageRule, type LanguageRules } from "./language-rules";
 import { rackAfterMove } from "./rack-entry";
 import type { StyleExplanation } from "./style-explanation";
-import type { WordListDefaults } from "./dictionaries";
+import type { ImportedWordListLanguage, WordListDefaults } from "./dictionaries";
 
 export type Premium = "" | "DL" | "TL" | "QL" | "DW" | "TW" | "QW";
 export const RULE_NAMES = {
@@ -324,6 +324,7 @@ export interface Dictionary {
   count: number;
   description: string;
   builtin: boolean;
+  language?: ImportedWordListLanguage;
   rules?: LanguageRules;
 }
 export interface AppState {

@@ -300,6 +300,52 @@ test("the API creates games using a saved server default or an explicit override
   assert.equal((await endpoint("/games/new", input)).status, 422);
 });
 
+test("tagged uploads are scoped by language while legacy lists still work", async (t) => {
+  const { endpoint, store } = await fixture(t);
+  const profile = store.createProfile("Uploaded list fixture");
+  const upload = async (name: string, text: string, language?: string) => {
+    const response = await endpoint("/dictionaries", { name, text, language });
+    assert.equal(response.status, 201);
+    return response.json();
+  };
+  const english = await upload("English fixture", "CAT", "en");
+  const french = await upload("French fixture", "CHAT", "fr");
+  const italian = await upload("Italian fixture", "GATTO", "it");
+  const legacy = await upload("Legacy fixture", "ET");
+  assert.deepEqual(store.index().dictionaries.filter(({ builtin }) => !builtin).map(({ language }) => language),
+    ["en", "fr", "it", undefined]);
+
+  const cases = [
+    ["scrabble", "en", english, french],
+    ["wordfeud", "fr", french, english],
+    ["lexulous", "en-US", english, italian],
+    ["lexulous", "en-GB", english, french],
+    ["lexulous", "fr", french, italian],
+    ["lexulous", "it", italian, french],
+  ] as const;
+  for (const [templateId, language, correct, other] of cases) {
+    const input = { profileId: profile.id, name: "Tagged upload game", templateId, language };
+    const setDefault = (dictionaryId: string) =>
+      endpoint(`/settings/word-list-defaults/${language}`, { dictionaryId }, { method: "PUT" });
+    assert.equal((await setDefault(other.id)).status, 422);
+    assert.equal((await setDefault(correct.id)).status, 200);
+    const created = await endpoint("/games/new", input);
+    assert.equal(created.status, 201);
+    assert.equal((await created.json()).dictionaryId, correct.id);
+    assert.equal((await endpoint("/games/new", { ...input, dictionaryId: other.id })).status, 422);
+    const legacyGame = await endpoint("/games/new", { ...input, dictionaryId: legacy.id });
+    assert.equal(legacyGame.status, 201);
+    assert.equal((await legacyGame.json()).dictionaryId, legacy.id);
+  }
+
+  assert.equal((await endpoint("/dictionaries", {
+    name: "Mismatched upload", text: "CAT", language: "en", rules: "scrabble-da",
+  })).status, 422);
+  const danish = await upload("Danish fixture", "ÆB", "da");
+  assert.equal(danish.language, "da");
+  assert.equal(danish.rules, "scrabble-da");
+});
+
 test("the API records passes and exchanges and undoes them with the original rack", async (t) => {
   const { endpoint, store } = await fixture(t);
   const profile = store.createProfile("Turn recording test");

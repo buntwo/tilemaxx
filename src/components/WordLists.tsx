@@ -1,8 +1,7 @@
-import type { LanguageRules } from "../../shared/language-rules";
 import { useState } from "react";
 import { BookOpen, Check, Trash2, Upload } from "lucide-react";
 import type { Dictionary } from "../../shared/model";
-import { dictionaryWordListLanguage, importedWordListLanguages, wordListImportRules } from "../../shared/dictionaries";
+import { dictionaryWordListLanguage, importedWordListLanguages, type ImportedWordListLanguage } from "../../shared/dictionaries";
 import { wordListLanguageLabels } from "../../shared/presets";
 import { store } from "../store";
 import Modal from "./Modal";
@@ -19,7 +18,7 @@ export default function WordLists({
   onNotify: (message: string) => void;
 }) {
   const [deleting, setDeleting] = useState<Dictionary>();
-  const [rules, setRules] = useState<LanguageRules | "">("");
+  const [language, setLanguage] = useState<ImportedWordListLanguage | "">("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -143,28 +142,28 @@ export default function WordLists({
         </p>
         <label>
           Language for imported list
-          <select disabled={busy} value={rules} onChange={(event) => setRules(event.target.value as LanguageRules | "")}>
-            <option value="">English, French, or Italian</option>
+          <select disabled={busy} value={language} onChange={(event) => setLanguage(event.target.value as ImportedWordListLanguage | "")}>
+            <option value="" disabled>Choose a language</option>
             {importedWordListLanguages.map((language) => (
-              <option key={language} value={wordListImportRules[language]}>
+              <option key={language} value={language}>
                 {wordListLanguageLabels[language]}
               </option>
             ))}
           </select>
         </label>
         <label
-          className={`button secondary file-button ${busy ? "disabled" : ""}`}
+          className={`button secondary file-button ${busy || !language ? "disabled" : ""}`}
         >
           <Upload size={16} aria-hidden="true" />
           {busy ? "Importing…" : "Import word list"}
           <input
             type="file"
             accept=".txt,text/plain"
-            disabled={busy}
+            disabled={busy || !language}
             aria-label="Import word list"
             onChange={(event) => {
               const file = event.target.files?.[0];
-              if (!file) return;
+              if (!file || !language) return;
               void run(async () => {
                 if (file.size > 12_000_000)
                   throw new Error(
@@ -173,7 +172,7 @@ export default function WordLists({
                 const dictionary = await store.importDictionary(
                   file.name.replace(/\.txt$/i, ""),
                   await file.text(),
-                  rules || undefined,
+                  language,
                 );
                 onNotify(
                   `${dictionary.name} imported: ${dictionary.count.toLocaleString()} words.${dictionary.rejected ? ` Skipped ${dictionary.rejected.toLocaleString()} unsupported entries.` : ""}`,

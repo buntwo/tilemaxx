@@ -1,9 +1,8 @@
 import { normalizeWord, playableWord } from "../../shared/alphabet";
-import type { LanguageRules } from "../../shared/language-rules";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { CircleCheck, CircleX, Upload } from "lucide-react";
 import { definitionTileKey } from "../../shared/definitions";
-import { dictionaryDefinitionLanguage, importedWordListLanguages, wordListImportRules, type WordListDefaults } from "../../shared/dictionaries";
+import { dictionaryDefinitionLanguage, importedWordListLanguages, wordListImportRules, type ImportedWordListLanguage, type WordListDefaults } from "../../shared/dictionaries";
 import type { Dictionary } from "../../shared/model";
 import type {
   WordListCheckReply,
@@ -33,7 +32,7 @@ export default function WordListChecker({
   onSelectList: (id: string) => void;
   onClose: () => void;
 }) {
-  const [fileRules, setFileRules] = useState<LanguageRules | "">("");
+  const [fileLanguage, setFileLanguage] = useState<ImportedWordListLanguage>("en");
   const [usingFile, setUsingFile] = useState(false);
   const [file, setFile] = useState<File>();
   const [input, setInput] = useState("");
@@ -45,12 +44,12 @@ export default function WordListChecker({
     dictionaries.find(({ id }) => id === selectedId) ??
     dictionaries[0];
   const local = usingFile ? file : undefined;
-  const rules = local ? fileRules || undefined : dictionary?.rules;
+  const rules = local ? wordListImportRules[fileLanguage] : dictionary?.rules;
   const source = local ?? dictionary?.id;
   const listName = local?.name ?? dictionary?.name;
   const current = check?.source === source ? check : undefined;
   const result = current?.result;
-  const language = !local && dictionary && !rules ? dictionaryDefinitionLanguage(dictionary.id, wordListDefaults) : undefined;
+  const language = !local && dictionary && !rules ? dictionaryDefinitionLanguage(dictionary, wordListDefaults) : undefined;
   const definitionWords = useMemo(() => {
     if (current?.result === "found") return [{ word: current.word }];
   }, [current]);
@@ -172,13 +171,12 @@ export default function WordListChecker({
         </div>
         {local && <label>
           Language for local list
-          <select value={fileRules} onChange={(event) => {
+          <select value={fileLanguage} onChange={(event) => {
             clearCheck();
-            setFileRules(event.target.value as LanguageRules | "");
+            setFileLanguage(event.target.value as ImportedWordListLanguage);
           }}>
-            <option value="">English, French, or Italian</option>
             {importedWordListLanguages.map((language) => (
-              <option key={language} value={wordListImportRules[language]}>
+              <option key={language} value={language}>
                 {wordListLanguageLabels[language]}
               </option>
             ))}

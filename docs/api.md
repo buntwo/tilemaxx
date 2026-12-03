@@ -71,7 +71,7 @@ are additionally checked at runtime.
 | `PUT /profiles/:id/game-order` | Set `{"gameIds":[…]}` to a permutation of the profile's active games. |
 | `POST /templates` · `PUT /templates/:id` · `DELETE /templates/:id` | Manage custom board templates. A new template receives a server-generated ID. |
 | `PUT /settings/word-list-defaults/:language` | Set the shared server default for a language listed below. Send `{"dictionaryId":"installed-id"}` or `{"dictionaryId":null}` to clear it. |
-| `GET /dictionaries/:id` · `POST /dictionaries` · `DELETE /dictionaries/:id` | Download plain text, import `{"name":"…","text":"…","rules":"scrabble-da"}`, or remove an unused custom word list. |
+| `GET /dictionaries/:id` · `POST /dictionaries` · `DELETE /dictionaries/:id` | Download plain text, import `{"name":"…","text":"…","language":"da"}`, or remove an unused custom word list. |
 | `POST /word-check` | Check up to 100 `words` against `dictionary: {"id":"…"}` or `dictionary: {"text":"…"}`. Inline lists are transient. |
 | `GET /definitions?language=en&word=CAT` | Look up English or French definitions, with up to two `word` parameters. |
 
@@ -96,9 +96,12 @@ Strict in `POST /games/new`, use `sv-WF-strict`. Pass `dictionaryId` to choose
 a specific list. The earlier `-WF` keys still work where they were supported
 and refer to the shared language default.
 
-Use a rules ID when importing a list to identify its language and apply that
-ruleset’s spelling normalization. The existing language keys `en`, `en-US`,
-`en-GB`, `fr`, and `it` still use lists imported without a rules ID.
+On import, send `language` to tag the list. Use `en` for English, including
+the US and UK English game options, `fr` for French, and `it` for Italian.
+For the other languages, use the shared key below. Existing clients can still
+send `rules` to select a specific ruleset’s spelling normalization. A list
+with neither a language tag nor a rules ID stays available to English, French,
+and Italian games for compatibility.
 
 | Board | Language | Shared default key | Rules ID |
 | --- | --- | --- | --- |

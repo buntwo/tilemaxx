@@ -1,5 +1,5 @@
 import { languageRuleIds } from "../shared/language-rules";
-import { dictionaryMatchesRules } from "../shared/dictionaries";
+import { dictionaryMatchesRules, importedWordListLanguages } from "../shared/dictionaries";
 import express from "express";
 import compression from "compression";
 import { z } from "zod";
@@ -306,10 +306,13 @@ function createDataRouter(
     res.type("application/octet-stream").send(gzip ? data.compressed : Buffer.from(data.bytes));
   });
   router.post("/dictionaries", (req, res) => {
-    const { name, text, rules } = z
-      .object({ name: nameSchema, text: z.string().max(12_000_000).min(1), rules: z.enum(languageRuleIds).optional() })
-      .parse(req.body);
-    res.status(201).json(store.importDictionary(name, text, rules));
+    const { name, text, language, rules } = z.object({
+      name: nameSchema,
+      text: z.string().max(12_000_000).min(1),
+      language: z.enum(importedWordListLanguages).optional(),
+      rules: z.enum(languageRuleIds).optional(),
+    }).parse(req.body);
+    res.status(201).json(store.importDictionary(name, text, rules, language));
   });
   router.delete("/dictionaries/:id", (req, res) => {
     const result = store.deleteDictionary(req.params.id);

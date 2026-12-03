@@ -1,5 +1,5 @@
 import { ApiError } from "./api-error";
-import { languageRuleIds, type LanguageRules } from "../shared/language-rules";
+import { languageRuleIds, languageRules, type LanguageRules } from "../shared/language-rules";
 import { DatabaseSync } from "node:sqlite";
 import {
   mkdirSync,
@@ -50,6 +50,8 @@ import {
   defaultDictionary,
   grammalecteDownloadName,
   isGrammalecte,
+  wordListImportRules,
+  type ImportedWordListLanguage,
   type WordListDefaults,
 } from "../shared/dictionaries";
 import { type z } from "zod";
@@ -103,23 +105,21 @@ export function createStore(directory: string, root: string) {
     name: string,
     file: string,
     description: string,
-    builtin = false,
-    rules?: LanguageRules,
-    knownCount?: number,
+    { builtin = false, language, rules, count }: Partial<Pick<Dictionary, "builtin" | "language" | "rules" | "count">> = {},
   ) {
     if (db.prepare("SELECT id FROM dictionaries WHERE id=?").get(id)) {
       db.prepare("UPDATE dictionaries SET file=? WHERE id=?").run(file, id);
       return;
     }
-    const count = knownCount ?? parseWordList(readFileSync(file, "utf8"), rules).words.length;
     const metadata: Dictionary = {
       id,
       name: name === grammalecteDownloadName ? "Grammalecte 7.7" : name,
-      count,
+      count: count ?? parseWordList(readFileSync(file, "utf8"), rules).words.length,
       description: isGrammalecte(name)
         ? "Open French word list for casual play."
         : description,
       builtin,
+      ...(language && { language }),
       ...(rules && { rules }),
     };
     db.prepare("INSERT INTO dictionaries VALUES (?,?,?)").run(
@@ -141,7 +141,7 @@ export function createStore(directory: string, root: string) {
     ],
   ]) {
     const path = join(root, "public", "dictionaries", `${id}.txt`);
-    if (existsSync(path)) registerDictionary(id, name, path, description, true);
+    if (existsSync(path)) registerDictionary(id, name, path, description, { builtin: true });
   }
   const dictionaryFiles = db.prepare("SELECT id,file FROM dictionaries");
   // A rename stages removal until SQLite commits. On restart, a row that
@@ -177,7 +177,7 @@ export function createStore(directory: string, root: string) {
       .replace(/[^a-z0-9-]/g, "-");
     const name = basename(file, ".txt");
     const rules = languageRuleIds.find((rule) => name.startsWith(rule + "--"));
-    registerDictionary(id, name, path, "Imported word list", false, rules);
+    registerDictionary(id, name, path, "Imported word list", { rules });
   }
   const games = () =>
     db
@@ -657,9 +657,12 @@ export function createStore(directory: string, root: string) {
       const file = dictionaryFile(id);
       return file === undefined ? undefined : readFileSync(file, "utf8");
     },
-    importDictionary(name: string, text: string, rules?: LanguageRules) {
-      const { words, rejected, examples } = parseWordList(text, rules);
-      if (rules && rejected)
+    importDictionary(name: string, text: string, rules?: LanguageRules, language?: ImportedWordListLanguage) {
+      if (language && rules && language !== wordListLanguage(languageRules[rules].language))
+        throw new ApiError(422, "The word list language does not match its spelling rules.");
+      const importRules = rules ?? (language ? wordListImportRules[language] : undefined);
+      const { words, rejected, examples } = parseWordList(text, importRules);
+      if (importRules && rejected)
         throw new ApiError(422, `${rejected.toLocaleString()} unsupported word list entries. Check line${examples.length === 1 ? "" : "s"} ${examples.join(", ")} and use one playable word per line.`);
       if (words.length < 1)
         throw new ApiError(422,
@@ -669,7 +672,9 @@ export function createStore(directory: string, root: string) {
         file = join(dictionaryDirectory, `${id}.txt`);
       writeFileSync(file, words.join("\n") + "\n");
       try {
-        registerDictionary(id, name, file, "Imported word list", false, rules, words.length);
+        registerDictionary(id, name, file, "Imported word list", {
+          language, rules: importRules, count: words.length,
+        });
       } catch (error) {
         cleanRemovedDictionary(file);
         throw error;

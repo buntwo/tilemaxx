@@ -1431,6 +1431,39 @@ test("Server settings saves shared word list defaults and handles a removed list
   expect(dialog.getByRole("button", { name: "Create game" })).toHaveProperty("disabled", true);
 });
 
+test("the word list manager uploads an explicitly selected language", async () => {
+  const user = await start();
+  const request = fetch;
+  const upload = vi.fn(async (url: string, options?: RequestInit) => {
+    if (url !== "/api/dictionaries" || options?.method !== "POST") return request(url, options);
+    const { name, language } = JSON.parse(String(options.body));
+    return new Response(JSON.stringify({ id: "uploaded", name, language, count: 1, builtin: false }), {
+      status: 201,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+  vi.stubGlobal("fetch", upload);
+
+  await user.click(navLink("Word lists"));
+  const manager = within(screen.getByRole("dialog", { name: "Word lists" }));
+  const languages = manager.getByRole("combobox", { name: "Language for imported list" });
+  const file = manager.getByLabelText<HTMLInputElement>("Import word list");
+  expect(file.disabled).toBe(true);
+  for (const language of ["English", "French", "Italian"]) {
+    expect(within(languages).getByRole("option", { name: language })).toBeTruthy();
+  }
+  await user.selectOptions(languages, "fr");
+  expect(file.disabled).toBe(false);
+  const wordList = new File(["CHAT"], "Uploaded fixture.txt", { type: "text/plain" });
+  Object.defineProperty(wordList, "text", { value: async () => "CHAT" });
+  await user.upload(file, wordList);
+  await manager.findByText("Uploaded fixture");
+  const [, requestOptions] = upload.mock.calls.find(([url]) => url === "/api/dictionaries")!;
+  expect(JSON.parse(String(requestOptions?.body))).toEqual({
+    name: "Uploaded fixture", text: "CHAT", language: "fr",
+  });
+});
+
 test("German has one default list for Scrabble and Wordfeud", async () => {
   remote.dictionaries.push({
     id: "german-list", name: "German fixture", count: 3, builtin: false,

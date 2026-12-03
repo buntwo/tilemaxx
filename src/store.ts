@@ -1,4 +1,3 @@
-import type { LanguageRules } from "../shared/language-rules";
 import { useSyncExternalStore } from "react";
 import {
   clearDraft,
@@ -18,7 +17,7 @@ import { readOfflineGame, removeOfflineGame } from "./offline-games";
 import { correctSuperLexulousCenter } from "../shared/game-scoring";
 import { carrySavedMoveVersions } from "../shared/move-server-versions";
 import { repairDraftPlayExplanations } from "../shared/style-explanation";
-import { builtInWordListDefaults, consolidateWordListDefaults } from "../shared/dictionaries";
+import { builtInWordListDefaults, consolidateWordListDefaults, type ImportedWordListLanguage } from "../shared/dictionaries";
 import { wordListLanguages, type WordListLanguage } from "../shared/presets";
 import {
   summarizeGame,
@@ -826,11 +825,11 @@ export class GameStore {
     this.emit();
     return saved;
   }
-  async importDictionary(name: string, text: string, rules?: LanguageRules) {
+  async importDictionary(name: string, text: string, language: ImportedWordListLanguage) {
     const dictionary = await api<Dictionary & { rejected?: number }>("/dictionaries", "POST", {
       name,
       text,
-      rules,
+      language,
     });
     this.snapshot.data = {
       ...this.snapshot.data!,
