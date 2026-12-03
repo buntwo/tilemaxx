@@ -151,7 +151,8 @@ export function GameOptionDetails({
             value={game.dictionaryId}
             onChange={(event) => onChooseDictionary(event.currentTarget.value)}
           >
-            {dictionaries.filter((list) => dictionaryMatchesRules(list, game.template.rules)).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            {dictionaries.filter((list) => list.id === game.dictionaryId || dictionaryMatchesRules(list, game.template.rules))
+              .map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
         <button

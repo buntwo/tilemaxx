@@ -3748,6 +3748,8 @@ label + label {
 }
 .dictionary-list > div > div {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .dictionary-list strong {
   font-size: 13px;
@@ -3767,8 +3769,12 @@ label + label {
   color: var(--muted);
   margin-top: 5px;
 }
-.dictionary-list .dictionary-remove {
+.dictionary-list .dictionary-actions {
   flex: none;
+  display: flex;
+  gap: 4px;
+}
+.dictionary-actions .icon-button {
   width: 40px;
   height: 40px;
 }

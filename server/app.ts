@@ -228,7 +228,10 @@ function createDataRouter(
       game.id !== current.id ||
       game.profileId !== current.profileId ||
       game.solo !== current.solo ||
-      !store.dictionaries().some((d) => d.id === game.dictionaryId && dictionaryMatchesRules(d, game.template.rules))
+      !store.dictionaries().some((d) => d.id === game.dictionaryId && (
+        (d.id === current.dictionaryId && game.template.rules === current.template.rules) ||
+        dictionaryMatchesRules(d, game.template.rules)
+      ))
     ) {
       res.status(400).json({ error: "Invalid game identity or dictionary." });
       return;
@@ -313,6 +316,12 @@ function createDataRouter(
       rules: z.enum(languageRuleIds).optional(),
     }).parse(req.body);
     res.status(201).json(store.importDictionary(name, text, rules, language));
+  });
+  router.put("/dictionaries/:id/language", (req, res) => {
+    const { language } = z.strictObject({
+      language: z.enum(importedWordListLanguages),
+    }).parse(req.body);
+    res.json(store.setDictionaryLanguage(req.params.id, language));
   });
   router.delete("/dictionaries/:id", (req, res) => {
     const result = store.deleteDictionary(req.params.id);

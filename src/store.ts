@@ -434,7 +434,7 @@ export class GameStore {
       }
       // Preserve successful metadata edits made while this poll was in flight.
       // The following poll will pick up any later edits from another device.
-      for (const key of ["profiles", "templates"] as const) {
+      for (const key of ["profiles", "templates", "dictionaries"] as const) {
         for (let index = 0; index < remote[key].length; index++) {
           const item = remote[key][index];
           const original = before?.[key].find(
@@ -838,6 +838,24 @@ export class GameStore {
     this.persist();
     this.emit();
     return dictionary;
+  }
+  async setDictionaryLanguage(id: string, language: ImportedWordListLanguage) {
+    const { dictionary, clearedDefaults } = await api<{
+      dictionary: Dictionary;
+      clearedDefaults: WordListLanguage[];
+    }>(`/dictionaries/${encodeURIComponent(id)}/language`, "PUT", { language });
+    const data = this.snapshot.data!;
+    const wordListDefaults = consolidateWordListDefaults(data.wordListDefaults ?? builtInWordListDefaults);
+    for (const key of clearedDefaults) {
+      if (wordListDefaults[key] === id) wordListDefaults[key] = null;
+    }
+    this.snapshot.data = {
+      ...data,
+      dictionaries: data.dictionaries.map((list) => list.id === id ? dictionary : list),
+      wordListDefaults,
+    };
+    this.persist();
+    this.emit();
   }
   async setWordListDefault(language: WordListLanguage, dictionaryId: string | null) {
     const saved = await api<{ dictionaryId: string | null }>(

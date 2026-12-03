@@ -169,7 +169,8 @@ export function createProgrammaticRouter(
       } = game;
       await run(res, {
         kind: "analysis",
-        dictionary: dictionaryFile(dictionaryId, template.rules),
+        // Saved games keep their dictionary even if its library language changes.
+        dictionary: dictionaryFile(dictionaryId),
         root,
         operation,
         position: {

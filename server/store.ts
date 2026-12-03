@@ -40,13 +40,14 @@ import {
   backfillGameResult,
   correctSuperLexulousCenter,
 } from "../shared/game-scoring";
-import { PRESETS, wordListLanguage, wordListLanguageAliases, type GameLanguage } from "../shared/presets";
+import { PRESETS, wordListLanguage, wordListLanguageAliases, wordListLanguages, type GameLanguage } from "../shared/presets";
 import { tagCustomPremiums } from "../shared/screenshot";
 import { parseWordList } from "../shared/lexicon";
 import {
   builtInWordListDefaults,
   consolidateWordListDefaults,
   dictionaryMatchesLanguage,
+  dictionaryWordListLanguage,
   defaultDictionary,
   grammalecteDownloadName,
   isGrammalecte,
@@ -680,6 +681,29 @@ export function createStore(directory: string, root: string) {
         throw error;
       }
       return { ...dictionaries().find((d) => d.id === id)!, ...(rejected > 0 && { rejected }) };
+    },
+    setDictionaryLanguage(id: string, language: ImportedWordListLanguage) {
+      return transaction(() => {
+        const row = db.prepare("SELECT data FROM dictionaries WHERE id=?").get(id);
+        if (!row) throw new ApiError(404, "Word list not found.");
+        const previous = JSON.parse(row.data as string) as Dictionary;
+        if (previous.builtin)
+          throw new ApiError(403, "Built-in word lists are part of Tilemaxx.");
+        const dictionary: Dictionary = {
+          ...previous,
+          language,
+          rules: dictionaryWordListLanguage(previous) === language
+            ? previous.rules
+            : wordListImportRules[language],
+        };
+        db.prepare("UPDATE dictionaries SET data=? WHERE id=?").run(JSON.stringify(dictionary), id);
+        const defaults = readWordListDefaults();
+        const clearedDefaults = wordListLanguages.filter(
+          (key) => defaults[key] === id && !dictionaryMatchesLanguage(dictionary, key),
+        );
+        for (const key of clearedDefaults) writeWordListDefault.run(key, null);
+        return { dictionary, clearedDefaults };
+      });
     },
     deleteDictionary(id: string) {
       let staged: { from: string; to: string } | undefined;

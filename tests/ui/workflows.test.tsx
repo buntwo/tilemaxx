@@ -6422,6 +6422,56 @@ test("Word list checker shows lookup progress and defines only words found in a 
   expect(requests()).toHaveLength(2);
 });
 
+test("word lists can assign and change a language on the server", async () => {
+  const fixture = {
+    id: "club", name: "Club words", count: 4, builtin: false, description: "Imported word list",
+  };
+  remote.dictionaries.push(fixture);
+  setWordListDefaults({ en: fixture.id, fr: fixture.id });
+  const user = await start();
+  const before = await openGameOptions(user);
+  await user.selectOptions(before.getByRole("combobox", { name: "Game dictionary" }), fixture.id);
+  await waitFor(() => expect(remote.games[0].dictionaryId).toBe(fixture.id));
+  await user.click(before.getByRole("button", { name: "Close dialog" }));
+  const request = fetch;
+  const changeLanguage = vi.fn(async (url: string, options?: RequestInit) => {
+    if (url !== "/api/dictionaries/club/language" || options?.method !== "PUT") return request(url, options);
+    const { language } = JSON.parse(String(options.body));
+    const dictionary = { ...fixture, language };
+    remote.dictionaries[1] = dictionary;
+    remote.wordListDefaults = { ...remote.wordListDefaults, en: null };
+    return new Response(JSON.stringify({ dictionary, clearedDefaults: ["en"] }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+  vi.stubGlobal("fetch", changeLanguage);
+
+  await user.click(navLink("Word lists"));
+  const edit = () => user.click(screen.getByRole("button", { name: "Change language for Club words" }));
+  expect(screen.queryByRole("button", { name: "Change language for Test words" })).toBeNull();
+  await edit();
+  const form = within(screen.getByRole("dialog", { name: "Change word list language" }));
+  const language = form.getByRole<HTMLSelectElement>("combobox", { name: "Language" });
+  const save = form.getByRole<HTMLButtonElement>("button", { name: "Save language" });
+  expect(language.value).toBe("");
+  expect(save.disabled).toBe(true);
+  await user.selectOptions(language, "fr");
+  await user.click(save);
+
+  const manager = within(await screen.findByRole("dialog", { name: "Word lists" }));
+  expect(manager.getByText("French", { exact: true, selector: "p" })).toBeTruthy();
+  const [, options] = changeLanguage.mock.calls.find(([url]) => url.endsWith("/club/language"))!;
+  expect(JSON.parse(String(options?.body))).toEqual({ language: "fr" });
+  await edit();
+  expect(screen.getByRole<HTMLSelectElement>("combobox", { name: /^Language$/ }).value).toBe("fr");
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save language" }).disabled).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await user.click(screen.getByRole("button", { name: "Close dialog" }));
+
+  const gameOptions = await openGameOptions(user);
+  expect(gameOptions.getByRole<HTMLSelectElement>("combobox", { name: "Game dictionary" }).value).toBe("club");
+});
+
 test("word lists confirm removal, display a conflict and update the game selector", async () => {
   remote.dictionaries.push({
     id: "house",

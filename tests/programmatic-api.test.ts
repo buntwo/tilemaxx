@@ -346,6 +346,56 @@ test("tagged uploads are scoped by language while legacy lists still work", asyn
   assert.equal(danish.rules, "scrabble-da");
 });
 
+test("changing a word list language clears incompatible defaults but preserves saved play", async (t) => {
+  const { endpoint, store } = await fixture(t);
+  const imported = store.importDictionary("Club words", "CAT\nACT");
+  assert.equal(store.setWordListDefault("fr", imported.id), true);
+  assert.equal(store.setWordListDefault("en-GB", imported.id), true);
+  assert.equal(store.setWordListDefault("en", imported.id), true);
+  const [profile] = store.index().profiles;
+  const gameInput = {
+    profileId: profile.id, templateId: "scrabble", language: "en",
+    name: "Club fixture", solo: true,
+  };
+  const response = await endpoint("/games/new", gameInput);
+  assert.equal(response.status, 201);
+  const game: Game = await response.json();
+  assert.equal(game.dictionaryId, imported.id);
+
+  const changeLanguage = (id: string, language: string) =>
+    endpoint(`/dictionaries/${id}/language`, { language }, { method: "PUT" });
+  assert.equal((await changeLanguage("missing", "fr")).status, 404);
+  assert.equal((await changeLanguage("wordnik", "fr")).status, 403);
+  assert.ok(!(await changeLanguage(imported.id, "unknown")).ok);
+  const changed = await changeLanguage(imported.id, "fr");
+  assert.equal(changed.status, 200);
+  const { dictionary, clearedDefaults } = await changed.json();
+  assert.deepEqual(dictionary, { ...imported, language: "fr" });
+  assert.deepEqual(clearedDefaults, ["en", "en-GB"]);
+  assert.equal(store.dictionaryText(imported.id), "ACT\nCAT\n");
+  assert.equal(store.index().wordListDefaults?.fr, imported.id);
+  assert.equal(store.index().wordListDefaults?.en, null);
+  assert.equal(store.index().wordListDefaults?.["en-GB"], null);
+
+  assert.equal((await endpoint("/games/new", { ...gameInput, dictionaryId: imported.id })).status, 422);
+  assert.equal((await endpoint("/games/new", {
+    ...gameInput, templateId: "wordfeud", language: "fr",
+  })).status, 201);
+  const saved = await endpoint(`/games/${game.id}`, { ...game, rack: "CAT" }, { method: "PUT" });
+  assert.equal(saved.status, 200);
+  assert.equal((await saved.json()).dictionaryId, imported.id);
+  const analysis = await endpoint("/analysis", { position: { gameId: game.id }, operation: { kind: "moves" } });
+  assert.equal(analysis.status, 200);
+  assert.ok((await analysis.json()).rows.some(({ word }: { word: string }) => word === "CAT"));
+
+  const changedAgain = await changeLanguage(imported.id, "da");
+  assert.equal(changedAgain.status, 200);
+  assert.equal((await changedAgain.json()).dictionary.rules, "scrabble-da");
+  assert.equal(store.index().wordListDefaults?.fr, null);
+  assert.equal(store.dictionaryText(imported.id), "ACT\nCAT\n");
+  assert.deepEqual((await (await changeLanguage(imported.id, "da")).json()).clearedDefaults, []);
+});
+
 test("the API records passes and exchanges and undoes them with the original rack", async (t) => {
   const { endpoint, store } = await fixture(t);
   const profile = store.createProfile("Turn recording test");

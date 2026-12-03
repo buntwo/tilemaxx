@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookOpen, Check, Trash2, Upload } from "lucide-react";
+import { BookOpen, Check, Pencil, Trash2, Upload } from "lucide-react";
 import type { Dictionary } from "../../shared/model";
 import { dictionaryWordListLanguage, importedWordListLanguages, type ImportedWordListLanguage } from "../../shared/dictionaries";
 import { wordListLanguageLabels } from "../../shared/presets";
@@ -18,6 +18,8 @@ export default function WordLists({
   onNotify: (message: string) => void;
 }) {
   const [deleting, setDeleting] = useState<Dictionary>();
+  const [editing, setEditing] = useState<Dictionary>();
+  const [editLanguage, setEditLanguage] = useState<ImportedWordListLanguage | "">("");
   const [language, setLanguage] = useState<ImportedWordListLanguage | "">("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -39,6 +41,59 @@ export default function WordLists({
       {error}
     </p>
   );
+
+  if (editing) {
+    const closeEdit = () => {
+      if (busy) return;
+      setEditing(undefined);
+      setError("");
+    };
+    const canSave = editLanguage && editLanguage !== dictionaryWordListLanguage(editing);
+    return (
+      <Modal
+        key="edit-language"
+        title="Change word list language"
+        subtitle={editing.name}
+        onClose={closeEdit}
+        closeDisabled={busy}
+      >
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          if (!canSave || !editLanguage || busy) return;
+          void run(async () => {
+            await store.setDictionaryLanguage(editing.id, editLanguage);
+            setEditing(undefined);
+            onNotify(`${editing.name} is now listed under ${wordListLanguageLabels[editLanguage]}.`);
+          });
+        }}>
+          <label>
+            Language
+            <select
+              value={editLanguage}
+              disabled={busy}
+              data-initial-focus
+              onChange={(event) => setEditLanguage(event.currentTarget.value as ImportedWordListLanguage)}
+            >
+              <option value="" disabled>Choose a language</option>
+              {importedWordListLanguages.map((option) => (
+                <option key={option} value={option}>{wordListLanguageLabels[option]}</option>
+              ))}
+            </select>
+          </label>
+          <p className="small muted">Saved games keep this list. Defaults for other languages that use it will be cleared.</p>
+          {errorNotice}
+          <footer className="modal-footer">
+            <button type="button" className="button secondary" disabled={busy} onClick={closeEdit}>
+              Cancel
+            </button>
+            <button type="submit" className="button primary" disabled={busy || !canSave}>
+              {busy ? "Saving…" : "Save language"}
+            </button>
+          </footer>
+        </form>
+      </Modal>
+    );
+  }
 
   if (deleting) {
     function keepList() {
@@ -117,19 +172,35 @@ export default function WordLists({
                 <Check size={18} role="img" aria-label="Selected for this game" />
               )}
               {!dictionary.builtin && (
-                <button
-                  type="button"
-                  className="icon-button dictionary-remove"
-                  title={`Remove ${dictionary.name}`}
-                  aria-label={`Remove ${dictionary.name}`}
-                  disabled={busy}
-                  onClick={() => {
-                    setError("");
-                    setDeleting(dictionary);
-                  }}
-                >
-                  <Trash2 size={16} aria-hidden="true" />
-                </button>
+                <div className="dictionary-actions">
+                  <button
+                    type="button"
+                    className="icon-button"
+                    title={`Change language for ${dictionary.name}`}
+                    aria-label={`Change language for ${dictionary.name}`}
+                    disabled={busy}
+                    onClick={() => {
+                      setError("");
+                      setEditLanguage(language ?? "");
+                      setEditing(dictionary);
+                    }}
+                  >
+                    <Pencil size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    title={`Remove ${dictionary.name}`}
+                    aria-label={`Remove ${dictionary.name}`}
+                    disabled={busy}
+                    onClick={() => {
+                      setError("");
+                      setDeleting(dictionary);
+                    }}
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                  </button>
+                </div>
               )}
             </div>
           );

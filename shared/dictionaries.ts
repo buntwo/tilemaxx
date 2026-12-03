@@ -53,10 +53,10 @@ export function defaultDictionary(
   );
 }
 
-export function dictionaryWordListLanguage(dictionary: Dictionary) {
+export function dictionaryWordListLanguage(dictionary: Dictionary): ImportedWordListLanguage | undefined {
   if (dictionary.language) return dictionary.language;
   const language = dictionary.rules && languageRule(dictionary.rules)?.language;
-  return language && wordListLanguage(language);
+  return language && (wordListLanguage(language) as ImportedWordListLanguage);
 }
 
 export function dictionaryMatchesLanguage(dictionary: Dictionary, language: GameLanguage) {
