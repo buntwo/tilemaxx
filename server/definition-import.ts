@@ -11,7 +11,8 @@ import {
   type DefinitionLanguage,
 } from "../shared/definitions";
 import { wordListLanguageLabels } from "../shared/presets";
-import { definitionIndexPath, openDefinitionIndex } from "./definitions";
+import { definitionIndexPath } from "./definitions";
+import { hasCompactDefinitionIndex, importTablesSql, openDefinitionIndex, resolveDefinitionWords } from "./definition-index";
 
 type Source = {
   stem: string;
@@ -251,16 +252,24 @@ function readWiktextract(line: string, language: DefinitionLanguage) {
   return record as WiktextractEntry;
 }
 
-function writeEntries(db: DatabaseSync, source: Source) {
+function writeEntries(db: DatabaseSync, source: Source, compactId?: number | bigint) {
   const id = sourceId(source);
   let entries = 0;
   let aliases = 0;
-  const putDefinition = db.prepare(`
+  const putDefinition = db.prepare(compactId === undefined ? `
     INSERT INTO definitions(source_id, spelling, spelling_key, tile_key, part_of_speech, glosses, source_url)
     VALUES (?, ?, ?, ?, ?, ?, ?)
+  ` : `
+    INSERT INTO definition_entries(source_id, spelling, part_of_speech, glosses, source_url)
+    VALUES (?, ?, ?, ?, ?)
   `);
+  const putKey = compactId === undefined ? undefined : db.prepare(`
+    INSERT INTO temp.definition_import_entries (id, source_id, spelling, spelling_key, tile_key, part_of_speech)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  const aliasesTable = compactId === undefined ? "definition_aliases" : "temp.definition_import_aliases";
   const putAlias = db.prepare(`
-    INSERT OR IGNORE INTO definition_aliases
+    INSERT OR IGNORE INTO ${aliasesTable}
       (source_id, spelling, spelling_key, tile_key, part_of_speech, target_key, target_part_of_speech)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `);
@@ -271,15 +280,15 @@ function writeEntries(db: DatabaseSync, source: Source) {
     glosses: string[],
     sourceUrl: string | null,
   ) {
-    putDefinition.run(
-      id,
-      word,
-      definitionSpelling(word),
-      definitionTileKey(word, source.word),
-      pos,
-      JSON.stringify(glosses),
-      sourceUrl,
-    );
+    const spellingKey = definitionSpelling(word);
+    const tileKey = definitionTileKey(word, source.word);
+    const payload = JSON.stringify(glosses);
+    if (compactId === undefined) {
+      putDefinition.run(id, word, spellingKey, tileKey, pos, payload, sourceUrl);
+    } else {
+      const { lastInsertRowid } = putDefinition.run(compactId, word, pos, payload, sourceUrl);
+      putKey!.run(lastInsertRowid, id, word, spellingKey, tileKey, pos);
+    }
     entries++;
   }
 
@@ -387,10 +396,12 @@ async function importSource(
     const stamp = await fileFingerprint(input.path);
     if (!stamp) throw new Error(`${filename} disappeared before import.`);
     const fingerprint = `${filename}:${stamp}`;
+    const compact = hasCompactDefinitionIndex(db);
+    const sourceKey = compact ? "name" : "id";
     const previous = db
       .prepare(
         `
-      SELECT fingerprint, entry_count AS entries, alias_count AS aliases FROM definition_sources WHERE id = ?
+      SELECT fingerprint, entry_count AS entries, alias_count AS aliases FROM definition_sources WHERE ${sourceKey} = ?
     `,
       )
       .get(id) as
@@ -406,11 +417,15 @@ async function importSource(
       };
     }
     onImport(filename);
-    db.prepare("DELETE FROM definition_sources WHERE id = ?").run(id);
-    db.prepare(
+    if (compact) {
+      db.exec(importTablesSql);
+      db.exec("DELETE FROM temp.definition_import_entries; DELETE FROM temp.definition_import_aliases;");
+    }
+    db.prepare(`DELETE FROM definition_sources WHERE ${sourceKey} = ?`).run(id);
+    const { lastInsertRowid } = db.prepare(
       `
       INSERT INTO definition_sources
-      (id, word_language, definition_language, format, filename, fingerprint, entry_count, alias_count, license)
+      (${sourceKey}, word_language, definition_language, format, filename, fingerprint, entry_count, alias_count, license)
       VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?)
     `,
     ).run(
@@ -422,7 +437,7 @@ async function importSource(
       fingerprint,
       source.license,
     );
-    const writer = writeEntries(db, source);
+    const writer = writeEntries(db, source, compact ? lastInsertRowid : undefined);
     await readLines(input, writer.consume);
     const counts = writer.counts();
     if (!counts.entries)
@@ -431,8 +446,9 @@ async function importSource(
       throw new Error(
         `${filename} changed during import. Run the import again after it finishes copying.`,
       );
+    if (compact) resolveDefinitionWords(db, id, lastInsertRowid, "import");
     db.prepare(
-      "UPDATE definition_sources SET entry_count = ?, alias_count = ? WHERE id = ?",
+      `UPDATE definition_sources SET entry_count = ?, alias_count = ? WHERE ${sourceKey} = ?`,
     ).run(counts.entries, counts.aliases, id);
     db.exec("COMMIT");
     return { filename, status: "imported", ...counts };

@@ -10,8 +10,8 @@ import { importDefinitions } from "../server/definition-import";
 import {
   definitionLookupSql,
   lookupDefinitions,
-  openDefinitionIndex,
 } from "../server/definitions";
+import { openDefinitionIndex } from "../server/definition-index";
 
 function jsonl(...entries: unknown[]) {
   return entries.map((entry) => JSON.stringify(entry)).join("\r\n");
@@ -264,25 +264,15 @@ test("a failed refresh keeps the previous definitions and a valid replacement re
   assert.deepEqual(lookupDefinitions(db, "CHAT", "fr", "fr"), []);
 });
 
-test("lookup seeks the tile and spelling indexes without scanning definitions or aliases", (t) => {
+test("lookup seeks the compiled tile key and definition row", (t) => {
   const db = openDefinitionIndex(":memory:");
   t.after(() => db.close());
   const plan = db
     .prepare(`EXPLAIN QUERY PLAN ${definitionLookupSql}`)
-    .all("fr", "en", "cote", "cote")
+    .all("fr", "en", "cote")
     .map((row) => String(row.detail))
     .join("\n");
-
-  for (const index of [
-    "definitions_tiles",
-    "definition_alias_tiles",
-    "definition_alias_spellings",
-    "definitions_spellings",
-  ]) {
-    assert.match(
-      plan,
-      new RegExp(`SEARCH .* USING (?:COVERING )?INDEX ${index} `),
-    );
-  }
-  assert.doesNotMatch(plan, /SCAN (?:d|a)\b/);
+  assert.match(plan, /SEARCH w USING PRIMARY KEY \(source_id=\? AND tile_key=\?\)/);
+  assert.match(plan, /SEARCH d USING INTEGER PRIMARY KEY/);
+  assert.doesNotMatch(plan, /SCAN (?:w|d)\b/);
 });

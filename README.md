@@ -101,6 +101,14 @@ docker compose exec -T tilemaxx node dist-server/import-definitions.js
 
 The command finds the installed exports and builds `data/definitions/definitions.sqlite`. Rerun it after replacing an export. It skips unchanged sources and keeps each previous index usable if its replacement fails. Wait for files to finish copying before running it. Set `DATA_DIR` if the checkout uses a different data directory. The index preserves accented spellings, links Wiktionary entries to their sources, and keeps these definition sources independent of the word lists used to validate plays.
 
+Run `npm run compact:definitions` to rebuild an existing definition database from the definitions and inflection links already stored there. On Docker Compose, run:
+
+```sh
+docker compose exec -T tilemaxx node dist-server/compact-definitions.js
+```
+
+The command uses the installed `definitions.sqlite` and prints its size before and after compaction. Tilemaxx can keep serving lookups while the command runs.
+
 On desktop, hover over a word in **Possible moves** for half a second, or right-click a placed tile to see the words that cross it. Tilemaxx reads the installed index automatically and shows English glosses for installed sources. Scrabble and Wordfeud share sources for the same language. Bokmål and Nynorsk use separate sources.
 
 ## Programmatic access
