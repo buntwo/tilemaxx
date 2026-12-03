@@ -198,6 +198,9 @@ export default function GameOptions({
               onChooseDictionary={(dictionaryId) =>
                 onUpdate({ ...game, dictionaryId })
               }
+              onChooseEnglishVariant={(englishVariant) =>
+                onUpdateMetadata({ ...game, englishVariant })
+              }
               onChooseFirstPlayer={(firstPlayer) =>
                 onUpdateMetadata({ ...game, firstPlayer })
               }

@@ -27,7 +27,9 @@ import {
   type Profile,
   type BoardTemplate,
   archiveGame,
+  defaultEnglishVariant,
   emptyBoard,
+  gameWordLanguage,
   localDate,
   newGameFromSettings,
 } from "../shared/model";
@@ -277,7 +279,7 @@ export function createStore(directory: string, root: string) {
   });
   const wordListDefaults = (): WordListDefaults => ({
     ...builtInWordListDefaults,
-    ...readWordListDefaults(),
+    ...consolidateWordListDefaults(readWordListDefaults()),
   });
   const getGame = (id: string) => {
     const row = db.prepare("SELECT data FROM games WHERE id=?").get(id);
@@ -322,6 +324,9 @@ export function createStore(directory: string, root: string) {
     const normalized = correctSuperLexulousCenter(
       prepareNewArchive({
         ...input,
+        ...(gameWordLanguage(input.template.rules) === "en" && {
+          englishVariant: input.englishVariant ?? defaultEnglishVariant,
+        }),
         startedOn: input.startedOn ?? localDate(now),
         startedAt: input.startedAt ?? timestamp,
         trackScores: input.trackScores ?? true,

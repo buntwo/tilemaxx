@@ -24,6 +24,7 @@ export const isWordfeudRules = (rules: Rules) =>
 
 export const englishVariants = ["en-US", "en-GB"] as const;
 export type EnglishVariant = (typeof englishVariants)[number];
+export const defaultEnglishVariant: EnglishVariant = "en-US";
 
 export function getEnglishVariant(language: string | undefined) {
   return englishVariants.find((variant) => variant === language);

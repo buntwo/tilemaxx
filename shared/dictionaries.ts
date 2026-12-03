@@ -25,6 +25,7 @@ export const importedWordListLanguages = Object.keys(wordListImportRules) as Imp
 
 export function consolidateWordListDefaults(defaults: Readonly<WordListDefaults>) {
   const shared = { ...defaults };
+  if (shared["en-US"] === undefined && shared.en !== undefined) shared["en-US"] = shared.en;
   for (const [alias, language] of Object.entries(wordListLanguageAliases)) {
     const previous = shared[alias as GameLanguage];
     if (previous !== undefined && shared[language] == null) shared[language] = previous;

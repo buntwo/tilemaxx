@@ -12,7 +12,7 @@ import {
   type Premium,
 } from "../../shared/model";
 import {
-  boardLanguages,
+  boardLanguageOptions,
   wordListLanguage,
   wordListLanguageLabels,
   templateForLanguage,
@@ -83,7 +83,7 @@ export default function NewGameDialog({
   const dictionaryLabelId = useId();
   const dictionaryHelpId = useId();
   const boardLayout = templates.find(({ id }) => id === templateId);
-  const languages = boardLanguages.get(templateId);
+  const languages = boardLanguageOptions(boardLayout);
   const language = languageChoices[templateId] ?? languages?.[0].id;
   const template =
     boardLayout && language

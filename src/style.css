@@ -3979,7 +3979,7 @@ label + label {
 }
 .game-option-details dt { color: var(--muted); }
 .game-option-details dd { margin: 0; overflow-wrap: anywhere; }
-.modal .game-option-first-player select {
+.modal .game-option-details select {
   width: auto;
   max-width: 100%;
   min-height: 32px;
@@ -4104,7 +4104,7 @@ label + label {
   .game-options-modal .icon-button { width: 44px; height: 44px; }
   .game-tag-list button { min-width: 44px; min-height: 44px; }
   .game-tag-form :is(input, button) { min-height: 44px; }
-  .game-options-modal :is(.game-option-list > button, .game-option-edit, .game-option-manage > summary, .game-word-list select, .game-option-first-player select) {
+  .game-options-modal :is(.game-option-list > button, .game-option-edit, .game-option-manage > summary, .game-word-list select, .game-option-details select) {
     min-height: 44px;
   }
   .game-option-split > button { font-size: 13px; }

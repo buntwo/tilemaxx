@@ -270,7 +270,7 @@ function ServerWordListSettings({ dictionaries, wordListDefaults, online }: {
     <fieldset className="workspace-word-list-defaults" disabled={!online || saving}>
       <legend>Default word lists</legend>
       <p className="small muted">Preselects a word list for this language across board layouts.</p>
-      {wordListLanguages.map((language) => (
+      {wordListLanguages.filter((language) => language !== "en").map((language) => (
         <label key={language}>
           <span>{wordListLanguageLabels[language]}</span>
           <select

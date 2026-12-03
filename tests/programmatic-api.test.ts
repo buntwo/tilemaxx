@@ -317,6 +317,10 @@ test("tagged uploads are scoped by language while legacy lists still work", asyn
 
   const cases = [
     ["scrabble", "en", english, french],
+    ["scrabble", "en-GB", english, french],
+    ["wwf", "en-GB", english, french],
+    ["crossplay", "en-US", english, french],
+    ["wordfeud", "en-GB", english, french],
     ["wordfeud", "fr", french, english],
     ["lexulous", "en-US", english, italian],
     ["lexulous", "en-GB", english, french],
@@ -332,7 +336,8 @@ test("tagged uploads are scoped by language while legacy lists still work", asyn
     const created = await endpoint("/games/new", input);
     assert.equal(created.status, 201);
     const game: Game = await created.json();
-    const englishVariant = language === "en-US" || language === "en-GB" ? language : undefined;
+    const englishVariant = language === "en" ? "en-US"
+      : language === "en-US" || language === "en-GB" ? language : undefined;
     assert.equal(game.dictionaryId, correct.id);
     assert.equal(game.englishVariant, englishVariant);
     assert.equal(store.index().games.find(({ id }) => id === game.id)?.englishVariant, englishVariant);

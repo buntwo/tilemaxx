@@ -10,7 +10,7 @@ import { createApp } from "../server/app";
 import { archiveForReview } from "../shared/archive-history";
 import { gameReplayTimeline } from "../shared/game-replay";
 import { BoardEditHistory } from "../shared/board-entry";
-import { archiveGame, emptyBoard, newGameFromSettings, redo, remember, undo, type AppState, type Game } from "../shared/model";
+import { archiveGame, emptyBoard, gameWordLanguage, newGameFromSettings, redo, remember, undo, type AppState, type Game } from "../shared/model";
 import { CUSTOM_PREMIUMS_TAG, MAX_GAME_TAGS, updateGameTag } from "../shared/game-tags";
 import { importBoard } from "../shared/screenshot";
 import { correctTrackedMove, emptyScoring, gameScoreTotals, playTrackedMove, setScoreTracking } from "../shared/game-scoring";
@@ -30,6 +30,11 @@ test("word list defaults persist across restart and clear when an assigned list 
     assert.equal(french.builtin, false);
     assert.equal(french.count, 2);
     assert.equal(store.index().wordListDefaults?.fr, undefined);
+    assert.equal(store.setWordListDefault("en", null), true);
+    assert.equal(defaultDictionary(store.index().dictionaries, "en-US", store.index().wordListDefaults), undefined);
+    assert.equal(store.setWordListDefault("en", "enable"), true);
+    assert.equal(defaultDictionary(store.index().dictionaries, "en-US", store.index().wordListDefaults)?.id, "enable");
+    assert.equal(store.setWordListDefault("en", "wordnik"), true);
     assert.equal(store.setWordListDefault("fr", french.id), true);
     assert.equal(store.setWordListDefault("en-GB", french.id), true);
     assert.equal(store.setWordListDefault("en-US", null), true);
@@ -177,6 +182,7 @@ test("durable games, profiles, templates, dictionary import and stale-update rej
         profileId: state.profiles[0].id,
         trackScores: false,
         template,
+        englishVariant: undefined,
         board: Array<string>(template.size ** 2).fill(""),
         rack: "ABCDEFGH".slice(0, template.rackSize),
       });
@@ -184,6 +190,7 @@ test("durable games, profiles, templates, dictionary import and stale-update rej
       const saved: Game = await created.json();
       const reloaded: Game = await (await req(`/games/${saved.id}`)).json();
       assert.deepEqual(reloaded.template, template);
+      assert.equal(reloaded.englishVariant, gameWordLanguage(template.rules) === "en" ? "en-US" : undefined);
       assert.equal(reloaded.trackScores, false);
       assert.equal((await req(`/games/${saved.id}`, "DELETE", {})).status, 200);
     }

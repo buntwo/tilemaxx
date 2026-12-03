@@ -1,5 +1,8 @@
 import { languageRuleIds, languageRules, type LanguageRules } from "./language-rules";
 import {
+  defaultEnglishVariant,
+  englishVariants,
+  gameWordLanguage,
   RULE_NAMES,
   type BoardTemplate,
   type EnglishVariant,
@@ -42,10 +45,14 @@ export function wordListLanguage(language: GameLanguage): WordListLanguage {
   return wordListLanguageAliases[language as LanguageAlias] ?? (language as WordListLanguage);
 }
 
+export function gameLanguageVariant(language: GameLanguage, englishVariant?: EnglishVariant): GameLanguage {
+  return language === "en" ? englishVariant ?? defaultEnglishVariant : language;
+}
+
 export function gameLanguageCode(language: GameLanguage | undefined, englishVariant?: EnglishVariant) {
   if (!language) return;
   if (language === "sv-WF-strict") return "SV-STRICT";
-  return (language === "en" && englishVariant ? englishVariant : wordListLanguage(language)).toUpperCase();
+  return wordListLanguage(gameLanguageVariant(language, englishVariant)).toUpperCase();
 }
 
 export const wordListLanguageLabels: Record<WordListLanguage, string> = {
@@ -78,9 +85,12 @@ export const wordListImportRules = {
 
 type LanguageOption = { id: GameLanguage; label: string; rules: Rules };
 
+function englishOptions(rules: Rules): LanguageOption[] {
+  return englishVariants.map((id) => ({ id, label: gameLanguageLabels[id], rules }));
+}
+
 const lexulousLanguages: readonly LanguageOption[] = [
-  { id: "en-US", label: gameLanguageLabels["en-US"], rules: "lexulous" },
-  { id: "en-GB", label: gameLanguageLabels["en-GB"], rules: "lexulous" },
+  ...englishOptions("lexulous"),
   { id: "fr", label: gameLanguageLabels.fr, rules: "lexulous-fr" },
   { id: "it", label: gameLanguageLabels.it, rules: "lexulous-it" },
 ];
@@ -92,10 +102,10 @@ function languageOptions(platform: "scrabble" | "wordfeud"): LanguageOption[] {
   });
 }
 
-export const boardLanguages: ReadonlyMap<string, readonly LanguageOption[]> =
+const boardLanguages: ReadonlyMap<string, readonly LanguageOption[]> =
   new Map([
     ["scrabble", [
-      { id: "en", label: gameLanguageLabels.en, rules: "scrabble" },
+      ...englishOptions("scrabble"),
       ...languageOptions("scrabble"),
     ]],
     ["lexulous", lexulousLanguages],
@@ -103,16 +113,22 @@ export const boardLanguages: ReadonlyMap<string, readonly LanguageOption[]> =
     [
       "wordfeud",
       [
-        { id: "en", label: gameLanguageLabels.en, rules: "wordfeud" },
+        ...englishOptions("wordfeud"),
         { id: "fr", label: gameLanguageLabels.fr, rules: "wordfeud-fr" },
         ...languageOptions("wordfeud"),
       ],
     ],
   ]);
 
-export function boardLanguageOption(templateId: string, language: GameLanguage) {
-  const options = boardLanguages.get(templateId);
-  return options?.find(({ id }) => id === language) ??
+export function boardLanguageOptions(template: BoardTemplate | undefined) {
+  if (!template) return;
+  return boardLanguages.get(template.id) ??
+    (gameWordLanguage(template.rules) === "en" ? englishOptions(template.rules) : undefined);
+}
+
+export function boardLanguageOption(template: BoardTemplate, language: GameLanguage) {
+  const options = boardLanguageOptions(template);
+  return options?.find(({ id }) => id === gameLanguageVariant(language)) ??
     options?.find(({ id }) => wordListLanguage(id) === language);
 }
 
@@ -120,7 +136,7 @@ export function templateForLanguage(
   template: BoardTemplate,
   language: GameLanguage,
 ): BoardTemplate {
-  const rules = boardLanguageOption(template.id, language)?.rules;
+  const rules = boardLanguageOption(template, language)?.rules;
   if (!rules || rules === template.rules) return template;
   return {
     ...template,

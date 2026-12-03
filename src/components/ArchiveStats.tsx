@@ -6,13 +6,11 @@ import { matchGamePlatform } from "../premium-palettes";
 import type { StatsView } from "../navigation";
 import "./archive-stats.css";
 
-import { gameLanguageLabels } from "../../shared/presets";
+import { gameLanguageLabels, gameLanguageVariant } from "../../shared/presets";
 
 const languages = {
   ...gameLanguageLabels,
-  en: "English",
-  fr: "French",
-  it: "Italian",
+  en: "All English variants",
   unknown: "Unknown",
 };
 const integerFormat = new Intl.NumberFormat();
@@ -244,7 +242,7 @@ export default function ArchiveStats({
   const entries = games.map((game) => {
     const label = platformLabel(game.platform);
     const platformKey = label ? `platform:${label.toLowerCase()}` : "unknown";
-    const gameLanguage = game.language ?? "unknown";
+    const gameLanguage = game.language ? gameLanguageVariant(game.language, game.englishVariant) : "unknown";
     const gameYear = archiveGameDate(game)?.slice(0, 4);
     if (!platforms.has(platformKey))
       platforms.set(platformKey, label || "Unknown");
@@ -252,6 +250,7 @@ export default function ArchiveStats({
     if (gameYear) years.add(gameYear);
     return { game, platformKey, gameLanguage, gameYear };
   });
+  if (language === "en" && games.some((game) => game.language === "en")) languageOptions.add("en");
   const selectedPlatform = platforms.has(platform) ? platform : "";
   const selectedLanguage = [...languageOptions].some(
     (value) => value === language,
@@ -262,7 +261,8 @@ export default function ArchiveStats({
   const matching = entries.filter(
     (entry) =>
       (!selectedPlatform || entry.platformKey === selectedPlatform) &&
-      (!selectedLanguage || entry.gameLanguage === selectedLanguage) &&
+      (!selectedLanguage || entry.gameLanguage === selectedLanguage ||
+        (selectedLanguage === "en" && entry.game.language === "en")) &&
       (!selectedYear || entry.gameYear === selectedYear),
   );
   const { total, months, undated } = archiveStatistics(

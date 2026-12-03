@@ -35,7 +35,7 @@ import {
   prepareOwnPlay,
   prepareOwnPlayRackCorrection,
 } from "../shared/own-play";
-import { boardLanguageOption, boardLanguages, gameLanguages, templateForLanguage } from "../shared/presets";
+import { boardLanguageOption, boardLanguageOptions, gameLanguages, gameLanguageVariant, templateForLanguage } from "../shared/presets";
 import {
   rackSlotsForMove,
   reorderRack,
@@ -467,13 +467,13 @@ export function createGameCommands(store: Store) {
     const layout = templates.find(({ id }) => id === templateId);
     if (!layout || !store.hasProfile(profileId))
       throw new ApiError(422, "Unknown profile or board template.");
-    const languages = boardLanguages.get(templateId);
-    if (language && !boardLanguageOption(templateId, language))
+    const languages = boardLanguageOptions(layout);
+    if (language && !boardLanguageOption(layout, language))
       throw new ApiError(
         422,
         "This board template does not support that language.",
       );
-    const selectedLanguage = language ?? languages?.[0].id;
+    const selectedLanguage = language ? gameLanguageVariant(language) : languages?.[0].id;
     const template = selectedLanguage
       ? templateForLanguage(layout, selectedLanguage)
       : layout;

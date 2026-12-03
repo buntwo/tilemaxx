@@ -2,7 +2,7 @@ import { dictionaryMatchesRules } from "../../shared/dictionaries";
 import { useId, useState, type ReactNode } from "react";
 import { History, Info } from "lucide-react";
 import { opponentNameMatches } from "../../shared/game-index";
-import { gameWordLanguage, localDate, MAX_GAME_NOTES, type Dictionary, type Game, type GameScoring, type Player } from "../../shared/model";
+import { defaultEnglishVariant, englishVariants, gameWordLanguage, localDate, MAX_GAME_NOTES, type Dictionary, type EnglishVariant, type Game, type GameScoring, type Player } from "../../shared/model";
 import { gameLanguageCode } from "../../shared/presets";
 import { gamePlatforms } from "../premium-palettes";
 import SuggestionInput from "./SuggestionInput";
@@ -99,6 +99,7 @@ export function GameOptionDetails({
   dictionaries,
   disabled,
   onChooseDictionary,
+  onChooseEnglishVariant,
   onChooseFirstPlayer,
   onAboutWordLists,
 }: {
@@ -108,11 +109,14 @@ export function GameOptionDetails({
   dictionaries: readonly Dictionary[];
   disabled: boolean;
   onChooseDictionary: (id: string) => void;
+  onChooseEnglishVariant: (variant: EnglishVariant) => void;
   onChooseFirstPlayer: (player: Player | undefined) => void;
   onAboutWordLists: () => void;
 }) {
   const { startedOn, startedAt } = game;
   const firstPlayerId = useId();
+  const languageId = useId();
+  const language = gameWordLanguage(game.template.rules);
   // A game entered later can have a play date before its creation timestamp.
   const startTime = startedAt && localDate(new Date(startedAt)) === startedOn
     ? startedAt
@@ -131,12 +135,27 @@ export function GameOptionDetails({
         )}
         <dt>Board</dt>
         <dd>{board}</dd>
-        <dt>Language</dt>
-        <dd>{gameLanguageCode(gameWordLanguage(game.template.rules), game.englishVariant)}</dd>
+        {language === "en" ? (
+          <>
+            <dt><label htmlFor={languageId}>Language</label></dt>
+            <dd>
+              <select
+                id={languageId}
+                disabled={disabled}
+                value={game.englishVariant ?? defaultEnglishVariant}
+                onChange={(event) => onChooseEnglishVariant(event.currentTarget.value as EnglishVariant)}
+              >
+                {englishVariants.map((variant) => (
+                  <option key={variant} value={variant}>{gameLanguageCode(variant)}</option>
+                ))}
+              </select>
+            </dd>
+          </>
+        ) : <><dt>Language</dt><dd>{gameLanguageCode(language)}</dd></>}
         {!game.solo && (
           <>
             <dt><label htmlFor={firstPlayerId}>Goes first</label></dt>
-            <dd className="game-option-first-player">
+            <dd>
               <FirstPlayerSelect
                 id={firstPlayerId}
                 value={game.firstPlayer}
