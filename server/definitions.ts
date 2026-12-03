@@ -1,35 +1,12 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { promisify } from "node:util";
-import { gunzip } from "node:zlib";
 import {
   definitionTileKey,
   type DefinitionLanguage,
   type DefinitionLookup,
   type WordDefinition,
 } from "../shared/definitions";
-import { decodeWordFrequencies, wordFrequencyUrl } from "../shared/word-familiarity";
-
-const decompress = promisify(gunzip);
-
-export function createDefinitionFrequencyLookup(root: string) {
-  let pending: Promise<ReadonlyMap<string, number> | undefined> | undefined;
-
-  return async (words: string[]) => {
-    pending ??= readFile(join(root, "public", wordFrequencyUrl("en")))
-      .then(decompress)
-      .then((data) => decodeWordFrequencies(data, "en"))
-      .catch((error) => {
-        pending = undefined;
-        console.error("Could not load definition word frequencies.", error);
-        return undefined;
-      });
-    const frequencies = await pending;
-    return frequencies && words.map((word) => frequencies.get(word.toUpperCase()) ?? null);
-  };
-}
 
 export function definitionIndexPath(dataDir: string) {
   return join(dataDir, "definitions", "definitions.sqlite");

@@ -47,8 +47,35 @@ test("the definitions API reads optional local imports by game language", async 
     );
     assert.equal((await get("language=en&word=CAT!")).status, 400);
 
+    for (const [language, word] of [
+      ["da", "HÅND"], ["de", "GRÖSSE"], ["nl", "HUIS"],
+      ["nb", "BØKER"], ["nn", "HJARTET"], ["sv", "FÅGEL"],
+    ]) {
+      const response = await get(new URLSearchParams({ language, word }).toString());
+      assert.equal(response.status, 200);
+      const result = await response.json();
+      assert.equal(result.available, false);
+      assert.ok(Number.isFinite(result.wordFrequencyZipf[0]), `${language} ${word}`);
+    }
+    const german = await (await get("language=de&word=Gr%C3%B6%C3%9Fe&word=GR%C3%96SSE")).json();
+    assert.equal(german.wordFrequencyZipf[0], german.wordFrequencyZipf[1]);
+    assert.equal((await (await get("language=sv&word=QZXVYXZWQUQYZWZQUVZQYXWX")).json()).wordFrequencyZipf[0], null);
+
+    const optional = join(data, "definitions");
+    await mkdir(optional);
+    const ratingBlock = gzipSync(JSON.stringify([["GRÖSSE", 6.2]]));
+    const ratingIndex = Buffer.from(JSON.stringify([["GRÖSSE", ratingBlock.length]]));
+    const ratingOffset = Buffer.alloc(4);
+    ratingOffset.writeUInt32LE(ratingIndex.length);
+    await writeFile(join(optional, "familiarity-de.bin"), Buffer.concat([ratingOffset, ratingIndex, ratingBlock]));
+    const withRatings = createStore(data, process.cwd());
+    try {
+      assert.deepEqual((await withRatings.definitions("de", ["Größe", "TAG"])).wordFamiliarity, [6.2, null]);
+    } finally {
+      withRatings.db.close();
+    }
+
     const definitions = join(data, "definitions");
-    await mkdir(definitions);
     await writeFile(
       join(definitions, "en.tsv"),
       "Word\tDefinition\nCAT\tA domestic feline.\n",

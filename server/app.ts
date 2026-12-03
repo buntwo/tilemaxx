@@ -2,6 +2,7 @@ import { languageRuleIds } from "../shared/language-rules";
 import {
   dictionaryMatchesRules,
   importedWordListLanguages,
+  wordListImportRules,
   wordListUploadLimitBytes,
   wordListUploadLimitMB,
 } from "../shared/dictionaries";
@@ -24,13 +25,19 @@ import { createProgrammaticRouter } from "./programmatic";
 import { ApiError } from "./api-error";
 import { profileVocabularySource, type ProfileVocabularySource } from "./profile-vocabulary";
 import { profileVocabularyVersion } from "../shared/profile-vocabulary";
+import { definitionLanguages } from "../shared/definitions";
+import { normalizeWord, playableWord } from "../shared/alphabet";
 
 const definitionQuery = z.object({
-  language: z.enum(["en", "fr"]),
+  language: z.enum(definitionLanguages),
   word: z
     .union([z.string(), z.array(z.string())])
     .transform((words) => [words].flat())
-    .pipe(z.array(z.string().regex(/^[a-z]{2,25}$/i)).min(1).max(2)),
+    .pipe(z.array(z.string().regex(/^[\p{L}\p{M}]{2,32}$/u)).min(1).max(2)),
+}).refine(({ language, word }) => {
+  if (language === "en" || language === "fr") return word.every((spelling) => /^[a-z]{2,25}$/i.test(spelling));
+  const rules = wordListImportRules[language];
+  return word.every((spelling) => playableWord(normalizeWord(spelling, rules), rules));
 });
 
 const apiNotFound: express.RequestHandler = (_req, res) => {

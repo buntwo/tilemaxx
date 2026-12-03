@@ -1,6 +1,12 @@
 import { gameWordLanguage, type Rules } from "./model";
+import { wordListLanguage } from "./presets";
 
-export type DefinitionLanguage = "en" | "fr";
+export const definitionLanguages = ["en", "fr", "da", "de", "nb", "nl", "nn", "sv"] as const;
+export type DefinitionLanguage = (typeof definitionLanguages)[number];
+
+export function isDefinitionLanguage(language: string): language is DefinitionLanguage {
+  return definitionLanguages.some((supported) => supported === language);
+}
 
 export interface WordDefinition {
   source: string;
@@ -15,8 +21,9 @@ export interface WordDefinition {
 export interface DefinitionLookup {
   available: boolean;
   entries: WordDefinition[][];
-  // English only, aligned with the requested spellings. Null means no wordfreq entry.
+  // Aligned with the requested spellings. Null means no estimate.
   wordFrequencyZipf?: (number | null)[];
+  wordFamiliarity?: (number | null)[];
 }
 
 export function definitionSpelling(word: string) {
@@ -35,6 +42,6 @@ export function definitionTileKey(word: string) {
 export function definitionLanguageForRules(
   rules: Rules,
 ): DefinitionLanguage | undefined {
-  const language = gameWordLanguage(rules);
-  return language === "en" || language === "fr" ? language : undefined;
+  const language = wordListLanguage(gameWordLanguage(rules));
+  return isDefinitionLanguage(language) ? language : undefined;
 }

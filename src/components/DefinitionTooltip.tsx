@@ -312,14 +312,16 @@ function DefinitionContent({
   if (!result)
     return <p className="definition-muted definition-loading">Looking up definitions…</p>;
   const lookup = result.lookup;
-  const frequencies = language === "en" ? lookup?.wordFrequencyZipf : undefined;
-  if (!lookup || (!lookup.available && !frequencies))
+  const frequencies = language === "fr" ? undefined : lookup?.wordFrequencyZipf;
+  const familiarity = language === "de" ? lookup?.wordFamiliarity : undefined;
+  if (!lookup || (!lookup.available && !frequencies && !familiarity))
     return <p className="definition-muted">Definitions unavailable.</p>;
   return (
     <>
       {words.map(({ word, direction }, index) => {
         const entries = lookup.entries[index] ?? [];
         const zipf = frequencies?.[index];
+        const rating = familiarity?.[index];
         return (
           <section className="definition-word" key={direction ?? word}>
             {(direction || !entries.length) && (
@@ -334,10 +336,15 @@ function DefinitionContent({
                 compact={!direction}
                 entries={preferredSpellings(entries)}
               />
-            ) : (
+            ) : (language === "en" || language === "fr") && (
               <p className="definition-muted">Definitions unavailable.</p>
             )}
-            {zipf !== undefined && <DefinitionFrequency zipf={zipf} />}
+            {rating != null ? (
+              <DefinitionFrequency
+                level={rating >= 6 ? 3 : rating >= 4 ? 2 : 1}
+                estimate={`Estimated familiarity ${frequencyNumber.format(rating)}/7`}
+              />
+            ) : zipf !== undefined && <CorpusFrequency language={language} zipf={zipf} />}
           </section>
         );
       })}
@@ -347,9 +354,17 @@ function DefinitionContent({
 
 const frequencyNumber = new Intl.NumberFormat("en", { maximumSignificantDigits: 3 });
 
-function DefinitionFrequency({ zipf }: { zipf: number | null }) {
-  const perMillion = zipf === null ? null : 10 ** (zipf - 3);
-  const level = perMillion === null ? 0 : perMillion > 1 ? 3 : perMillion >= 0.3 ? 2 : 1;
+function CorpusFrequency({ language, zipf }: { language: DefinitionLanguage; zipf: number | null }) {
+  if (zipf === null) {
+    return <DefinitionFrequency level={0} estimate={language === "en" ? "No wordfreq estimate" : "No frequency estimate"} />;
+  }
+  return <DefinitionFrequency
+    level={zipf > 3 ? 3 : zipf >= 3 + Math.log10(0.3) ? 2 : 1}
+    estimate={`~${frequencyNumber.format(10 ** (zipf - 3))} per million words`}
+  />;
+}
+
+function DefinitionFrequency({ level, estimate }: { level: number; estimate: string }) {
   const label = level === 3 ? "Common" : level === 2 ? "Uncommon" : "Rare";
   return (
     <div className="definition-frequency">
@@ -359,9 +374,7 @@ function DefinitionFrequency({ zipf }: { zipf: number | null }) {
         )) : "—"}
       </span>
       <strong>{label}</strong>
-      <span className="definition-frequency-estimate">
-        {perMillion === null ? "No wordfreq estimate" : `~${frequencyNumber.format(perMillion)} per million words`}
-      </span>
+      <span className="definition-frequency-estimate">{estimate}</span>
     </div>
   );
 }

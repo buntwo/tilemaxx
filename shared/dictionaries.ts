@@ -1,7 +1,7 @@
 import { languageRule, type LanguageRules } from "./language-rules";
 import { gameWordLanguage, type Dictionary, type Rules } from "./model";
 import { wordListLanguage, wordListLanguageAliases, type GameLanguage, type WordListLanguage } from "./presets";
-import type { DefinitionLanguage } from "./definitions";
+import { isDefinitionLanguage, type DefinitionLanguage } from "./definitions";
 
 export const grammalecteDownloadName = "fr.d61940ba";
 export const wordListUploadLimitMB = 25;
@@ -77,7 +77,7 @@ export function dictionaryDefinitionLanguage(
   defaults: Readonly<WordListDefaults>,
 ): DefinitionLanguage | undefined {
   const language = dictionaryWordListLanguage(dictionary);
-  if (language) return language === "en" || language === "fr" ? language : undefined;
+  if (language) return isDefinitionLanguage(language) ? language : undefined;
   const { id } = dictionary;
   const english = defaults.en === id || defaults["en-US"] === id || defaults["en-GB"] === id;
   const french = defaults.fr === id;

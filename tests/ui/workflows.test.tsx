@@ -4569,6 +4569,30 @@ test("board zoom still works with the preview turned off, including after reload
   expect(scale()).toBeCloseTo(2);
 });
 
+test.each([
+  ["scrabble-sv", "sv", "FÅGEL", undefined, "Uncommon", "~1 per million words"],
+  ["wordfeud-de", "de", "GRÖSSE", [6.2], "Common", "Estimated familiarity 6.2/7"],
+] as const)("the %s tile tooltip shows the word's own score units", async (rules, language, word, rating, bucket, estimate) => {
+  const original = game();
+  const board = emptyBoard(15);
+  board.splice(112, word.length, ...word);
+  remote.games[0] = { ...original, revision: 1, board, template: { ...original.template, rules } };
+  const request = fetch;
+  const lookup = vi.fn(async (url: string, options?: RequestInit) => {
+    if (!url.startsWith("/api/definitions?")) return request(url, options);
+    return new Response(JSON.stringify({ available: false, entries: [], wordFrequencyZipf: [3], wordFamiliarity: rating }));
+  });
+  vi.stubGlobal("fetch", lookup);
+  await start(1200);
+  const tile = await screen.findByRole("button", { name: new RegExp(`^H8: ${word[0]}`) });
+  fireEvent.contextMenu(tile, { button: 2 });
+  const tooltip = within(screen.getByRole("region", { name: "Word definitions" }));
+  expect(await tooltip.findByText(estimate)).toBeTruthy();
+  expect(tooltip.getByText(bucket)).toBeTruthy();
+  expect(tooltip.queryByText("Definitions unavailable.")).toBeNull();
+  expect(lookup.mock.calls.some(([url]) => url === `/api/definitions?language=${language}&word=${encodeURIComponent(word)}`)).toBe(true);
+});
+
 test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("looking up a board intersection with %s shows both French words without editing the tile", async (method) => {
   const phone = method === "phone Define";
   const board = emptyBoard(15);

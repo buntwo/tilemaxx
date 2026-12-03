@@ -16,10 +16,10 @@ import { version } from "../version.json";
 import { compactArchivedHistory, saveArchiveReplay } from "../shared/archive-history";
 import type { DefinitionLanguage } from "../shared/definitions";
 import {
-  createDefinitionFrequencyLookup,
   definitionIndexPath,
   lookupEnglishGlosses,
 } from "./definitions";
+import { createDefinitionScoreLookup } from "./definition-scores";
 import {
   type AppState,
   type Dictionary,
@@ -80,7 +80,7 @@ function cleanRemovedDictionary(path: string) {
 }
 
 export function createStore(directory: string, root: string) {
-  const lookupFrequencies = createDefinitionFrequencyLookup(root);
+  const lookupScores = createDefinitionScoreLookup(root, directory);
   const dictionaryDirectory = join(directory, "dictionaries");
   mkdirSync(dictionaryDirectory, { recursive: true });
   const db = new DatabaseSync(join(directory, "tilewise.sqlite"));
@@ -497,9 +497,7 @@ export function createStore(directory: string, root: string) {
     db,
     async definitions(language: DefinitionLanguage, words: string[]) {
       const glosses = lookupEnglishGlosses(definitionIndexPath(directory), language, words);
-      if (language !== "en") return glosses;
-      const wordFrequencyZipf = await lookupFrequencies(words);
-      return { ...glosses, wordFrequencyZipf };
+      return { ...glosses, ...(await lookupScores(language, words)) };
     },
     saveScreenshotExample({
       croppedPng,
