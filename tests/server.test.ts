@@ -49,6 +49,42 @@ test("word list defaults persist across restart and clear when an assigned list 
   }
 });
 
+test("existing platform defaults consolidate without removing installed lists", () => {
+  const dir = mkdtempSync(join(tmpdir(), "tilemaxx-shared-word-list-defaults-"));
+  let store = createStore(dir, process.cwd());
+  try {
+    const dutch = store.importDictionary("Dutch Scrabble fixture", "IJS", "scrabble-nl");
+    const wordfeudDutch = store.importDictionary("Dutch Wordfeud fixture", "IJS", "wordfeud-nl");
+    const wordfeudGerman = store.importDictionary("German Wordfeud fixture", "ÖL", "wordfeud-de");
+    const strict = store.importDictionary("Swedish Strict fixture", "ÅR", "wordfeud-sv-strict");
+
+    const previous = store.db.prepare("INSERT INTO word_list_defaults VALUES (?, ?)");
+    previous.run("nl", dutch.id);
+    previous.run("nl-WF", wordfeudDutch.id);
+    previous.run("de", null);
+    previous.run("de-WF", wordfeudGerman.id);
+    previous.run("sv-WF-strict", strict.id);
+    store.db.close();
+    store = createStore(dir, process.cwd());
+
+    const { dictionaries, wordListDefaults } = store.index();
+    assert.equal(wordListDefaults?.nl, dutch.id);
+    assert.equal(wordListDefaults?.de, wordfeudGerman.id);
+    assert.equal(wordListDefaults?.sv, strict.id);
+    for (const key of ["nl-WF", "de-WF", "sv-WF-strict"] as const)
+      assert.equal(wordListDefaults?.[key], undefined);
+    assert.ok(dictionaries.some(({ id }) => id === wordfeudDutch.id));
+    assert.equal(defaultDictionary(dictionaries, "nl-WF", wordListDefaults)?.id, dutch.id);
+    assert.equal(store.setWordListDefault("nl-WF", null), true);
+    store.db.close();
+    store = createStore(dir, process.cwd());
+    assert.equal(store.index().wordListDefaults?.nl, null);
+  } finally {
+    store.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("durable games, profiles, templates, dictionary import and stale-update rejection", async () => {
   const dir = mkdtempSync(join(tmpdir(), "tilewise-test-"));
   let store = createStore(dir, process.cwd());

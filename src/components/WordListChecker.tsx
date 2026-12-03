@@ -1,15 +1,16 @@
 import { normalizeWord, playableWord } from "../../shared/alphabet";
-import { languageRuleIds, type LanguageRules } from "../../shared/language-rules";
+import type { LanguageRules } from "../../shared/language-rules";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { CircleCheck, CircleX, Upload } from "lucide-react";
 import { definitionTileKey } from "../../shared/definitions";
-import { dictionaryDefinitionLanguage, type WordListDefaults } from "../../shared/dictionaries";
-import { RULE_NAMES, type Dictionary } from "../../shared/model";
+import { dictionaryDefinitionLanguage, importedWordListLanguages, wordListImportRules, type WordListDefaults } from "../../shared/dictionaries";
+import type { Dictionary } from "../../shared/model";
 import type {
   WordListCheckReply,
   WordListCheckRequest,
   WordListSource,
 } from "../word-list-checker.worker";
+import { wordListLanguageLabels } from "../../shared/presets";
 import { DefinitionResults } from "./DefinitionTooltip";
 import Modal from "./Modal";
 
@@ -170,13 +171,17 @@ export default function WordListChecker({
           </label>
         </div>
         {local && <label>
-          Rules for local list
+          Language for local list
           <select value={fileRules} onChange={(event) => {
             clearCheck();
             setFileRules(event.target.value as LanguageRules | "");
           }}>
             <option value="">English, French, or Italian</option>
-            {languageRuleIds.map((rule) => <option key={rule} value={rule}>{RULE_NAMES[rule]}</option>)}
+            {importedWordListLanguages.map((language) => (
+              <option key={language} value={wordListImportRules[language]}>
+                {wordListLanguageLabels[language]}
+              </option>
+            ))}
           </select>
         </label>}
         <div className="word-list-checker-query">

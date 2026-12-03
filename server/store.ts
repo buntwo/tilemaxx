@@ -40,11 +40,12 @@ import {
   backfillGameResult,
   correctSuperLexulousCenter,
 } from "../shared/game-scoring";
-import { PRESETS, type GameLanguage } from "../shared/presets";
+import { PRESETS, wordListLanguage, wordListLanguageAliases, type GameLanguage } from "../shared/presets";
 import { tagCustomPremiums } from "../shared/screenshot";
 import { parseWordList } from "../shared/lexicon";
 import {
   builtInWordListDefaults,
+  consolidateWordListDefaults,
   dictionaryMatchesLanguage,
   defaultDictionary,
   grammalecteDownloadName,
@@ -256,10 +257,26 @@ export function createStore(directory: string, root: string) {
       .prepare("SELECT data FROM dictionaries")
       .all()
       .map((row) => JSON.parse(row.data as string) as Dictionary);
+  const readWordListDefaults = (): WordListDefaults => Object.fromEntries(
+    db.prepare("SELECT language,dictionary_id FROM word_list_defaults").all()
+      .map(({ language, dictionary_id }) => [language as string, dictionary_id]),
+  );
+  const writeWordListDefault = db.prepare(`INSERT INTO word_list_defaults VALUES (?, ?)
+    ON CONFLICT(language) DO UPDATE SET dictionary_id=excluded.dictionary_id`);
+  transaction(() => {
+    const previous = readWordListDefaults();
+    const aliases = Object.keys(wordListLanguageAliases) as (keyof typeof wordListLanguageAliases)[];
+    const obsolete = aliases.filter((alias) => Object.hasOwn(previous, alias));
+    if (!obsolete.length) return;
+    const shared = consolidateWordListDefaults(previous);
+    const remove = db.prepare("DELETE FROM word_list_defaults WHERE language=?");
+    for (const language of new Set(obsolete.map(wordListLanguage)))
+      writeWordListDefault.run(language, shared[language] ?? null);
+    for (const alias of obsolete) remove.run(alias);
+  });
   const wordListDefaults = (): WordListDefaults => ({
     ...builtInWordListDefaults,
-    ...Object.fromEntries(db.prepare("SELECT language,dictionary_id FROM word_list_defaults").all()
-      .map(({ language, dictionary_id }) => [language as string, dictionary_id])),
+    ...readWordListDefaults(),
   });
   const getGame = (id: string) => {
     const row = db.prepare("SELECT data FROM games WHERE id=?").get(id);
@@ -508,9 +525,7 @@ export function createStore(directory: string, root: string) {
       return transaction(() => {
         if (dictionaryId !== null && !dictionaries().some((list) =>
           list.id === dictionaryId && dictionaryMatchesLanguage(list, language))) return false;
-        db.prepare(`INSERT INTO word_list_defaults VALUES (?, ?)
-          ON CONFLICT(language) DO UPDATE SET dictionary_id=excluded.dictionary_id`)
-          .run(language, dictionaryId);
+        writeWordListDefault.run(wordListLanguage(language), dictionaryId);
         return true;
       });
     },

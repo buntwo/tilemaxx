@@ -1,7 +1,9 @@
-import { languageRuleIds, type LanguageRules } from "../../shared/language-rules";
+import type { LanguageRules } from "../../shared/language-rules";
 import { useState } from "react";
 import { BookOpen, Check, Trash2, Upload } from "lucide-react";
-import { RULE_NAMES, type Dictionary } from "../../shared/model";
+import type { Dictionary } from "../../shared/model";
+import { dictionaryWordListLanguage, importedWordListLanguages, wordListImportRules } from "../../shared/dictionaries";
+import { wordListLanguageLabels } from "../../shared/presets";
 import { store } from "../store";
 import Modal from "./Modal";
 
@@ -96,40 +98,43 @@ export default function WordLists({
       }}
     >
       <div className="dictionary-list">
-        {dictionaries.map((dictionary) => (
-          <div key={dictionary.id}>
-            <span className="dictionary-icon">
-              <BookOpen size={20} aria-hidden="true" />
-            </span>
-            <div>
-              <strong>
-                {dictionary.name}
-                <span className="small muted">
-                  {dictionary.count.toLocaleString()} words
-                </span>
-              </strong>
-              <p>{dictionary.rules ? RULE_NAMES[dictionary.rules] : dictionary.description}</p>
+        {dictionaries.map((dictionary) => {
+          const language = dictionaryWordListLanguage(dictionary);
+          return (
+            <div key={dictionary.id}>
+              <span className="dictionary-icon">
+                <BookOpen size={20} aria-hidden="true" />
+              </span>
+              <div>
+                <strong>
+                  {dictionary.name}
+                  <span className="small muted">
+                    {dictionary.count.toLocaleString()} words
+                  </span>
+                </strong>
+                <p>{language ? wordListLanguageLabels[language] : dictionary.description}</p>
+              </div>
+              {selectedId === dictionary.id && (
+                <Check size={18} role="img" aria-label="Selected for this game" />
+              )}
+              {!dictionary.builtin && (
+                <button
+                  type="button"
+                  className="icon-button dictionary-remove"
+                  title={`Remove ${dictionary.name}`}
+                  aria-label={`Remove ${dictionary.name}`}
+                  disabled={busy}
+                  onClick={() => {
+                    setError("");
+                    setDeleting(dictionary);
+                  }}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
+              )}
             </div>
-            {selectedId === dictionary.id && (
-              <Check size={18} role="img" aria-label="Selected for this game" />
-            )}
-            {!dictionary.builtin && (
-              <button
-                type="button"
-                className="icon-button dictionary-remove"
-                title={`Remove ${dictionary.name}`}
-                aria-label={`Remove ${dictionary.name}`}
-                disabled={busy}
-                onClick={() => {
-                  setError("");
-                  setDeleting(dictionary);
-                }}
-              >
-                <Trash2 size={16} aria-hidden="true" />
-              </button>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
       <div className="import-box">
         <h3>Bring your own word list</h3>
@@ -137,10 +142,14 @@ export default function WordLists({
           Use a UTF-8 .txt file with one playable word per line.
         </p>
         <label>
-          Rules for imported list
+          Language for imported list
           <select disabled={busy} value={rules} onChange={(event) => setRules(event.target.value as LanguageRules | "")}>
             <option value="">English, French, or Italian</option>
-            {languageRuleIds.map((rule) => <option key={rule} value={rule}>{RULE_NAMES[rule]}</option>)}
+            {importedWordListLanguages.map((language) => (
+              <option key={language} value={wordListImportRules[language]}>
+                {wordListLanguageLabels[language]}
+              </option>
+            ))}
           </select>
         </label>
         <label

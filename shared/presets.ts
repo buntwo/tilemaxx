@@ -17,12 +17,45 @@ export const gameLanguageLabels = {
   de: "German (Scrabble)", "de-WF": "German (Wordfeud)",
   nl: "Dutch (Scrabble)", "nl-WF": "Dutch (Wordfeud)",
   nb: "Norwegian Bokmål (Scrabble)", "nb-WF": "Norwegian Bokmål (Wordfeud)",
-  "nn-WF": "Norwegian Nynorsk (Wordfeud)",
+  nn: "Norwegian Nynorsk", "nn-WF": "Norwegian Nynorsk (Wordfeud)",
   sv: "Tournament Swedish (Scrabble)", "sv-WF": "Swedish All Forms (Wordfeud)",
   "sv-WF-strict": "Swedish Strict (Wordfeud)",
 } as const;
 export type GameLanguage = keyof typeof gameLanguageLabels;
 export const gameLanguages = Object.keys(gameLanguageLabels) as GameLanguage[];
+
+export const wordListLanguageAliases = {
+  "da-WF": "da",
+  "de-WF": "de",
+  "nl-WF": "nl",
+  "nb-WF": "nb",
+  "nn-WF": "nn",
+  "sv-WF": "sv",
+  "sv-WF-strict": "sv",
+} as const;
+
+type LanguageAlias = keyof typeof wordListLanguageAliases;
+export type WordListLanguage = Exclude<GameLanguage, LanguageAlias>;
+
+export function wordListLanguage(language: GameLanguage): WordListLanguage {
+  return wordListLanguageAliases[language as LanguageAlias] ?? (language as WordListLanguage);
+}
+
+export const wordListLanguageLabels: Record<WordListLanguage, string> = {
+  en: gameLanguageLabels.en,
+  "en-US": gameLanguageLabels["en-US"],
+  "en-GB": gameLanguageLabels["en-GB"],
+  fr: gameLanguageLabels.fr,
+  it: gameLanguageLabels.it,
+  da: "Danish",
+  de: "German",
+  nl: "Dutch",
+  nb: "Norwegian Bokmål",
+  nn: "Norwegian Nynorsk",
+  sv: "Swedish",
+};
+export const wordListLanguages = Object.keys(wordListLanguageLabels) as WordListLanguage[];
+
 type LanguageOption = { id: GameLanguage; label: string; rules: Rules };
 
 const lexulousLanguages: readonly LanguageOption[] = [
@@ -57,13 +90,17 @@ export const boardLanguages: ReadonlyMap<string, readonly LanguageOption[]> =
     ],
   ]);
 
+export function boardLanguageOption(templateId: string, language: GameLanguage) {
+  const options = boardLanguages.get(templateId);
+  return options?.find(({ id }) => id === language) ??
+    options?.find(({ id }) => wordListLanguage(id) === language);
+}
+
 export function templateForLanguage(
   template: BoardTemplate,
   language: GameLanguage,
 ): BoardTemplate {
-  const rules = boardLanguages
-    .get(template.id)
-    ?.find(({ id }) => id === language)?.rules;
+  const rules = boardLanguageOption(template.id, language)?.rules;
   if (!rules || rules === template.rules) return template;
   return {
     ...template,

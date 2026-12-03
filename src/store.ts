@@ -18,8 +18,8 @@ import { readOfflineGame, removeOfflineGame } from "./offline-games";
 import { correctSuperLexulousCenter } from "../shared/game-scoring";
 import { carrySavedMoveVersions } from "../shared/move-server-versions";
 import { repairDraftPlayExplanations } from "../shared/style-explanation";
-import { builtInWordListDefaults } from "../shared/dictionaries";
-import { gameLanguages, type GameLanguage } from "../shared/presets";
+import { builtInWordListDefaults, consolidateWordListDefaults } from "../shared/dictionaries";
+import { wordListLanguages, type WordListLanguage } from "../shared/presets";
 import {
   summarizeGame,
   type GameIndex,
@@ -469,10 +469,12 @@ export class GameStore {
       const earlierDefaults = before?.wordListDefaults ?? builtInWordListDefaults;
       const localDefaults = this.snapshot.data?.wordListDefaults ?? builtInWordListDefaults;
       if (localDefaults !== earlierDefaults) {
-        for (const language of gameLanguages) {
-          if (localDefaults[language] === earlierDefaults[language]) continue;
+        const earlierShared = consolidateWordListDefaults(earlierDefaults);
+        const localShared = consolidateWordListDefaults(localDefaults);
+        for (const language of wordListLanguages) {
+          if (localShared[language] === earlierShared[language]) continue;
           remote.wordListDefaults ??= { ...builtInWordListDefaults };
-          remote.wordListDefaults[language] = localDefaults[language];
+          remote.wordListDefaults[language] = localShared[language];
         }
       }
       remote.profiles = remote.profiles.filter(
@@ -838,7 +840,7 @@ export class GameStore {
     this.emit();
     return dictionary;
   }
-  async setWordListDefault(language: GameLanguage, dictionaryId: string | null) {
+  async setWordListDefault(language: WordListLanguage, dictionaryId: string | null) {
     const saved = await api<{ dictionaryId: string | null }>(
       `/settings/word-list-defaults/${language}`,
       "PUT",
@@ -848,7 +850,7 @@ export class GameStore {
     this.snapshot.data = {
       ...data,
       wordListDefaults: {
-        ...(data.wordListDefaults ?? builtInWordListDefaults),
+        ...consolidateWordListDefaults(data.wordListDefaults ?? builtInWordListDefaults),
         [language]: saved.dictionaryId,
       },
     };

@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { defaultDictionary, dictionaryMatchesLanguage, type WordListDefaults } from "../../shared/dictionaries";
 import type { Dictionary } from "../../shared/model";
-import { gameLanguageLabels, gameLanguages, type GameLanguage } from "../../shared/presets";
+import { wordListLanguageLabels, wordListLanguages, type WordListLanguage } from "../../shared/presets";
 import { computeWorkerLimit, isWorkerCount } from "../compute-workers";
 import { store } from "../store";
 import Modal from "./Modal";
@@ -254,7 +254,7 @@ function ServerWordListSettings({ dictionaries, wordListDefaults, online }: {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  async function save(language: GameLanguage, dictionaryId: string | null) {
+  async function save(language: WordListLanguage, dictionaryId: string | null) {
     setSaving(true);
     setError("");
     try {
@@ -269,10 +269,10 @@ function ServerWordListSettings({ dictionaries, wordListDefaults, online }: {
   return (
     <fieldset className="workspace-word-list-defaults" disabled={!online || saving}>
       <legend>Default word lists</legend>
-      <p className="small muted">Preselects the word list when you start a new game.</p>
-      {gameLanguages.map((language) => (
+      <p className="small muted">Preselects a word list for this language across board layouts.</p>
+      {wordListLanguages.map((language) => (
         <label key={language}>
-          <span>{gameLanguageLabels[language]}</span>
+          <span>{wordListLanguageLabels[language]}</span>
           <select
             value={defaultDictionary(dictionaries, language, wordListDefaults)?.id ?? ""}
             onChange={(event) => void save(language, event.currentTarget.value || null)}

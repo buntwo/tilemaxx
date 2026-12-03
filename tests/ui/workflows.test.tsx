@@ -1431,6 +1431,37 @@ test("Server settings saves shared word list defaults and handles a removed list
   expect(dialog.getByRole("button", { name: "Create game" })).toHaveProperty("disabled", true);
 });
 
+test("German has one default list for Scrabble and Wordfeud", async () => {
+  remote.dictionaries.push({
+    id: "german-list", name: "German fixture", count: 3, builtin: false,
+    description: "", rules: "wordfeud-de",
+  });
+  const user = await start();
+  await user.click(cell("Settings"));
+  const settings = within(screen.getByRole("dialog", { name: "Settings" }));
+  await user.click(settings.getByRole("tab", { name: "Server" }));
+  const defaults = within(settings.getByRole("group", { name: "Default word lists" }));
+  expect(defaults.getAllByRole("combobox", { name: /^German/ })).toHaveLength(1);
+  await user.selectOptions(defaults.getByRole("combobox", { name: /^German$/ }), "german-list");
+  await waitFor(() => expect(remote.wordListDefaults?.de).toBe("german-list"));
+  await user.click(settings.getByRole("button", { name: "Close dialog" }));
+
+  await user.click(cell("New game"));
+  const dialog = within(screen.getByRole("dialog", { name: "New game" }));
+  const layout = dialog.getByRole("combobox", { name: "Board layout" });
+  const language = dialog.getByRole("combobox", { name: "Language" });
+  const wordList = dialog.getByRole<HTMLSelectElement>("combobox", { name: "Word list" });
+  await user.selectOptions(language, within(language).getByRole("option", { name: "German" }));
+  expect(wordList.value).toBe("german-list");
+  await user.selectOptions(layout, "wordfeud");
+  await user.selectOptions(language, within(language).getByRole("option", { name: "German" }));
+  expect(wordList.value).toBe("german-list");
+  await user.click(dialog.getByRole("button", { name: "Create game" }));
+  await waitFor(() => expect(remote.games).toHaveLength(2));
+  expect(remote.games[1].template.rules).toBe("wordfeud-de");
+  expect(remote.games[1].dictionaryId).toBe("german-list");
+});
+
 test("the retired French Scrabble board opens as a saved game and stays out of New game", async () => {
   remote.dictionaries.push({
     id: "french",

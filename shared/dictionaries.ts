@@ -1,7 +1,6 @@
-import type { Dictionary } from "./model";
-import { languageRule } from "./language-rules";
-import type { Rules } from "./model";
-import type { GameLanguage } from "./presets";
+import { languageRule, type LanguageRules } from "./language-rules";
+import type { Dictionary, Rules } from "./model";
+import { wordListLanguage, wordListLanguageAliases, type GameLanguage } from "./presets";
 import type { DefinitionLanguage } from "./definitions";
 
 export const grammalecteDownloadName = "fr.d61940ba";
@@ -17,22 +16,54 @@ export const builtInWordListDefaults: Readonly<WordListDefaults> = {
   "en-US": "wordnik",
 };
 
+// Library import accepts spellings understood by any preset for the language.
+export const wordListImportRules = {
+  da: "scrabble-da",
+  de: "scrabble-de",
+  nl: "scrabble-nl",
+  nb: "scrabble-nb",
+  nn: "wordfeud-nn",
+  sv: "scrabble-sv",
+} as const satisfies Record<string, LanguageRules>;
+
+export const importedWordListLanguages = Object.keys(wordListImportRules) as
+  (keyof typeof wordListImportRules)[];
+
+export function consolidateWordListDefaults(defaults: Readonly<WordListDefaults>) {
+  const shared = { ...defaults };
+  for (const [alias, language] of Object.entries(wordListLanguageAliases)) {
+    const previous = shared[alias as GameLanguage];
+    if (previous !== undefined && shared[language] == null) shared[language] = previous;
+    delete shared[alias as GameLanguage];
+  }
+  return shared;
+}
+
 export function defaultDictionary(
   dictionaries: readonly Dictionary[],
   language: GameLanguage,
   defaults: Readonly<WordListDefaults> = builtInWordListDefaults,
 ) {
-  return dictionaries.find((dictionary) => dictionary.id === defaults[language] && dictionaryMatchesLanguage(dictionary, language));
+  const id = consolidateWordListDefaults(defaults)[wordListLanguage(language)];
+  return dictionaries.find((dictionary) =>
+    dictionary.id === id && dictionaryMatchesLanguage(dictionary, language),
+  );
+}
+
+export function dictionaryWordListLanguage(dictionary: Dictionary) {
+  const language = dictionary.rules && languageRule(dictionary.rules)?.language;
+  return language && wordListLanguage(language);
 }
 
 export function dictionaryMatchesLanguage(dictionary: Dictionary, language: GameLanguage) {
-  if (dictionary.rules) return languageRule(dictionary.rules)?.language === language;
+  if (dictionary.rules) return dictionaryWordListLanguage(dictionary) === wordListLanguage(language);
   return language === "en" || language === "en-US" || language === "en-GB" ||
     language === "fr" || language === "it";
 }
 
 export function dictionaryMatchesRules(dictionary: Dictionary, rules: Rules) {
-  return languageRule(rules) ? dictionary.rules === rules : !dictionary.rules;
+  const language = languageRule(rules)?.language;
+  return language ? dictionaryMatchesLanguage(dictionary, language) : !dictionary.rules;
 }
 
 export function dictionaryDefinitionLanguage(

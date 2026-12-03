@@ -829,7 +829,7 @@ test("Premium Lookahead returns a single-play estimate for head-to-head analysis
   assert.equal(top.styleExplanation.played.evaluation.factors["Highest future play found"], top.utility.highest);
 });
 
-test("multilingual lists select independently and a Danish play survives save and replay", async (t) => {
+test("multilingual defaults apply across boards and a Danish play survives save and replay", async (t) => {
   const { endpoint, store } = await fixture(t);
   const profile = store.createProfile("Language fixture");
   const danish = store.importDictionary("Danish fixture", "ÆA\nÆÜ\nAÜ", "scrabble-da");
@@ -838,26 +838,64 @@ test("multilingual lists select independently and a Danish play survives save an
   const bokmal = store.importDictionary("Bokmål fixture", "BÅT\nBÅTENE", "wordfeud-nb");
   const nynorsk = store.importDictionary("Nynorsk fixture", "BÅT\nBÅTANE", "wordfeud-nn");
   assert.throws(() => store.importDictionary("Invalid Danish fixture", "ÆA\nABC-BOK", "scrabble-da"), /1 unsupported.*line 2/);
-  assert.equal(store.setWordListDefault("sv-WF", strict.id), false);
+  const defaults = [
+    ["da", danish],
+    ["sv-WF", allForms],
+    ["nb", bokmal],
+    ["nn-WF", nynorsk],
+  ] as const;
+  for (const [language, dictionary] of defaults) {
+    const response = await endpoint(
+      `/settings/word-list-defaults/${language}`,
+      { dictionaryId: dictionary.id },
+      { method: "PUT" },
+    );
+    assert.equal(response.status, 200);
+  }
+  assert.equal(store.setWordListDefault("nb", nynorsk.id), false);
+  assert.equal(store.index().wordListDefaults?.sv, allForms.id);
+  assert.equal(store.index().wordListDefaults?.["sv-WF"], undefined);
   const cases = [
-    ["da", "scrabble", danish],
-    ["sv-WF", "wordfeud", allForms],
-    ["sv-WF-strict", "wordfeud", strict],
-    ["nb-WF", "wordfeud", bokmal],
-    ["nn-WF", "wordfeud", nynorsk],
+    ["da", "scrabble", "scrabble-da", danish],
+    ["da", "wordfeud", "wordfeud-da", danish],
+    ["sv", "scrabble", "scrabble-sv", allForms],
+    ["sv", "wordfeud", "wordfeud-sv", allForms],
+    ["sv-WF-strict", "wordfeud", "wordfeud-sv-strict", allForms],
+    ["nb", "scrabble", "scrabble-nb", bokmal],
+    ["nb-WF", "wordfeud", "wordfeud-nb", bokmal],
+    ["nn", "wordfeud", "wordfeud-nn", nynorsk],
   ] as const;
   const games: Game[] = [];
-  for (const [language, templateId, dictionary] of cases) {
-    assert.equal(store.setWordListDefault(language, dictionary.id), true);
+  for (const [language, templateId, rules, dictionary] of cases) {
     const response = await endpoint("/games/new", {
       name: language, templateId, language, profileId: profile.id, solo: true,
     });
     assert.equal(response.status, 201);
     const game: Game = await response.json();
-    assert.equal(game.template.rules, dictionary.rules);
+    assert.equal(game.template.rules, rules);
+    assert.equal(game.template.bingo, templateId === "scrabble" ? 50 : 40);
     assert.equal(game.dictionaryId, dictionary.id);
     games.push(game);
   }
+  const selectedStrict = await endpoint("/games/new", {
+    name: "Strict with a selected list", templateId: "wordfeud",
+    language: "sv-WF-strict", profileId: profile.id, dictionaryId: strict.id,
+  });
+  assert.equal(selectedStrict.status, 201);
+  assert.equal((await selectedStrict.json()).dictionaryId, strict.id);
+
+  const wordfeud = games[1];
+  const wordfeudMoves = await endpoint("/analysis", {
+    position: {
+      template: wordfeud.template, board: wordfeud.board, rack: "Æ?",
+      dictionaryId: danish.id,
+    },
+    operation: { kind: "moves" },
+  });
+  assert.equal(wordfeudMoves.status, 200);
+  const wordfeudRows: { word: string }[] = (await wordfeudMoves.json()).rows;
+  assert.ok(wordfeudRows.some(({ word }) => word === "ÆA"));
+  assert.ok(wordfeudRows.every(({ word }) => !word.includes("Ü")));
   for (const [dictionary, word, found] of [
     [allForms, "åren", true], [strict, "åren", false],
     [bokmal, "båtene", true], [nynorsk, "båtene", false],

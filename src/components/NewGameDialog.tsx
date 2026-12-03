@@ -12,7 +12,8 @@ import {
 } from "../../shared/model";
 import {
   boardLanguages,
-  gameLanguageLabels,
+  wordListLanguage,
+  wordListLanguageLabels,
   templateForLanguage,
   type GameLanguage,
 } from "../../shared/presets";
@@ -87,12 +88,12 @@ export default function NewGameDialog({
     boardLayout && language
       ? templateForLanguage(boardLayout, language)
       : boardLayout;
-  const wordListLanguage = language ?? (template ? gameWordLanguage(template.rules) : "en");
+  const wordListForGame = language ?? (template ? gameWordLanguage(template.rules) : "en");
   const dictionaryGroup = language
     ? `${templateId}:${language}`
-    : wordListLanguage;
+    : wordListForGame;
   const lists = template ? dictionaries.filter((list) => dictionaryMatchesRules(list, template.rules)) : [];
-  const preferred = defaultDictionary(lists, wordListLanguage, wordListDefaults);
+  const preferred = defaultDictionary(lists, wordListForGame, wordListDefaults);
   const chosen = dictionaryChoices[dictionaryGroup];
   const dictionaryId =
     lists.find(({ id }) => id === chosen)?.id ?? preferred?.id ?? "";
@@ -267,7 +268,7 @@ export default function NewGameDialog({
               </select>
               {!dictionaryId && (
                 <small id={dictionaryHelpId} className="muted">
-                  Choose a list for this game or set a {gameLanguageLabels[wordListLanguage]} default under Settings → Server.
+                  Choose a list for this game or set a {wordListLanguageLabels[wordListLanguage(wordListForGame)]} default under Settings → Server.
                 </small>
               )}
             </label>

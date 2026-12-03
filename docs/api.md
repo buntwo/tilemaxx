@@ -70,7 +70,7 @@ are additionally checked at runtime.
 | `POST /profiles` · `PUT /profiles/:id` · `DELETE /profiles/:id` | Create, rename or delete with `{"name":"…"}`. Deleting requires the current exact name and also deletes that profile's games. |
 | `PUT /profiles/:id/game-order` | Set `{"gameIds":[…]}` to a permutation of the profile's active games. |
 | `POST /templates` · `PUT /templates/:id` · `DELETE /templates/:id` | Manage custom board templates. A new template receives a server-generated ID. |
-| `PUT /settings/word-list-defaults/:language` | Set the server default for a language or variant listed below. Send `{"dictionaryId":"installed-id"}` or `{"dictionaryId":null}` to clear it. |
+| `PUT /settings/word-list-defaults/:language` | Set the shared server default for a language listed below. Send `{"dictionaryId":"installed-id"}` or `{"dictionaryId":null}` to clear it. |
 | `GET /dictionaries/:id` · `POST /dictionaries` · `DELETE /dictionaries/:id` | Download plain text, import `{"name":"…","text":"…","rules":"scrabble-da"}`, or remove an unused custom word list. |
 | `POST /word-check` | Check up to 100 `words` against `dictionary: {"id":"…"}` or `dictionary: {"text":"…"}`. Inline lists are transient. |
 | `GET /definitions?language=en&word=CAT` | Look up English or French definitions, with up to two `word` parameters. |
@@ -89,27 +89,33 @@ in `GET /api/debug/games/:id`, or under
 
 ### Word-list variants
 
-For `POST /games/new` and the word-list defaults endpoint, use the language
-keys below. Use the rules ID when importing a list for one of the new variants.
-The existing language keys `en`, `en-US`, `en-GB`, `fr`, and `it` still use
-lists imported without a rules ID.
+Use the language key below for word-list defaults. Scrabble and Wordfeud
+share the default and installed lists for each language. On game creation,
+`templateId` determines the board and scoring. To select Wordfeud Swedish
+Strict in `POST /games/new`, use `sv-WF-strict`. Pass `dictionaryId` to choose
+a specific list. The earlier `-WF` keys still work where they were supported
+and refer to the shared language default.
 
-| Board | Language | Language key | Rules ID |
+Use a rules ID when importing a list to identify its language and apply that
+ruleset’s spelling normalization. The existing language keys `en`, `en-US`,
+`en-GB`, `fr`, and `it` still use lists imported without a rules ID.
+
+| Board | Language | Shared default key | Rules ID |
 | --- | --- | --- | --- |
 | Scrabble | Danish | `da` | `scrabble-da` |
 | Scrabble | Dutch | `nl` | `scrabble-nl` |
 | Scrabble | German | `de` | `scrabble-de` |
 | Scrabble | Norwegian Bokmål | `nb` | `scrabble-nb` |
 | Scrabble | Tournament Swedish | `sv` | `scrabble-sv` |
-| Wordfeud | Danish | `da-WF` | `wordfeud-da` |
-| Wordfeud | Dutch | `nl-WF` | `wordfeud-nl` |
-| Wordfeud | German | `de-WF` | `wordfeud-de` |
-| Wordfeud | Norwegian Bokmål | `nb-WF` | `wordfeud-nb` |
-| Wordfeud | Norwegian Nynorsk | `nn-WF` | `wordfeud-nn` |
-| Wordfeud | Swedish All Forms | `sv-WF` | `wordfeud-sv` |
-| Wordfeud | Swedish Strict | `sv-WF-strict` | `wordfeud-sv-strict` |
+| Wordfeud | Danish | `da` | `wordfeud-da` |
+| Wordfeud | Dutch | `nl` | `wordfeud-nl` |
+| Wordfeud | German | `de` | `wordfeud-de` |
+| Wordfeud | Norwegian Bokmål | `nb` | `wordfeud-nb` |
+| Wordfeud | Norwegian Nynorsk | `nn` | `wordfeud-nn` |
+| Wordfeud | Swedish All Forms | `sv` | `wordfeud-sv` |
+| Wordfeud | Swedish Strict | `sv` | `wordfeud-sv-strict` |
 
-Each variant expects a UTF-8 file with one playable word per line. An invalid
+Each import expects a UTF-8 file with one playable word per line. An invalid
 upload reports the rejected entry count and the first affected line numbers.
 Uploading a new edition gives it a new dictionary ID. If you install lists
 directly under `data/dictionaries`, name each edition `<rules>--<edition>.txt`
@@ -117,7 +123,7 @@ and restart to register it. Give each edition a distinct filename so browser
 caches and existing saves can keep using the edition they were created with.
 
 `POST /word-check` uses the rules of an installed dictionary. Send `rules`
-with an inline dictionary to apply a variant's spelling conventions. Board
+with an inline dictionary to apply a ruleset’s spelling conventions. Board
 cells store uppercase natural tiles and lowercase assigned blanks, including
 letters like `Æ` and `æ`. A rack uses `?` for a blank and `.` for an empty slot.
 

@@ -20,13 +20,13 @@ Scrabble awards 50 points for placing all seven tiles in one turn. Wordfeud awar
 
 **Scrabble.** Play `café` as `CAFE`. The E tile can represent É even when that same tile is an ordinary E in a crossing word. Q, W, and Ü each use a blank. If one player goes out with an empty bag, the other player loses twice the value of their remaining rack. [Dansk Scrabbleforening rules](https://scrabbleforening.wordpress.com/wp-content/uploads/2024/10/scrabbleregler-161024.pdf)
 
-**Wordfeud.** Tilemaxx uses the printed alphabet for blank assignments and expects entries in their playable tile spelling. The M tile is worth 4 points in Wordfeud and 3 in Scrabble. When a player goes out, Wordfeud deducts the remaining rack’s value from the other player and adds that value to the player who went out. [Wordfeud rules and tile distributions](https://wordfeud.com/wfweb/help/)
+**Wordfeud.** Tilemaxx uses the printed alphabet for blank assignments. A shared Danish list can contain words with Q, W, or Ü for use in Scrabble. The M tile is worth 4 points in Wordfeud and 3 in Scrabble. When a player goes out, Wordfeud deducts the remaining rack’s value from the other player and adds that value to the player who went out. [Wordfeud rules and tile distributions](https://wordfeud.com/wfweb/help/)
 
 ## Dutch
 
 **IJ takes two squares in both current games.** Play `IJS` as I–J–S. Y has its own tile and spelling. Some older Dutch Scrabble sets included a single IJ tile. The I and J together score 5 points in current tournament Scrabble and 6 in Wordfeud before premiums. [Scrabblebond Nederland on older sets](https://www.scrabblebond.nl/over-wedstrijdscrabble) · [Dutch tournament rules](https://irp.cdn-website.com/d39209a7/files/uploaded/WEDSTRIJD_PUNTENSCRABBLE_REGLEMENT_3.5.pdf#page=1) · [Wordfeud Dutch tile distribution](https://wordfeud.com/wfweb/help/)
 
-**Spelling in Tilemaxx.** For Dutch Scrabble, word-list import and lookup drop accents and internal apostrophes or hyphens. For example, `reünie` becomes `REUNIE`, `auto’s` becomes `AUTOS`, and `mee-eten` becomes `MEEETEN`. For a Dutch Wordfeud import, resolve accents and punctuation into the board spelling before uploading. Both presets expand the ligature `Ĳ` to `IJ` in whole words. Type I and J separately when entering the rack or board. [Scrabblebond Nederland spelling rules](https://www.scrabblebond.nl/taalreglement)
+**Spelling in Tilemaxx.** Dutch imports through **Word lists** drop accents and internal apostrophes or hyphens. For example, `reünie` becomes `REUNIE`, `auto’s` becomes `AUTOS`, and `mee-eten` becomes `MEEETEN`. Both presets expand the ligature `Ĳ` to `IJ` in whole words. Type I and J separately when entering the rack or board. [Scrabblebond Nederland spelling rules](https://www.scrabblebond.nl/taalreglement)
 
 ## German
 
@@ -42,10 +42,10 @@ Scrabble awards 50 points for placing all seven tiles in one turn. Wordfeud awar
 
 **Tournament Scrabble.** Å, Ä, and Ö have printed tiles. Æ and Ü are separate letters that require blanks, along with Q and W. Play `allé` as `ALLE` and `müsli` as `MÜSLI` with a blank for Ü. Tournament word eligibility follows the Swedish federation’s SAOL rules and supplements. [Svenska Scrabbleförbundet rules](https://scrabbleforbundet.se/regler/)
 
-**Wordfeud Swedish All Forms and Swedish Strict** share a tile bag and scoring. Strict focuses on base forms, and All Forms includes inflections. Choose the list for the variant you’re playing. Both Tilemaxx presets accept Q and W as blanks and expect playable tile spellings in the imported list. [Wordfeud manual](https://wordfeud.com/wfweb/help/ios/) · [Wordfeud dictionaries](https://wordfeud.com/dictionaries/)
+**Wordfeud Swedish All Forms and Swedish Strict** share a tile bag and scoring. Strict focuses on base forms, and All Forms includes inflections. Choose the list for the variant you’re playing. Both Tilemaxx presets accept Q and W as blanks. [Wordfeud manual](https://wordfeud.com/wfweb/help/ios/) · [Wordfeud dictionaries](https://wordfeud.com/dictionaries/)
 
 ## Enter letters and choose a list in Tilemaxx
 
 - Enter each tile separately. On a rack, type `?` for a blank. On a board, select a square and use **Blank** or press **Space** before typing the assigned letter. The letter buttons also let you enter accented tiles or pick a blank assignment.
-- For **Rules for imported list**, choose the same Scrabble or Wordfeud variant you plan to play. Import a UTF-8 file with one playable word per line. For Danish, Norwegian, and Swedish Wordfeud, prepare the entries in their playable tile spelling before importing.
-- Set a default under **Settings → Server → Default word lists**. Use the **Word list checker** to check a spelling against the installed list for your game.
+- Choose **Language for imported list** and upload a UTF-8 file with one playable word per line. A list can be used by either board layout for that language. The active board’s alphabet determines which words can be played with its tiles.
+- Set a shared default under **Settings → Server → Default word lists**. Bokmål and Nynorsk each have their own default. For Swedish Strict or All Forms, choose the matching list in **New game** if it differs from your Swedish default. Use the **Word list checker** to check a spelling against an installed list.
