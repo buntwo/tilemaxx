@@ -60,11 +60,10 @@ export function createDefinitionScoreLookup(root: string, dataDir: string) {
   }
 
   return async (language: DefinitionLanguage, words: string[]): Promise<Pick<DefinitionLookup, "wordFrequencyZipf" | "wordFamiliarity">> => {
-    if (language === "fr") return {};
     const keys = words.map((word) => normalizeWord(word, wordListImportRules[language]));
-    if (language === "en") {
-      const lookup = await load(join(root, "public", wordFrequencyUrl("en")), (data) => {
-        const scores = decodeWordFrequencies(gunzipSync(data), "en");
+    if (language === "en" || language === "fr") {
+      const lookup = await load(join(root, "public", wordFrequencyUrl(language)), (data) => {
+        const scores = decodeWordFrequencies(gunzipSync(data), language);
         return (spellings) => spellings.map((word) => scores.get(word) ?? null);
       });
       return { wordFrequencyZipf: lookup?.(keys) };

@@ -81,9 +81,10 @@ test("the definitions API reads optional local imports by game language", async 
       "Word\tDefinition\nCAT\tA domestic feline.\n",
     );
     await importDefinitions(data);
-    assert.deepEqual(await (await get("language=fr&word=COTE")).json(), {
+    assert.deepEqual(await (await get("language=fr&word=COTE&word=QZXVYXZWQUQYZWZQUVZQYXWX")).json(), {
       available: false,
       entries: [],
+      wordFrequencyZipf: [5.5, null],
     });
     await writeFile(
       join(definitions, "fr-en.jsonl"),
@@ -101,7 +102,7 @@ test("the definitions API reads optional local imports by game language", async 
     assert.deepEqual(english.wordFrequencyZipf, [4.78, null]);
     const french = await (await get("language=fr&word=COTE&word=LUNE")).json();
     assert.equal(french.available, true);
-    assert.equal(Object.hasOwn(french, "wordFrequencyZipf"), false);
+    assert.deepEqual(french.wordFrequencyZipf, [5.5, 4.61]);
     assert.deepEqual(
       french.entries.map((entries: { spelling: string }[]) =>
         entries.map(({ spelling }) => spelling),

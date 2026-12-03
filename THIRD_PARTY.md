@@ -8,7 +8,7 @@ Bundled `public/dictionaries/wordnik.txt` is the 2021-07-29 word list from https
 
 The playing styles use the unmodified English, French, and Italian frequency assets from Robyn Speer's [wordfreq 3.1.1](https://pypi.org/project/wordfreq/3.1.1/). The data is distributed under CC BY-SA 4.0. See the [license and source attributions](public/dictionaries/WORDFREQ-NOTICE.md). The [MessagePack decoder](https://github.com/msgpack/msgpack-javascript) is ISC licensed.
 
-The definition tooltip also uses [frequency data for Danish, Dutch, German, Norwegian Bokmål, Norwegian Nynorsk, and Swedish](server/assets/definition-scores/NOTICE.md).
+The definition tooltip uses the bundled English and French Wordfreq data and [frequency data for Danish, Dutch, German, Norwegian Bokmål, Norwegian Nynorsk, and Swedish](server/assets/definition-scores/NOTICE.md).
 
 ## Linguabase
 

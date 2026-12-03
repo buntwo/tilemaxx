@@ -312,7 +312,7 @@ function DefinitionContent({
   if (!result)
     return <p className="definition-muted definition-loading">Looking up definitions…</p>;
   const lookup = result.lookup;
-  const frequencies = language === "fr" ? undefined : lookup?.wordFrequencyZipf;
+  const frequencies = lookup?.wordFrequencyZipf;
   const familiarity = language === "de" ? lookup?.wordFamiliarity : undefined;
   if (!lookup || (!lookup.available && !frequencies && !familiarity))
     return <p className="definition-muted">Definitions unavailable.</p>;
@@ -356,7 +356,7 @@ const frequencyNumber = new Intl.NumberFormat("en", { maximumSignificantDigits: 
 
 function CorpusFrequency({ language, zipf }: { language: DefinitionLanguage; zipf: number | null }) {
   if (zipf === null) {
-    return <DefinitionFrequency level={0} estimate={language === "en" ? "No wordfreq estimate" : "No frequency estimate"} />;
+    return <DefinitionFrequency level={0} estimate={language === "en" || language === "fr" ? "No wordfreq estimate" : "No frequency estimate"} />;
   }
   return <DefinitionFrequency
     level={zipf > 3 ? 3 : zipf >= 3 + Math.log10(0.3) ? 2 : 1}

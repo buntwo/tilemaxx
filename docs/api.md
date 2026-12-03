@@ -74,7 +74,7 @@ are additionally checked at runtime.
 | `GET /dictionaries/:id` · `POST /dictionaries` · `DELETE /dictionaries/:id` | Download plain text, import `{"name":"…","text":"…","language":"da"}`, or remove an unused custom word list. Import returns the dictionary with its saved word `count`. Nonzero counts include `rejected` for unsupported spellings, `outOfRange` for entries outside 2–25 letters, and `duplicates` for repeat spellings. |
 | `PUT /dictionaries/:id/language` | Change an imported list’s language with `{"language":"fr"}`. Returns the updated `dictionary` and `clearedDefaults` language keys. Saved games continue to use the list. |
 | `POST /word-check` | Check up to 100 `words` against `dictionary: {"id":"…"}` or `dictionary: {"text":"…"}`. Inline lists are transient. |
-| `GET /definitions?language=sv&word=FÅGEL` | Look up up to two `word` parameters. `en` and `fr` return installed definitions. `en`, `da`, `de`, `nb`, `nl`, `nn`, and `sv` return `wordFrequencyZipf` when the corpus is available. An installed German ratings file adds `wordFamiliarity` on its 1–7 scale. Arrays align with the requested words and use `null` for missing scores. |
+| `GET /definitions?language=fr&word=COTE` | Look up up to two `word` parameters. Returns definitions from installed sources for the game’s language. `en`, `fr`, `da`, `de`, `nb`, `nl`, `nn`, and `sv` return `wordFrequencyZipf` when the corpus is available. An installed German ratings file adds `wordFamiliarity` on its 1–7 scale. Arrays align with the requested words and use `null` for missing scores. |
 
 For retryable creation, give `POST /games/new`, `POST /games`, copy or
 rematch a unique 32-character lowercase hex `creationToken`. Reuse the same

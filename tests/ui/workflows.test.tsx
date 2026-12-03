@@ -4618,7 +4618,6 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
           { spelling: "côté", headword: "côté", glosses: ["side"] }],
         [{ spelling: "lune", headword: "lune", glosses: ["moon"] }],
       ],
-      // Older servers may still include frequency data for French.
       wordFrequencyZipf: [3, null],
     }));
   });
@@ -4668,7 +4667,12 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
   expect(tip.getByText("côté")).toBeTruthy();
   expect(tip.getByText("Down")).toBeTruthy();
   expect(tip.getByText("LUNE")).toBeTruthy();
-  expect(tip.queryByText(/per (billion|million) words|No wordfreq estimate/)).toBeNull();
+  const across = within(tip.getByText("Across").closest("section")!);
+  expect(across.getByText("Uncommon")).toBeTruthy();
+  expect(across.getByText("~1 per million words")).toBeTruthy();
+  const down = within(tip.getByText("Down").closest("section")!);
+  expect(down.getByText("Rare")).toBeTruthy();
+  expect(down.getByText("No wordfreq estimate")).toBeTruthy();
   expect(current().board[115]).toBe("e");
   expect(selectedCell()).toBeUndefined();
   expect(tile.getAttribute("data-definition-open")).toBe("true");
