@@ -662,9 +662,9 @@ export function createStore(directory: string, root: string) {
       if (language && rules && language !== wordListLanguage(languageRules[rules].language))
         throw new ApiError(422, "The word list language does not match its spelling rules.");
       const importRules = rules ?? (language ? wordListImportRules[language] : undefined);
-      const { words, rejected, examples } = parseWordList(text, importRules);
-      if (importRules && rejected)
-        throw new ApiError(422, `${rejected.toLocaleString()} unsupported word list entries. Check line${examples.length === 1 ? "" : "s"} ${examples.join(", ")} and use one playable word per line.`);
+      const { words, rejected, duplicates, examples } = parseWordList(text, importRules);
+      if (rejected && (importRules || !words.length))
+        throw new ApiError(422, `${rejected.toLocaleString()} unsupported word list ${rejected === 1 ? "entry" : "entries"}. No words were imported. Check line${examples.length === 1 ? "" : "s"} ${examples.join(", ")} and use one playable word per line.`);
       if (words.length < 1)
         throw new ApiError(422,
           "No words found. Use one playable word per line.",
@@ -680,7 +680,11 @@ export function createStore(directory: string, root: string) {
         cleanRemovedDictionary(file);
         throw error;
       }
-      return { ...dictionaries().find((d) => d.id === id)!, ...(rejected > 0 && { rejected }) };
+      return {
+        ...dictionaries().find((d) => d.id === id)!,
+        ...(rejected > 0 && { rejected }),
+        ...(duplicates > 0 && { duplicates }),
+      };
     },
     setDictionaryLanguage(id: string, language: ImportedWordListLanguage) {
       return transaction(() => {

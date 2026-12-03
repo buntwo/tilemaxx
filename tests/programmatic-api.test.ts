@@ -346,6 +346,35 @@ test("tagged uploads are scoped by language while legacy lists still work", asyn
   assert.equal(danish.rules, "scrabble-da");
 });
 
+test("dictionary uploads report filtered and duplicate entries", async (t) => {
+  const { endpoint, store } = await fixture(t);
+  const upload = (name: string, text: string, language: string) =>
+    endpoint("/dictionaries", { name, text, language });
+
+  const french = await upload("French counts", "CHAT\nchat\n123\n\nCHIEN", "fr");
+  assert.equal(french.status, 201);
+  const { id, count, rejected, duplicates } = await french.json();
+  assert.deepEqual({ count, rejected, duplicates }, { count: 2, rejected: 1, duplicates: 1 });
+  assert.equal(store.dictionaryText(id), "CHAT\nCHIEN\n");
+
+  const danish = await upload("Danish counts", "CAFÉ\nCAFE\nÅR", "da");
+  assert.equal(danish.status, 201);
+  const result = await danish.json();
+  assert.equal(result.count, 2);
+  assert.equal(result.duplicates, 1);
+  assert.equal(store.dictionaryText(result.id), "CAFE\nÅR\n");
+
+  for (const [name, text, language, message] of [
+    ["Danish rejected", "ÅR\nX-Y\n27", "da", /2 unsupported.*No words were imported.*lines 2, 3/],
+    ["French rejected", "123", "fr", /1 unsupported.*No words were imported.*line 1/],
+  ] as const) {
+    const invalid = await upload(name, text, language);
+    assert.equal(invalid.status, 422);
+    assert.match((await invalid.json()).error, message);
+    assert.ok(!store.index().dictionaries.some((dictionary) => dictionary.name === name));
+  }
+});
+
 test("changing a word list language clears incompatible defaults but preserves saved play", async (t) => {
   const { endpoint, store } = await fixture(t);
   const imported = store.importDictionary("Club words", "CAT\nACT");

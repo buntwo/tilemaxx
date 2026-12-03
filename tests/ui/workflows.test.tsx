@@ -1431,14 +1431,17 @@ test("Server settings saves shared word list defaults and handles a removed list
   expect(dialog.getByRole("button", { name: "Create game" })).toHaveProperty("disabled", true);
 });
 
-test("the word list manager uploads an explicitly selected language", async () => {
+test("the word list manager uploads an explicitly selected language and reports the result", async () => {
   const user = await start();
   const request = fetch;
   const upload = vi.fn(async (url: string, options?: RequestInit) => {
     if (url !== "/api/dictionaries" || options?.method !== "POST") return request(url, options);
     const { name, language } = JSON.parse(String(options.body));
-    return new Response(JSON.stringify({ id: "uploaded", name, language, count: 1, builtin: false }), {
-      status: 201,
+    const result = language === "da"
+      ? { error: "2 unsupported word list entries. No words were imported. Check lines 1, 2 and use one playable word per line." }
+      : { id: name, name, language, count: 1, builtin: false, ...(name === "Filtered fixture" && { rejected: 2, duplicates: 1 }) };
+    return new Response(JSON.stringify(result), {
+      status: language === "da" ? 422 : 201,
       headers: { "Content-Type": "application/json" },
     });
   });
@@ -1458,10 +1461,25 @@ test("the word list manager uploads an explicitly selected language", async () =
   Object.defineProperty(wordList, "text", { value: async () => "CHAT" });
   await user.upload(file, wordList);
   await manager.findByText("Uploaded fixture");
+  expect((await manager.findByRole("status")).textContent).toBe(
+    "Imported 1 word from Uploaded fixture. 0 rejected. 0 duplicates removed.",
+  );
   const [, requestOptions] = upload.mock.calls.find(([url]) => url === "/api/dictionaries")!;
   expect(JSON.parse(String(requestOptions?.body))).toEqual({
     name: "Uploaded fixture", text: "CHAT", language: "fr",
   });
+
+  const filtered = new File(["CHAT"], "Filtered fixture.txt", { type: "text/plain" });
+  Object.defineProperty(filtered, "text", { value: async () => "CHAT\nchat\n123\n456" });
+  await user.upload(file, filtered);
+  expect((await manager.findByRole("status")).textContent).toBe(
+    "Imported 1 word from Filtered fixture. 2 rejected. 1 duplicate removed.",
+  );
+
+  await user.selectOptions(languages, "da");
+  await user.upload(file, filtered);
+  expect((await manager.findByRole("alert")).textContent).toContain("2 unsupported word list entries. No words were imported.");
+  expect(manager.queryByRole("status")).toBeNull();
 });
 
 test("German has one default list for Scrabble and Wordfeud", async () => {

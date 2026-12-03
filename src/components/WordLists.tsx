@@ -23,6 +23,8 @@ export default function WordLists({
   const [language, setLanguage] = useState<ImportedWordListLanguage | "">("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [importSummary, setImportSummary] =
+    useState<Awaited<ReturnType<typeof store.importDictionary>>>();
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -235,24 +237,32 @@ export default function WordLists({
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (!file || !language) return;
+              setImportSummary(undefined);
               void run(async () => {
                 if (file.size > 12_000_000)
                   throw new Error(
                     "Please choose a text file smaller than 12 MB.",
                   );
-                const dictionary = await store.importDictionary(
+                const result = await store.importDictionary(
                   file.name.replace(/\.txt$/i, ""),
                   await file.text(),
                   language,
                 );
-                onNotify(
-                  `${dictionary.name} imported: ${dictionary.count.toLocaleString()} words.${dictionary.rejected ? ` Skipped ${dictionary.rejected.toLocaleString()} unsupported entries.` : ""}`,
-                );
+                setImportSummary(result);
               });
               event.target.value = "";
             }}
           />
         </label>
+        {importSummary && (
+          <p role="status">
+            Imported {importSummary.count.toLocaleString()}{" "}
+            {importSummary.count === 1 ? "word" : "words"} from {importSummary.name}.{" "}
+            {(importSummary.rejected ?? 0).toLocaleString()} rejected.{" "}
+            {(importSummary.duplicates ?? 0).toLocaleString()}{" "}
+            {importSummary.duplicates === 1 ? "duplicate" : "duplicates"} removed.
+          </p>
+        )}
         {errorNotice}
       </div>
       <p className="small muted">

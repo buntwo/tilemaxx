@@ -112,10 +112,11 @@ test("spelling conventions preserve tile identity and report unsupported lines",
     "REUNIE",
   ]);
   assert.deepEqual(
-    parseWordList("KLÆ\nCAFÉ\nmüsli\nabc-bok\nx y\n27", "scrabble-da"),
+    parseWordList("KLÆ\nCAFÉ\nmüsli\nabc-bok\nx y\n27\n\nCAFE", "scrabble-da"),
     {
       words: ["CAFE", "KLÆ", "MÜSLI"],
       rejected: 3,
+      duplicates: 1,
       examples: [4, 5, 6],
     },
   );
