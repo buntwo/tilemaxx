@@ -1,5 +1,10 @@
 import { languageRuleIds } from "../shared/language-rules";
-import { dictionaryMatchesRules, importedWordListLanguages } from "../shared/dictionaries";
+import {
+  dictionaryMatchesRules,
+  importedWordListLanguages,
+  wordListUploadLimitBytes,
+  wordListUploadLimitMB,
+} from "../shared/dictionaries";
 import express from "express";
 import compression from "compression";
 import { z } from "zod";
@@ -46,6 +51,25 @@ const checkOrigin: express.RequestHandler = (req, res, next) => {
   }
   next();
 };
+
+// Leave room for CRLF and other JSON escaping in a 25 MB text file.
+const wordListJsonLimit = 40 * 1024 * 1024;
+
+function createWordListUploadRouter(store: ReturnType<typeof createStore>) {
+  const router = express.Router();
+  router.post("/dictionaries", express.json({ limit: wordListJsonLimit }), (req, res) => {
+    const { name, text, language, rules } = z.object({
+      name: nameSchema,
+      text: z.string().min(1),
+      language: z.enum(importedWordListLanguages).optional(),
+      rules: z.enum(languageRuleIds).optional(),
+    }).parse(req.body);
+    if (Buffer.byteLength(text, "utf8") > wordListUploadLimitBytes)
+      throw new ApiError(413, `Word list files must be ${wordListUploadLimitMB} MB or less.`);
+    res.status(201).json(store.importDictionary(name, text, rules, language));
+  });
+  return router;
+}
 
 function createDataRouter(
   store: ReturnType<typeof createStore>,
@@ -308,15 +332,6 @@ function createDataRouter(
     if (gzip) res.set("Content-Encoding", "gzip");
     res.type("application/octet-stream").send(gzip ? data.compressed : Buffer.from(data.bytes));
   });
-  router.post("/dictionaries", (req, res) => {
-    const { name, text, language, rules } = z.object({
-      name: nameSchema,
-      text: z.string().max(12_000_000).min(1),
-      language: z.enum(importedWordListLanguages).optional(),
-      rules: z.enum(languageRuleIds).optional(),
-    }).parse(req.body);
-    res.status(201).json(store.importDictionary(name, text, rules, language));
-  });
   router.put("/dictionaries/:id/language", (req, res) => {
     const { language } = z.strictObject({
       language: z.enum(importedWordListLanguages),
@@ -357,6 +372,7 @@ export function createApp(
   const app = express();
   const auth = apiAuthentication(credentials);
   const vocabulary = profileVocabularySource(root, store);
+  const wordListUploads = createWordListUploadRouter(store);
   const data = createDataRouter(store, vocabulary);
   app.disable("x-powered-by");
   app.use(compression());
@@ -366,10 +382,10 @@ export function createApp(
     next();
   });
   app.get("/api/health", (_req, res) => res.json({ ok: true }));
-  app.use("/api/v1", auth.bearer, checkOrigin, createProgrammaticRouter(store, root, vocabulary), data, apiNotFound);
+  app.use("/api/v1", auth.bearer, checkOrigin, wordListUploads, createProgrammaticRouter(store, root, vocabulary), data, apiNotFound);
   app.use(auth.web);
   app.use("/api/debug", createDebugRouter(store));
-  app.use("/api", checkOrigin, data, apiNotFound);
+  app.use("/api", checkOrigin, wordListUploads, data, apiNotFound);
   app.use(
     (
       err: unknown,
@@ -398,7 +414,10 @@ export function createApp(
         "status" in err &&
         err.status === 413
       ) {
-        res.status(413).json({ error: "The file is too large (16 MB limit)." });
+        const error = "limit" in err && err.limit === wordListJsonLimit
+          ? "The word list JSON request exceeds the 40 MiB limit."
+          : "The file is too large (16 MB limit).";
+        res.status(413).json({ error });
         return;
       }
       console.error(err);

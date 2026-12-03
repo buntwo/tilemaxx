@@ -1480,6 +1480,12 @@ test("the word list manager uploads an explicitly selected language and reports 
   await user.upload(file, filtered);
   expect((await manager.findByRole("alert")).textContent).toContain("2 unsupported word list entries. No words were imported.");
   expect(manager.queryByRole("status")).toBeNull();
+
+  const tooLarge = new File(["ÅR"], "Large fixture.txt", { type: "text/plain" });
+  Object.defineProperty(tooLarge, "size", { value: 25_000_001 });
+  await user.upload(file, tooLarge);
+  expect((await manager.findByRole("alert")).textContent).toBe("Word list files must be 25 MB or less.");
+  expect(upload.mock.calls.filter(([url]) => url === "/api/dictionaries")).toHaveLength(3);
 });
 
 test("German has one default list for Scrabble and Wordfeud", async () => {

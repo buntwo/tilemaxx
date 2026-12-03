@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { BookOpen, Check, Pencil, Trash2, Upload } from "lucide-react";
 import type { Dictionary } from "../../shared/model";
-import { dictionaryWordListLanguage, importedWordListLanguages, type ImportedWordListLanguage } from "../../shared/dictionaries";
+import {
+  dictionaryWordListLanguage,
+  importedWordListLanguages,
+  wordListUploadLimitBytes,
+  wordListUploadLimitMB,
+  type ImportedWordListLanguage,
+} from "../../shared/dictionaries";
 import { wordListLanguageLabels } from "../../shared/presets";
 import { store } from "../store";
 import Modal from "./Modal";
@@ -211,7 +217,7 @@ export default function WordLists({
       <div className="import-box">
         <h3>Bring your own word list</h3>
         <p>
-          Use a UTF-8 .txt file with one playable word per line.
+          Use a UTF-8 .txt file up to {wordListUploadLimitMB} MB with one playable word per line.
         </p>
         <label>
           Language for imported list
@@ -239,9 +245,9 @@ export default function WordLists({
               if (!file || !language) return;
               setImportSummary(undefined);
               void run(async () => {
-                if (file.size > 12_000_000)
+                if (file.size > wordListUploadLimitBytes)
                   throw new Error(
-                    "Please choose a text file smaller than 12 MB.",
+                    `Word list files must be ${wordListUploadLimitMB} MB or less.`,
                   );
                 const result = await store.importDictionary(
                   file.name.replace(/\.txt$/i, ""),

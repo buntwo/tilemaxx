@@ -386,6 +386,28 @@ test("dictionary uploads report filtered and duplicate entries", async (t) => {
   }
 });
 
+test("word list uploads allow 25 MB of UTF-8 text without raising other request limits", async (t) => {
+  const { endpoint, store } = await fixture(t);
+  const word = "Å".repeat(24);
+  const text = (word + "\r\n").repeat(500_000);
+  assert.equal(Buffer.byteLength(text), 25_000_000);
+
+  const imported = await endpoint("/dictionaries", { name: "At upload limit", language: "nb", text });
+  assert.equal(imported.status, 201);
+  const { id, count } = await imported.json();
+  assert.equal(count, 1);
+  assert.equal(store.dictionaryText(id), word + "\n");
+
+  const tooLarge = await endpoint("/dictionaries", { name: "Over upload limit", language: "nb", text: text + "A" });
+  assert.equal(tooLarge.status, 413);
+  assert.match((await tooLarge.json()).error, /25 MB or less/);
+  assert.ok(!store.index().dictionaries.some(({ name }) => name === "Over upload limit"));
+
+  const unrelated = await endpoint("/profiles", { name: "Large request", text });
+  assert.equal(unrelated.status, 413);
+  assert.match((await unrelated.json()).error, /16 MB limit/);
+});
+
 test("changing a word list language clears incompatible defaults but preserves saved play", async (t) => {
   const { endpoint, store } = await fixture(t);
   const imported = store.importDictionary("Club words", "CAT\nACT");

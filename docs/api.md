@@ -119,8 +119,10 @@ and Italian games for compatibility.
 | Wordfeud | Swedish All Forms | `sv` | `wordfeud-sv` |
 | Wordfeud | Swedish Strict | `sv` | `wordfeud-sv-strict` |
 
-Each import expects a UTF-8 file with one playable word per line. An invalid
-upload reports the rejected entry count and the first affected line numbers.
+Each import expects a UTF-8 file with one playable word per line and accepts
+up to 25 MB of decoded UTF-8 text. The import endpoint allows up to 40 MiB for
+the JSON request to accommodate escaping. An invalid upload reports the rejected
+entry count and the first affected line numbers.
 Uploading a new edition gives it a new dictionary ID. If you install lists
 directly under `data/dictionaries`, name each edition `<rules>--<edition>.txt`
 and restart to register it. Give each edition a distinct filename so browser

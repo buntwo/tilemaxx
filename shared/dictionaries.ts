@@ -4,6 +4,8 @@ import { wordListLanguage, wordListLanguageAliases, type GameLanguage, type Word
 import type { DefinitionLanguage } from "./definitions";
 
 export const grammalecteDownloadName = "fr.d61940ba";
+export const wordListUploadLimitMB = 25;
+export const wordListUploadLimitBytes = wordListUploadLimitMB * 1_000_000;
 
 export function isGrammalecte(name: string) {
   return /\bgrammalecte\b/i.test(name) || name === grammalecteDownloadName;
