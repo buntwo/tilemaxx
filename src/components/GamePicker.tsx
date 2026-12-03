@@ -2,13 +2,14 @@ import {
   useEffect,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type Ref,
 } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { Check, ChevronRight, GripVertical } from "lucide-react";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
 import { gameTagsMatch } from "../../shared/game-tags";
@@ -84,7 +85,7 @@ export default function GamePicker({
   const search = useRef<HTMLInputElement>(null);
   const tagSearch = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const focusOnOpen = useRef<"search" | "option">(undefined);
+  const focusOptionOnOpen = useRef(false);
   const id = useId();
   const visibleGames = games
     .map((option, index) => ({ option, index }))
@@ -154,7 +155,7 @@ export default function GamePicker({
   const gameIds = JSON.stringify(games.map((game) => game.id));
   useEffect(cancelDrag, [gameIds]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) {
       if (focusHeadingOnClose.current) {
         focusHeadingOnClose.current = false;
@@ -162,14 +163,13 @@ export default function GamePicker({
       }
       return;
     }
-    const requested = focusOnOpen.current;
-    focusOnOpen.current = undefined;
-    if (requested === "option") {
+    if (focusOptionOnOpen.current) {
+      focusOptionOnOpen.current = false;
       const selected = list.current?.querySelector<HTMLButtonElement>(
         '[aria-checked="true"]',
       );
       (selected ?? list.current?.querySelector("button"))?.focus();
-    } else if (requested === "search" || !window.matchMedia?.("(pointer: coarse)").matches) {
+    } else {
       search.current?.focus();
     }
   }, [open]);
@@ -178,10 +178,7 @@ export default function GamePicker({
     focusSearch() {
       if (!games.length) return false;
       if (open) search.current?.focus();
-      else {
-        focusOnOpen.current = "search";
-        setOpen(true);
-      }
+      else setOpen(true);
       return true;
     },
   }));
@@ -375,14 +372,21 @@ export default function GamePicker({
             aria-haspopup="menu"
             aria-controls={open ? id : undefined}
             ref={trigger}
-            onClick={() => (open ? closePicker() : setOpen(true))}
+            onClick={() => {
+              if (open) {
+                closePicker();
+                return;
+              }
+              // Mount and focus the search field during the tap so touch keyboards can open.
+              flushSync(() => setOpen(true));
+            }}
             onKeyDown={(event) => {
               if (
                 !open &&
                 (event.key === "ArrowDown" || event.key === "ArrowUp")
               ) {
                 event.preventDefault();
-                focusOnOpen.current = "option";
+                focusOptionOnOpen.current = true;
                 setOpen(true);
               }
             }}

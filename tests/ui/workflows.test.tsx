@@ -9028,9 +9028,9 @@ test("active game options show the tracked score inline with your score first", 
   expect(untracked.querySelector(".game-picker-score")).toBeNull();
 });
 
-test("typing in the game picker filters active games by opponent name", async () => {
-  vi.stubGlobal("matchMedia", () => ({
-    matches: false,
+test("tapping the game picker focuses the opponent filter for immediate typing", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === "(pointer: coarse)",
     addEventListener() {},
     removeEventListener() {},
   }));
@@ -9047,7 +9047,7 @@ test("typing in the game picker filters active games by opponent name", async ()
     screen.getByRole<HTMLInputElement>("searchbox", {
       name: "Filter by opponent",
     });
-  await user.click(trigger);
+  await user.pointer({ keys: "[TouchA]", target: trigger });
   expect(document.activeElement).toBe(search());
   await user.keyboard("sMiTh");
   expect(options()).toHaveLength(2);
@@ -9068,6 +9068,9 @@ test("typing in the game picker filters active games by opponent name", async ()
   await user.keyboard("{ArrowDown}");
   expect(search().value).toBe("");
   expect(options()).toHaveLength(3);
+  expect(document.activeElement).toBe(
+    options().find((option) => option.getAttribute("aria-checked") === "true"),
+  );
   await user.keyboard("F");
   expect(document.activeElement).toBe(search());
   expect(options()).toHaveLength(1);
