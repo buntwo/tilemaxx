@@ -2439,7 +2439,7 @@ label + label {
   container-type: inline-size;
   --result-points: var(--result-expanded-points, 34px);
   --result-leave: 88px;
-  --result-position: 37px;
+  --result-position: 27px;
   --result-gap: 6px;
   --result-gutter: 12px;
   --result-rank-width: calc(var(--result-rank-digits, 1) * 6px);
@@ -2490,7 +2490,6 @@ label + label {
   .result-columns, .result-row, .result-slot {
     --result-points: var(--result-expanded-points, 29px);
     --result-leave: 63px;
-    --result-position: 29px;
     --result-gap: 4px;
     --result-gutter: 8px;
   }
@@ -6287,6 +6286,7 @@ label + label {
   line-height: 1;
   text-align: left;
 }
+.result-position-heading .result-column-sort { gap: 0; }
 .result-columns [data-sort-direction],
 .result-column-sort[aria-pressed="true"] { color: var(--primary); }
 @media (hover: hover) {
