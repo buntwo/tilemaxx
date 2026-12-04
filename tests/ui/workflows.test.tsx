@@ -1621,7 +1621,7 @@ test("a saved English region appears in the game header, details, and active lis
   await user.selectOptions(setup.getByLabelText("Language"), "en-GB");
   await user.click(setup.getByRole("button", { name: "Create game" }));
 
-  expect((await screen.findByText("EN-GB", { selector: ".game-heading-metadata" })).title).toBe("Test words");
+  expect((await screen.findByText("UK", { selector: ".game-heading-metadata" })).title).toBe("Test words");
   expect(remote.games[1].englishVariant).toBe("en-GB");
   const options = await openGameOptions(user);
   expect(options.getByRole("combobox", { name: "Language" })).toHaveProperty("value", "en-GB");
@@ -1638,7 +1638,7 @@ test("a saved English region appears in the game header, details, and active lis
   await user.click(reopened.getByRole("button", { name: "Close dialog" }));
   await act(() => store.flush());
   expect(remote.games[1]).toMatchObject({ englishVariant: "en-US", dictionaryId: "test" });
-  expect(screen.getByText("EN-US", { selector: ".game-heading-metadata" })).toBeTruthy();
+  expect(screen.getByText("US", { selector: ".game-heading-metadata" })).toBeTruthy();
 });
 
 test("Wordfeud uses the configured French list and allows a per-game override", async () => {
@@ -5672,15 +5672,15 @@ test("new games and copies require a connection while a saved game stays editabl
   expect(newGame.disabled).toBe(false);
 });
 
-test("the active game header shortens the CrossPlay platform name", async () => {
+test("the active game header shortens the Crossplay platform name", async () => {
   const platform = "NYT Crossplay";
   remote.games[0] = { ...remote.games[0], platform };
   remote.games.push(archiveGame({ ...game(), id: "archived-crossplay", name: "Archived match", platform }));
   const user = await start(1200);
 
   const headerMetadata = { selector: ".game-heading-metadata" };
-  expect(screen.getByText("CrossPlay · EN-US", headerMetadata).title).toBe("CrossPlay · Test words");
-  expect(cell("Switch game").getAttribute("aria-description")).toContain("CrossPlay · EN-US");
+  expect(screen.getByText("Crossplay · US", headerMetadata).title).toBe("Crossplay · Test words");
+  expect(cell("Switch game").getAttribute("aria-description")).toContain("Crossplay · US");
   await user.click(cell("Switch game"));
   expect(screen.getByRole("menuitemradio", { name: /^First game/ }).textContent).toContain(platform);
   await user.keyboard("{Escape}");
@@ -5722,12 +5722,12 @@ test("multiple games retain separate racks and word lists", async () => {
   let options = await openGameOptions(user);
   await user.selectOptions(dictionary(options), "other");
   await user.click(options.getByRole("button", { name: "Close dialog" }));
-  expect(screen.getByText("Scrabble GO · EN-US", { selector: ".game-heading-metadata" }).title).toBe("Scrabble GO · Other words");
+  expect(screen.getByText("Scrabble GO · US", { selector: ".game-heading-metadata" }).title).toBe("Scrabble GO · Other words");
   await act(() => store.flush());
   await user.click(cell("Switch game"));
   await user.click(screen.getByRole("menuitemradio", { name: /^First game/ }));
   expect(current().rack).toBe("CAT");
-  expect(screen.getByText("EN-US", { selector: ".game-heading-metadata" }).title).toBe("Test words");
+  expect(screen.getByText("US", { selector: ".game-heading-metadata" }).title).toBe("Test words");
   options = await openGameOptions(user);
   expect(dictionary(options).value).toBe("test");
   await user.click(options.getByRole("button", { name: "Close dialog" }));
@@ -6472,7 +6472,7 @@ test.each(["phone", "tablet", "desktop"])(
     const user = await start(layout === "phone" ? 360 : layout === "tablet" ? 820 : 1200);
     await waitFor(() => expect(current().revision).toBe(1));
     const heading = cell("Game options").closest("header")!;
-    expect(within(heading).getByText("Lexulous · EN-US").title).toBe("Lexulous · Test words");
+    expect(within(heading).getByText("Lexulous · US").title).toBe("Lexulous · Test words");
     expect(within(heading).getByRole("group", { name: "Tracked score" })).toBeTruthy();
     expect(heading.querySelector("time")).toBeNull();
     const board = screen.getByRole("region", { name: "Game board" });

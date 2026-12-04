@@ -995,14 +995,19 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     if (sidebarOverlay) setSidebarDrawerOpen(visible);
     else setSidebarCollapsed(!visible);
   }
+  const activeGameHeading = selectedGame?.archived === false;
   const platform = selectedGame?.platform;
-  const headingPlatform = !selectedGame?.archived && platform?.toLowerCase() === RULE_NAMES.crossplay.toLowerCase()
-    ? "CrossPlay"
+  const headingPlatform = activeGameHeading && platform?.toLowerCase() === RULE_NAMES.crossplay.toLowerCase()
+    ? "Crossplay"
     : platform;
   const headingContext = [selectedGame?.solo && "Solo", headingPlatform];
-  const headingLanguage = game
+  let headingLanguage = game
     ? gameLanguageCode(gameWordLanguage(game.template.rules), game.englishVariant)
     : gameLanguageCode(selectedGame?.language, selectedGame?.englishVariant);
+  if (activeGameHeading) {
+    if (headingLanguage === "EN-US") headingLanguage = "US";
+    else if (headingLanguage === "EN-GB") headingLanguage = "UK";
+  }
   const headingMetadata = [...headingContext, headingLanguage].filter(Boolean).join(" · ");
   const headingDictionary = data.dictionaries.find(({ id }) => id === (game ?? selectedGame)?.dictionaryId);
   const headingTitle = headingDictionary
