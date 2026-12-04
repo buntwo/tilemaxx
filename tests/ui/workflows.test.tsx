@@ -4670,6 +4670,7 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
   board[70] = "L";
   board[85] = "U";
   board[100] = "N";
+  board[150] = "Q";
   const original = game();
   remote.games[0] = {
     ...original,
@@ -4728,6 +4729,7 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
     expect(screen.queryByRole("region", { name: "Word definitions" })).toBeNull();
     touch(tile, "pointerover", { pointerType: "mouse" });
     expect(grid.querySelectorAll(".word-hover")).toHaveLength(7);
+    expect(grid.querySelectorAll(".board-word-score")).toHaveLength(2);
     expect(fireEvent.contextMenu(tile, { button: 2 })).toBe(false);
   }
 
@@ -4736,7 +4738,11 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
     : screen.getByRole("region", { name: "Word definitions" }));
   await tip.findByText("moon");
   if (!phone) touch(tile, "pointerover", { pointerType: "mouse" });
+  expect(grid.hasAttribute("data-definition-open")).toBe(true);
+  expect([...grid.querySelectorAll("[data-defined-word]")].map(tile => Number(tile.getAttribute("data-cell"))))
+    .toEqual([70, 85, 100, 112, 113, 114, 115]);
   expect(grid.querySelector(".word-hover")).toBeNull();
+  expect(grid.querySelector(".board-word-score")).toBeNull();
   expect(tip.getByText("Across")).toBeTruthy();
   expect(tip.getByText("COTE")).toBeTruthy();
   expect(tip.getByRole("link", { name: "côte" }).getAttribute("href"))
@@ -4762,14 +4768,18 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
     expect(document.activeElement).toBe(close);
     await user.click(close);
     expect(screen.queryByRole("dialog", { name: "Words at K8" })).toBeNull();
+    expect(grid.hasAttribute("data-definition-open")).toBe(false);
     expect(cell("Define")).toBeTruthy();
     expect(empty).toHaveProperty("disabled", false);
     expect(document.activeElement).not.toBe(entry());
   } else {
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("region", { name: "Word definitions" })).toBeNull();
+    expect(grid.hasAttribute("data-definition-open")).toBe(false);
+    expect(grid.querySelector("[data-defined-word], .word-hover, .board-word-score")).toBeNull();
     touch(tile, "pointerover", { pointerType: "mouse" });
     expect(grid.querySelectorAll(".word-hover")).toHaveLength(7);
+    expect(grid.querySelectorAll(".board-word-score")).toHaveLength(2);
   }
 });
 

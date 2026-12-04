@@ -458,6 +458,10 @@ export function BoardInput({
     return shown;
   }, [board, preview, definePreview]);
   const definitions = useDefinitionTooltip(lookupLanguage, definitionBoard);
+  const definitionIndex = definitions.anchor?.dataset.cell;
+  const definedWordCells = definitionIndex === undefined ? undefined : new Set(
+    boardWordsThrough(definitionBoard, n, Number(definitionIndex)).flatMap(({ cells }) => cells),
+  );
   const canDefine = !!lookupLanguage && definitionBoard.some(Boolean);
   useLayoutEffect(() => setDefining(false), [definitionBoard, phoneLayout, lookupLanguage]);
   useLayoutEffect(() => {
@@ -805,8 +809,8 @@ export function BoardInput({
         entryDirection={direction}
         pendingBlank={pendingBlank}
         uncertain={uncertain}
-        wordScores={readOnly || toggleMark || locating ? undefined : wordScores}
-        highlightHoveredWords={!definitions.anchor}
+        wordScores={readOnly || toggleMark || locating || defining || definedWordCells ? undefined : wordScores}
+        definedWordCells={definedWordCells}
         defining={defining}
         showPremiums={showPremiums}
         onDefine={lookupLanguage ? openDefinition : undefined}

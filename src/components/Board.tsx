@@ -71,7 +71,7 @@ export default function Board({
   coordinateSelection,
   overlay,
   wordScores,
-  highlightHoveredWords = true,
+  definedWordCells,
   defining = false,
   showPremiums = false,
   onDefine,
@@ -104,7 +104,7 @@ export default function Board({
   coordinateSelection?: CoordinateSelection;
   overlay?: ReactNode;
   wordScores?: (index: number) => ReturnType<typeof boardWordsAt>;
-  highlightHoveredWords?: boolean;
+  definedWordCells?: ReadonlySet<number>;
   defining?: boolean;
   showPremiums?: boolean;
   onDefine?: (tile: HTMLButtonElement, index: number) => boolean;
@@ -136,6 +136,9 @@ export default function Board({
     if (previewTiles?.length) reveal?.(previewTiles.map(({ index }) => index));
     else if (selected != null) reveal?.([selected]);
   }, [previewTiles, selected, reveal]);
+  useLayoutEffect(() => {
+    if (!wordScores) setHoveredTile(null);
+  }, [wordScores]);
 
   useEffect(() => () => clearTimeout(holdTimer.current), [board, canHoldTile]);
   function cancelPress(pointerId?: number) {
@@ -148,7 +151,7 @@ export default function Board({
     () => (hoveredTile === null ? undefined : wordScores?.(hoveredTile)),
     [hoveredTile, wordScores],
   );
-  const wordTiles = new Set(highlightHoveredWords ? words?.flatMap(({ cells }) => cells) : undefined);
+  const wordTiles = new Set(words?.flatMap(({ cells }) => cells));
   const n = template.size,
     placed = new Map(preview?.tiles.map((t) => [t.index, t.letter]) || []);
   const columns = Array.from({ length: n }, (_, column) => (
@@ -180,6 +183,7 @@ export default function Board({
         data-entry-indicator={(selected === i && !!entryDirection) || undefined}
         data-draft-tile={draft || undefined}
         data-missing-rack={!!missing || undefined}
+        data-defined-word={definedWordCells?.has(i) || undefined}
         data-revealed-premium={revealedPremium || undefined}
         disabled={disabled || (defining && !board[i])}
         tabIndex={compact && !overlay ? -1 : undefined}
@@ -351,6 +355,7 @@ export default function Board({
         aria-label={`${template.name} board`}
         data-preview-player={placed.size ? previewPlayer : undefined}
         data-defining={defining || undefined}
+        data-definition-open={!!definedWordCells || undefined}
         data-show-premiums={showPremiums || undefined}
         onPointerOver={
           wordScores &&
