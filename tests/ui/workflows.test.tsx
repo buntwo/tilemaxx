@@ -4694,12 +4694,12 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
   vi.stubGlobal("fetch", fetchDefinitions);
   const user = await start(phone ? 390 : 1200);
   const tile = await screen.findByRole("button", { name: "K8: E blank" });
+  const grid = tile.closest(".board-grid")!;
   const empty = cell("B1: empty");
   expect(screen.queryByRole("button", { name: /^Blank tile:/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "Erase selected tile" })).toBeNull();
   if (method !== "desktop right-click") {
     const define = cell("Define");
-    const grid = tile.closest(".board-grid");
     expect(define).toHaveProperty("disabled", false);
     expect(selectedCell()).toBeUndefined();
     if (phone) {
@@ -4726,6 +4726,8 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
     expect(fireEvent.contextMenu(empty, { button: 2 })).toBe(true);
     touch(tile, "contextmenu", { button: 2 });
     expect(screen.queryByRole("region", { name: "Word definitions" })).toBeNull();
+    touch(tile, "pointerover", { pointerType: "mouse" });
+    expect(grid.querySelectorAll(".word-hover")).toHaveLength(7);
     expect(fireEvent.contextMenu(tile, { button: 2 })).toBe(false);
   }
 
@@ -4733,6 +4735,8 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
     ? screen.getByRole("dialog", { name: "Words at K8" })
     : screen.getByRole("region", { name: "Word definitions" }));
   await tip.findByText("moon");
+  if (!phone) touch(tile, "pointerover", { pointerType: "mouse" });
+  expect(grid.querySelector(".word-hover")).toBeNull();
   expect(tip.getByText("Across")).toBeTruthy();
   expect(tip.getByText("COTE")).toBeTruthy();
   expect(tip.getByRole("link", { name: "côte" }).getAttribute("href"))
@@ -4764,6 +4768,8 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
   } else {
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("region", { name: "Word definitions" })).toBeNull();
+    touch(tile, "pointerover", { pointerType: "mouse" });
+    expect(grid.querySelectorAll(".word-hover")).toHaveLength(7);
   }
 });
 

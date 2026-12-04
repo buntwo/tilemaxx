@@ -71,6 +71,7 @@ export default function Board({
   coordinateSelection,
   overlay,
   wordScores,
+  highlightHoveredWords = true,
   defining = false,
   showPremiums = false,
   onDefine,
@@ -103,6 +104,7 @@ export default function Board({
   coordinateSelection?: CoordinateSelection;
   overlay?: ReactNode;
   wordScores?: (index: number) => ReturnType<typeof boardWordsAt>;
+  highlightHoveredWords?: boolean;
   defining?: boolean;
   showPremiums?: boolean;
   onDefine?: (tile: HTMLButtonElement, index: number) => boolean;
@@ -146,7 +148,7 @@ export default function Board({
     () => (hoveredTile === null ? undefined : wordScores?.(hoveredTile)),
     [hoveredTile, wordScores],
   );
-  const wordTiles = new Set(words?.flatMap(({ cells }) => cells));
+  const wordTiles = new Set(highlightHoveredWords ? words?.flatMap(({ cells }) => cells) : undefined);
   const n = template.size,
     placed = new Map(preview?.tiles.map((t) => [t.index, t.letter]) || []);
   const columns = Array.from({ length: n }, (_, column) => (

@@ -806,6 +806,7 @@ export function BoardInput({
         pendingBlank={pendingBlank}
         uncertain={uncertain}
         wordScores={readOnly || toggleMark || locating ? undefined : wordScores}
+        highlightHoveredWords={!definitions.anchor}
         defining={defining}
         showPremiums={showPremiums}
         onDefine={lookupLanguage ? openDefinition : undefined}
