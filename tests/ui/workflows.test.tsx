@@ -5680,26 +5680,32 @@ test("new games and copies require a connection while a saved game stays editabl
   expect(newGame.disabled).toBe(false);
 });
 
-test("the active game header shortens the Crossplay platform name", async () => {
+test("active and archived headers shorten Crossplay and English region labels", async () => {
   const platform = "NYT Crossplay";
   remote.games[0] = { ...remote.games[0], platform };
-  remote.games.push(archiveGame({ ...game(), id: "archived-crossplay", name: "Archived match", platform }));
+  remote.games.push(
+    { ...game(), id: "uk-crossplay", name: "UK match", platform, englishVariant: "en-GB" },
+    archiveGame({ ...game(), id: "archived-crossplay", name: "Archived match", platform, englishVariant: "en-GB" }),
+  );
   const user = await start(1200);
 
   const headerMetadata = { selector: ".game-heading-metadata" };
   expect(screen.getByText("Crossplay · US", headerMetadata).title).toBe("Crossplay · Test words");
   expect(cell("Switch game").getAttribute("aria-description")).toContain("Crossplay · US");
   await user.click(cell("Switch game"));
-  expect(screen.getByRole("menuitemradio", { name: /^First game/ }).textContent).toContain(platform);
+  const pickerMetadata = (name: RegExp) => screen.getByRole("menuitemradio", { name })
+    .querySelector(".game-picker-metadata > small")?.textContent;
+  expect(pickerMetadata(/^First game/)).toBe(`${platform} · US`);
+  expect(pickerMetadata(/^UK match/)).toBe(`${platform} · UK`);
   await user.keyboard("{Escape}");
 
   await user.click(navLink("Active games list"));
-  expect(screen.getByRole("button", { name: /^First game/ }).textContent).toContain(platform);
+  expect(screen.getByRole("button", { name: /^First game/ }).textContent).toContain(`${platform} · EN-US`);
   await user.click(navLink("Archived games"));
   const archived = screen.getByRole("button", { name: /^Archived match/ });
-  expect(archived.textContent).toContain(platform);
+  expect(archived.textContent).toContain(`${platform} · EN-GB`);
   await user.click(archived);
-  expect((await screen.findByText(`${platform} · EN-US`, headerMetadata)).title).toBe(`${platform} · Test words`);
+  expect((await screen.findByText("Crossplay · UK", headerMetadata)).title).toBe("Crossplay · Test words");
 });
 
 test("multiple games retain separate racks and word lists", async () => {
@@ -6236,7 +6242,7 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
     archived().getByRole("button", { name: /Sam.*Club night.*2026/ }),
   );
   expect(screen.getByRole("heading", { name: "Sam" })).toBeTruthy();
-  expect(screen.getByText("Club night · EN-US", { selector: ".game-heading-metadata" }).title).toBe("Club night · Test words");
+  expect(screen.getByText("Club night · US", { selector: ".game-heading-metadata" }).title).toBe("Club night · Test words");
   expect(screen.queryByRole("button", { name: "Switch game" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Back to archived games" })).toBeNull();
   expect(navLink("Archived games").getAttribute("aria-current")).toBe("page");
@@ -6319,7 +6325,7 @@ test("game tags can be edited and filtered in the active and archived game lists
   await user.type(activeFilter, "prac");
   const activeGames = within(screen.getByRole("menu", { name: "Active games" }));
   const activeGame = activeGames.getByRole("menuitemradio", { name: /First game/ });
-  expect(activeGame.querySelector(".game-picker-metadata > small")?.textContent).toBe("Scrabble GO");
+  expect(activeGame.querySelector(".game-picker-metadata > small")?.textContent).toBe("Scrabble GO · US");
   expect(activeGame.querySelector("time")).toBeNull();
   expect(activeGame.textContent).not.toContain("Date not set");
   expect([...activeGame.querySelectorAll(".game-picker-metadata .game-tags-compact > .game-tag")].map((badge) => badge.textContent))

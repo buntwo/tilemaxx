@@ -3,7 +3,7 @@ import { useId, useState, type ReactNode } from "react";
 import { History, Info } from "lucide-react";
 import { opponentNameMatches } from "../../shared/game-index";
 import { defaultEnglishVariant, englishVariants, gameWordLanguage, localDate, MAX_GAME_NOTES, type Dictionary, type EnglishVariant, type Game, type GameScoring, type Player } from "../../shared/model";
-import { gameLanguageCode } from "../../shared/presets";
+import { gameLanguageCode, type GameLanguage } from "../../shared/presets";
 import { gamePlatforms } from "../premium-palettes";
 import SuggestionInput from "./SuggestionInput";
 
@@ -18,6 +18,13 @@ export function IncompleteMoveHistoryIcon() {
       <History size={14} aria-hidden="true" />
     </span>
   );
+}
+
+export function shortGameLanguageCode(language: GameLanguage | undefined, englishVariant?: EnglishVariant) {
+  const code = gameLanguageCode(language, englishVariant);
+  if (code === "EN-US") return "US";
+  if (code === "EN-GB") return "UK";
+  return code;
 }
 
 const gameDateFormat = new Intl.DateTimeFormat(undefined, {

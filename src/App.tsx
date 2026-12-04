@@ -84,7 +84,6 @@ import WorkspaceSettings, {
   useWorkspacePreferences,
 } from "./components/WorkspaceSettings";
 import { builtInWordListDefaults } from "../shared/dictionaries";
-import { gameLanguageCode } from "../shared/presets";
 import { browserConcurrency, computeWorkerLimit } from "./compute-workers";
 import { ComputeWorkerLimit } from "./components/ComputeWorkerLimit";
 import Results from "./components/Results";
@@ -95,6 +94,7 @@ import {
   GameDetailFields,
   IncompleteMoveHistoryIcon,
   readGameDetails,
+  shortGameLanguageCode,
 } from "./components/GameDetails";
 import GameList from "./components/GameList";
 import ArchiveStats from "./components/ArchiveStats";
@@ -995,19 +995,14 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     if (sidebarOverlay) setSidebarDrawerOpen(visible);
     else setSidebarCollapsed(!visible);
   }
-  const activeGameHeading = selectedGame?.archived === false;
   const platform = selectedGame?.platform;
-  const headingPlatform = activeGameHeading && platform?.toLowerCase() === RULE_NAMES.crossplay.toLowerCase()
+  const headingPlatform = platform?.toLowerCase() === RULE_NAMES.crossplay.toLowerCase()
     ? "Crossplay"
     : platform;
   const headingContext = [selectedGame?.solo && "Solo", headingPlatform];
-  let headingLanguage = game
-    ? gameLanguageCode(gameWordLanguage(game.template.rules), game.englishVariant)
-    : gameLanguageCode(selectedGame?.language, selectedGame?.englishVariant);
-  if (activeGameHeading) {
-    if (headingLanguage === "EN-US") headingLanguage = "US";
-    else if (headingLanguage === "EN-GB") headingLanguage = "UK";
-  }
+  const headingLanguage = game
+    ? shortGameLanguageCode(gameWordLanguage(game.template.rules), game.englishVariant)
+    : shortGameLanguageCode(selectedGame?.language, selectedGame?.englishVariant);
   const headingMetadata = [...headingContext, headingLanguage].filter(Boolean).join(" · ");
   const headingDictionary = data.dictionaries.find(({ id }) => id === (game ?? selectedGame)?.dictionaryId);
   const headingTitle = headingDictionary
