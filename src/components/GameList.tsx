@@ -135,7 +135,7 @@ export default function GameList({
     : total;
 
   return (
-    <section className="game-list-view" aria-labelledby="game-list-heading">
+    <section className="game-list-view" data-archived={archived || undefined} aria-labelledby="game-list-heading">
       <div className="workspace-heading">
         <div className="game-list-title">
           {headerControl}

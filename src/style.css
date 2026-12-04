@@ -4318,6 +4318,9 @@ label + label {
   grid-row: 1;
   margin-inline-start: auto;
 }
+.game-list-view[data-archived] .game-title-score:is([data-outcome="win"], [data-outcome="loss"]) .game-score-delta {
+  color: light-dark(var(--text), #fff);
+}
 .game-list-move {
   flex: none;
   color: var(--muted);
