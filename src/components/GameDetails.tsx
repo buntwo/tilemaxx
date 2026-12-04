@@ -27,6 +27,11 @@ const gameDateFormat = new Intl.DateTimeFormat(undefined, {
 });
 const gameTimeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 
+function matchingStartTime(startedOn?: string, startedAt?: string | null) {
+  // A game entered later can have a play date before its creation timestamp.
+  return startedAt && localDate(new Date(startedAt)) === startedOn ? startedAt : undefined;
+}
+
 function GameDate({ date, timestamp, prefix }: {
   date?: string;
   timestamp?: string | null;
@@ -46,12 +51,14 @@ function GameDate({ date, timestamp, prefix }: {
 
 export function GameMetadata({
   game,
+  startedAt,
   endedOn,
   endedAt,
   languageCode,
   wordList,
 }: {
   game: Pick<Game, "platform" | "startedOn">;
+  startedAt?: string | null;
   endedOn?: string;
   endedAt?: string | null;
   languageCode?: string;
@@ -64,7 +71,7 @@ export function GameMetadata({
       {wordListLabel && <>{wordListLabel} · </>}
       <GameDate
         date={endedOn ?? game.startedOn}
-        timestamp={endedAt}
+        timestamp={endedAt ?? (endedOn ? undefined : matchingStartTime(game.startedOn, startedAt))}
         prefix={endedOn || endedAt ? "Ended " : undefined}
       />
     </>
@@ -117,10 +124,7 @@ export function GameOptionDetails({
   const firstPlayerId = useId();
   const languageId = useId();
   const language = gameWordLanguage(game.template.rules);
-  // A game entered later can have a play date before its creation timestamp.
-  const startTime = startedAt && localDate(new Date(startedAt)) === startedOn
-    ? startedAt
-    : undefined;
+  const startTime = matchingStartTime(startedOn, startedAt);
   return (
     <>
       <dl className="game-option-details">

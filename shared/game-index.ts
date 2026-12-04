@@ -53,6 +53,7 @@ export type GameSummary = Pick<
   | "englishVariant"
 > & {
   dictionaryId?: Game["dictionaryId"];
+  startedAt?: string | null;
   endedOn?: string;
   endedAt?: string | null;
   lastMoveAt?: string | null;
@@ -65,6 +66,7 @@ export type GameSummary = Pick<
   score: GameScoreSummary | null;
   turnStatus?: "you" | "opponent" | "finished" | "solo" | "unknown";
   moveNumber?: number | null;
+  completedMoves?: number | null;
 };
 
 export type GameIndex = Omit<AppState, "games"> & { games: GameSummary[] };
@@ -200,18 +202,20 @@ export function summarizeGame(game: Game): GameSummary {
     ...(game.tags?.length && { tags: game.tags }),
     ...(startedOn !== undefined && { startedOn }),
     ...(endedOn !== undefined && { endedOn }),
+    endedAt: end?.endedAt ?? null,
     archived,
     revision,
     language: gameWordLanguage(template.rules),
     ...(archived && {
-      endedAt: end?.endedAt ?? null,
       archiveSortTime: Number.isFinite(archiveSortTime) ? archiveSortTime : null,
       archiveStats: summarizeArchivedStats(archivePosition, fullMoveHistory),
       archiveMoves: { count: history.length, complete: completeMoveCount },
     }),
     ...(!archived && {
+      startedAt: game.startedAt ?? null,
       turnStatus: end ? "finished" : game.solo ? "solo" : nextPlayerToMove(game) ?? "unknown",
       moveNumber,
+      completedMoves: completeMoveCount ? history.length : null,
       // Date-only legacy records do not have enough precision for elapsed hours.
       lastMoveAt: lastMoveAt?.includes("T") && Number.isFinite(Date.parse(lastMoveAt))
         ? lastMoveAt

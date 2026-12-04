@@ -5565,19 +5565,23 @@ test("solo games show their playing styles and load each sampled utility breakdo
   expect(screen.queryByRole("region", { name: /^Highest-scoring continuation after/ })).toBeNull();
 });
 
-test("game options show the saved start time and keep an edited start date", async () => {
+test("active game details and the list show the saved start time and keep an edited start date", async () => {
   const started = new Date(2026, 5, 5, 9, 30);
   const startedAt = started.toISOString();
   Object.assign(remote.games[0], { revision: 1, startedOn: localDate(started), startedAt });
   const user = await start();
   await waitFor(() => expect(current().startedAt).toBe(startedAt));
+  const listDate = () => screen.getByRole("button", { name: /^First game/ }).querySelector<HTMLTimeElement>("small time");
+  const dateAndTime = `Jun 5, 2026 ${started.toLocaleTimeString(undefined, { timeStyle: "short" })}`;
+  await user.click(navLink("Active games list"));
+  expect(listDate()?.dateTime).toBe(startedAt);
+  expect(listDate()?.textContent).toBe(dateAndTime);
+  await user.click(screen.getByRole("button", { name: /^First game/ }));
   let options = await openGameOptions(user);
   const timestamp = (label: string) => options.getByText(label, { selector: "dt" })
     .nextElementSibling?.querySelector("time");
   expect(timestamp("Started")?.getAttribute("datetime")).toBe(startedAt);
-  expect(timestamp("Started")?.textContent).toBe(
-    `Jun 5, 2026 ${started.toLocaleTimeString(undefined, { timeStyle: "short" })}`,
-  );
+  expect(timestamp("Started")?.textContent).toBe(dateAndTime);
   expect(options.queryByText("Ended", { selector: "dt" })).toBeNull();
   expect(options.queryByText("Added", { selector: "dt" })).toBeNull();
 
@@ -5588,6 +5592,10 @@ test("game options show the saved start time and keep an edited start date", asy
   options = await openGameOptions(user);
   expect(timestamp("Started")?.getAttribute("datetime")).toBe("2026-06-01");
   expect(timestamp("Added")?.getAttribute("datetime")).toBe(startedAt);
+  await user.click(options.getByRole("button", { name: "Close dialog" }));
+  await user.click(navLink("Active games list"));
+  expect(listDate()?.dateTime).toBe("2026-06-01");
+  expect(listDate()?.textContent).toBe("Jun 1, 2026");
 });
 
 test("starting another game from an archive copies settings onto a fresh board", async () => {
@@ -5823,7 +5831,7 @@ test("archive rows show saved tracked scores and outcome colors from summaries",
   expect(board().queryByRole("heading", { name: "You lose" })).toBeNull();
 });
 
-test("only Active games show colored elapsed time badges under the move number", async () => {
+test("only Active games show colored elapsed time badges under the move count", async () => {
   const now = Date.now();
   const timestamp = (hoursAgo: number) => new Date(now - hoursAgo * 3_600_000).toISOString();
   const cases = [
@@ -5856,7 +5864,7 @@ test("only Active games show colored elapsed time badges under the move number",
     const count = row.querySelector(".game-list-move");
     const age = count?.querySelector(".game-list-move-age");
     if (partial) expect(count?.firstChild).toBe(age);
-    else expect(count?.firstChild?.textContent).toBe(at ? "Move 2" : "Move 1");
+    else expect(count?.firstChild?.textContent).toBe(at ? "1 move" : "0 moves");
     expect(age?.textContent ?? null).toBe(text);
     if (text) {
       expect(age?.getAttribute("datetime")).toBe(at);
@@ -6121,9 +6129,10 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   await user.keyboard("{ArrowDown}");
   const menu = screen.getByRole("menu", { name: "Active games" });
   const option = within(menu).getByRole("menuitemradio", {
-    name: /First game.*2026/,
+    name: /^First game/,
   });
   expect(document.activeElement).toBe(option);
+  expect(option.querySelector("time")).toBeNull();
   const pickerPreview = option.querySelector(".board-thumbnail")!;
   expect(pickerPreview.querySelector('[fill="var(--tw)"]')).toBeTruthy();
   expect(pickerPreview.querySelector(".thumbnail-played")).toBeNull();
@@ -6278,7 +6287,9 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
 });
 
 test("game tags can be edited and filtered in the active and archived game lists", async () => {
+  remote.games[0] = { ...game(), revision: 1, platform: "Scrabble GO", startedOn: "2026-06-05" };
   const user = await start();
+  await waitFor(() => expect(current().platform).toBe("Scrabble GO"));
   const pass = recordBoardlessTurn(game(), "opponent", { kind: "pass" });
   const exchange = recordBoardlessTurn({ ...pass, rack: "CAT" }, "you", { kind: "exchange", slots: [0] });
   const partialBoard = emptyBoard(15);
@@ -6308,7 +6319,10 @@ test("game tags can be edited and filtered in the active and archived game lists
   await user.type(activeFilter, "prac");
   const activeGames = within(screen.getByRole("menu", { name: "Active games" }));
   const activeGame = activeGames.getByRole("menuitemradio", { name: /First game/ });
-  expect([...activeGame.querySelectorAll(".game-tags-compact > .game-tag")].map((badge) => badge.textContent))
+  expect(activeGame.querySelector(".game-picker-metadata > small")?.textContent).toBe("Scrabble GO");
+  expect(activeGame.querySelector("time")).toBeNull();
+  expect(activeGame.textContent).not.toContain("Date not set");
+  expect([...activeGame.querySelectorAll(".game-picker-metadata .game-tags-compact > .game-tag")].map((badge) => badge.textContent))
     .toEqual(["Club Night", "Practice"]);
   expect(activeGames.queryByRole("menuitemradio", { name: /Other live game/ })).toBeNull();
   expect(activeGames.queryByRole("menuitem", { name: /Reorder/ })).toBeNull();
@@ -6368,12 +6382,13 @@ test("the Active games sidebar links open the board and the active list separate
   const pat = { ...game(), id: "your-turn", name: "Pat", rack: "CAT", tags: ["Club Night", "Practice"] };
   const exchange = recordBoardlessTurn(pat, "you", { kind: "exchange", slots: [0] });
   const pass = recordBoardlessTurn(game(), "you", { kind: "pass" });
+  const endedAt = new Date(2026, 10, 29, 13, 45).toISOString();
   remote.games.push(
     recordBoardlessTurn(exchange, "opponent", { kind: "pass" }),
     { ...game(), id: "solo", name: "Solo practice", solo: true },
     {
       ...pass, id: "finished", name: "Finished match",
-      scoring: { ...pass.scoring!, end: { manual: true, endedOn: "2026-11-29" } },
+      scoring: { ...pass.scoring!, end: { manual: true, endedOn: "2026-11-29", endedAt } },
     },
     { ...game(), id: "archived", name: "Archived match", archived: true },
   );
@@ -6391,12 +6406,14 @@ test("the Active games sidebar links open the board and the active list separate
   const nameLine = within(firstGame).getByText("First game").closest(".game-picker-name-line")!;
   expect(within(nameLine as HTMLElement).getByText("Opponent’s turn")).toBeTruthy();
   expect(nameLine.nextElementSibling?.textContent).not.toMatch(/^\s*·|Opponent’s turn/);
-  const firstMoveNumber = within(firstGame).getByText("Move 1");
-  expect(firstMoveNumber.nextElementSibling?.classList.contains("game-title-score")).toBe(true);
+  const firstMoveCount = within(firstGame).getByText("0 moves");
+  expect(firstMoveCount.nextElementSibling?.classList.contains("game-title-score")).toBe(true);
   expect(firstGame.querySelector(".lucide-arrow-right")).toBeNull();
   expect(list().getByText("Solo game", { exact: true })).toBeTruthy();
   expect(list().getByText("Finished", { exact: true })).toBeTruthy();
-  expect(list().getByText("Final move 1", { exact: true })).toBeTruthy();
+  const finished = list().getByRole("button", { name: /^Finished match/ });
+  expect(within(finished).getByText("1 move", { exact: true })).toBeTruthy();
+  expect(finished.querySelector<HTMLTimeElement>("small time")?.dateTime).toBe(endedAt);
   expect(list().queryByRole("button", { name: /^Edit game/ })).toBeNull();
   expect(list().queryByRole("button", { name: /^Archived match/ })).toBeNull();
   await user.selectOptions(list().getByLabelText("Sort by"), "turn");
@@ -6409,7 +6426,7 @@ test("the Active games sidebar links open the board and the active list separate
   expect(new URLSearchParams(location.search).get("tag")).toBeNull();
 
   expect(list().getByText("Your turn")).toBeTruthy();
-  expect(list().getByText("Move 3", { exact: true })).toBeTruthy();
+  expect(list().getByText("2 moves", { exact: true })).toBeTruthy();
   await user.click(list().getByRole("button", { name: /^Pat/ }));
   await screen.findByRole("heading", { name: "Pat" });
   window.history.back();

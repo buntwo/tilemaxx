@@ -14,7 +14,7 @@ import { Check, ChevronRight, GripVertical } from "lucide-react";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
 import { gameTagsMatch } from "../../shared/game-tags";
 
-import { IncompleteMoveHistoryIcon, GameMetadata } from "./GameDetails";
+import { IncompleteMoveHistoryIcon } from "./GameDetails";
 import { describeGameScore } from "./GameScoreBadge";
 import GameTagInput from "./GameTagInput";
 import GameTagBadges from "./GameTagBadges";
@@ -49,10 +49,12 @@ function GamePickerLabel({
             </span>
           )}
         </span>
-        <small>
-          <GameMetadata game={game} />
-        </small>
-        <GameTagBadges tags={game.tags} compact />
+        {(game.platform || !!game.tags?.length) && (
+          <span className="game-picker-metadata">
+            {game.platform && <small title={game.platform}>{game.platform}</small>}
+            <GameTagBadges tags={game.tags} compact />
+          </span>
+        )}
       </span>
       {selected && <Check size={16} aria-hidden="true" />}
     </>

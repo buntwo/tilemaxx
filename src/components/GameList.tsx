@@ -26,14 +26,21 @@ const turnLabels: Record<NonNullable<GameSummary["turnStatus"]>, string> = {
 };
 
 function describeGameMoves(game: GameSummary) {
-  if (!game.archived) {
-    if (game.moveNumber == null) return;
-    return `${game.turnStatus === "finished" ? "Final move" : "Move"} ${game.moveNumber}`;
+  if (game.archived) {
+    const moves = game.archiveMoves;
+    if (!moves || (!moves.complete && !moves.count)) return "Moves unknown";
+    return formatMoveCount(moves.count, moves.complete);
   }
-  const moves = game.archiveMoves;
-  if (!moves || (!moves.complete && !moves.count)) return "Moves unknown";
-  const noun = moves.count === 1 ? "move" : "moves";
-  return `${moves.count.toLocaleString()} ${moves.complete ? noun : `recorded ${noun}`}`;
+  // Older cached summaries expose the next move number during play.
+  const completed = game.completedMoves === undefined && game.moveNumber != null
+    ? game.moveNumber - (game.turnStatus === "finished" ? 0 : 1)
+    : game.completedMoves;
+  return completed == null ? undefined : formatMoveCount(completed);
+}
+
+function formatMoveCount(count: number, complete = true) {
+  const noun = count === 1 ? "move" : "moves";
+  return `${count.toLocaleString()} ${complete ? noun : `recorded ${noun}`}`;
 }
 
 function lastMoveSortTime(game: GameSummary) {
@@ -187,7 +194,7 @@ export default function GameList({
               </label>
             </div>
             {results.length ? (
-              <ul className="game-list-rows" data-active={!archived || undefined}>
+              <ul className="game-list-rows">
                 {results.map((game) => {
                   const dictionary = game.dictionaryId ? dictionariesById.get(game.dictionaryId) : undefined;
                   const language = game.language ?? (dictionary && dictionaryWordListLanguage(dictionary));
@@ -221,6 +228,7 @@ export default function GameList({
                           <small>
                             <GameMetadata
                               game={game}
+                              startedAt={game.startedAt}
                               endedOn={game.endedOn}
                               endedAt={game.endedAt}
                               languageCode={gameLanguageCode(language, game.englishVariant)}
