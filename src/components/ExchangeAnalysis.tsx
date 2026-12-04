@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight } from "lucide-react";
 import type { Game } from "../../shared/model";
 import { minimumExchangeBag, type ExchangeResult } from "../../shared/exchange";
 import { splitRack } from "../../shared/rack-entry";
@@ -46,6 +46,7 @@ export default function ExchangeAnalysis({
   bingoEstimate,
   onResult,
   onBack,
+  onReview,
 }: {
   game: Game;
   slots: number[];
@@ -56,6 +57,7 @@ export default function ExchangeAnalysis({
   bingoEstimate?: ExchangeBingoEstimate;
   onResult: (result: ExchangeResult) => void;
   onBack?: () => void;
+  onReview?: (slots: number[]) => void;
 }) {
   const { total, excess } = unseenTiles(game, game.template);
   const bag = bagSize ?? Math.max(0, total - game.template.rackSize);
@@ -145,6 +147,14 @@ export default function ExchangeAnalysis({
             {result ? "Run again" : "Run simulation"}
           </button>
         )}
+        <button
+          type="button"
+          className="button secondary"
+          disabled={!onReview}
+          onClick={() => onReview?.(slots)}
+        >
+          <ArrowLeftRight size={13} aria-hidden="true" /> Review exchange
+        </button>
       </div>
       {progress && (
         <p role="status">

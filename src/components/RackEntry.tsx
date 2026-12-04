@@ -78,6 +78,7 @@ export default function RackEntry({
   replayRackLayout,
   drawShelf,
   recordingExchange,
+  onReviewExchange,
 }: {
   ref?: Ref<RackEntryHandle>;
   game: Game;
@@ -101,6 +102,7 @@ export default function RackEntry({
   replayRackLayout?: ReplayRackLayout;
   drawShelf?: boolean;
   recordingExchange?: RackExchangeEntry;
+  onReviewExchange?: (slots: number[]) => void;
 }) {
   const [cursor, setCursor] = useState(game.rack.length);
   const [focused, setFocused] = useState(false);
@@ -739,6 +741,7 @@ export default function RackEntry({
             disabled={!recordingExchange.slots.length}
             onClick={() => {
               setExchangeMarks({});
+              setOptimalOpen(undefined);
               setSimulation(undefined);
               recordingExchange.confirm();
             }}
@@ -777,6 +780,7 @@ export default function RackEntry({
           bag={bagCount}
           scorelessTurns={exchangeScorelessTurns}
           restoredResult={optimalOpen.result}
+          onReview={onReviewExchange}
           onClose={() => {
             setOptimalOpen(undefined);
             const control = phoneLayout ? tools.current?.querySelector("summary") : optimalButton.current;
@@ -805,6 +809,7 @@ export default function RackEntry({
           bagAssumed={!bagConfirmed}
           cachedResult={exchangeResults?.get(exchangeKey)}
           bingoEstimate={activeSimulation.bingoEstimate}
+          onReview={flyingRack ? undefined : onReviewExchange}
           onResult={cacheExchangeResult}
           onBack={
             activeSimulation.optimalResult

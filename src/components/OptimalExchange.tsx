@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Play } from "lucide-react";
+import { ArrowLeftRight, Play } from "lucide-react";
 import { minimumExchangeBag } from "../../shared/exchange";
 import { minimumBingoTiles, type Game } from "../../shared/model";
 import {
@@ -21,6 +21,7 @@ export default function OptimalExchange({
   restoredResult,
   onClose,
   onUse,
+  onReview,
 }: {
   game: Game;
   bag: number;
@@ -31,6 +32,7 @@ export default function OptimalExchange({
     swap: OptimalExchangeResult["bestSwaps"][number],
     result: OptimalExchangeResult,
   ) => void;
+  onReview?: (slots: number[]) => void;
 }) {
   const { rack, board, template, excludedRackSlots, dictionaryId } = game;
   const { available, held } = splitRack(game);
@@ -100,7 +102,7 @@ export default function OptimalExchange({
                 <th scope="col">Swap</th>
                 <th scope="col">Leave</th>
                 <th scope="col">Bingo chance</th>
-                <th scope="col" aria-label="Simulate swap" />
+                <th scope="col" aria-label="Swap actions" />
               </tr>
             </thead>
             <tbody>
@@ -118,6 +120,7 @@ export default function OptimalExchange({
               </tr>
               {result.bestSwaps.map((option, index) => {
                 const tiles = option.slots.map((slot) => rack[slot]);
+                const tileNames = tiles.map((tile) => (tile === "?" ? "blank" : tile)).join(", ");
                 const { available: leave } = splitRack({
                   rack,
                   excludedRackSlots: [
@@ -157,16 +160,25 @@ export default function OptimalExchange({
                       {option.close && <small>Close estimate</small>}
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="text-button optimal-exchange-simulate"
-                        aria-label={`Simulate exchanging ${tiles
-                          .map((tile) => (tile === "?" ? "blank" : tile))
-                          .join(", ")}`}
-                        onClick={() => onUse(option, result)}
-                      >
-                        <Play size={12} aria-hidden="true" /> Simulate
-                      </button>
+                      <div className="optimal-exchange-actions">
+                        <button
+                          type="button"
+                          className="text-button"
+                          aria-label={`Simulate exchanging ${tileNames}`}
+                          onClick={() => onUse(option, result)}
+                        >
+                          <Play size={12} aria-hidden="true" /> Simulate
+                        </button>
+                        <button
+                          type="button"
+                          className="text-button"
+                          aria-label={`Review exchange for ${tileNames}`}
+                          disabled={!onReview}
+                          onClick={() => onReview?.(option.slots)}
+                        >
+                          <ArrowLeftRight size={12} aria-hidden="true" /> Review
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );

@@ -9318,6 +9318,77 @@ test("Optimal exchange shows a 100% keep or swap bingo chance in green", () => {
   expect(screen.getByText("≈50%").classList.contains("value-bad")).toBe(true);
 });
 
+test.each([
+  { width: 1200, source: "Optimal exchange" },
+  { width: 390, source: "Simulate exchange" },
+])("reviewing a swap from $source preselects rack slots and requires confirmation", async ({ width, source }) => {
+  vi.stubGlobal(
+    "Worker",
+    class extends SolverWorker {
+      postMessage(request: SolverRequest | PracticeRequest) {
+        if (request.kind === "optimal-exchange") {
+          queueMicrotask(() => this.onmessage?.({
+            data: { result: {
+              keepBingo: false,
+              checked: 1,
+              finalists: 1,
+              screeningDraws: 128,
+              refinementDraws: 256,
+              bestSwaps: [{ slots: [0, 3], chance: 0.25, close: false }],
+            } },
+          }));
+        } else if ("id" in request) {
+          super.postMessage(request);
+        }
+      }
+    },
+  );
+  const user = await start(width);
+  await typeRack(user, "QATTAIN");
+  await user.click(cell("Your turn. Switch active player"));
+  if (width === 390) await user.click(screen.getByText("Rack tools"));
+  await user.click(cell("Optimal exchange"));
+  const optimal = () => within(screen.getByRole("region", { name: "Optimal exchange" }));
+  const optimalReview = () => optimal().getByRole("button", { name: "Review exchange for Q, T" });
+  expect(await optimal().findByRole("button", { name: "Review exchange for Q, T" }))
+    .toHaveProperty("disabled", true);
+  const simulate = () => user.click(optimal().getByRole("button", { name: "Simulate exchanging Q, T" }));
+  await simulate();
+  const simulation = () => within(screen.getByRole("region", { name: "Simulate exchange" }));
+  const simulationReview = () => simulation().getByRole("button", { name: "Review exchange" });
+  expect(simulationReview()).toHaveProperty("disabled", true);
+  await user.click(simulationReview());
+  expect(screen.queryByRole("group", { name: "Exchange your tiles" })).toBeNull();
+  await user.click(cell("Opponent’s turn. Switch active player"));
+
+  if (source === "Optimal exchange") {
+    await user.click(simulation().getByRole("button", { name: "Back to Optimal exchange" }));
+  }
+  const review = source === "Optimal exchange" ? optimalReview : simulationReview;
+  const confirmation = () => within(screen.getByRole("group", { name: "Exchange your tiles" }));
+  await user.click(review());
+  expect(confirmation().getByRole("status").textContent).toBe("2 selected");
+  expect(rackTile(1).getAttribute("aria-pressed")).toBe("true");
+  expect(rackTile(3).getAttribute("aria-pressed")).toBe("false");
+  expect(rackTile(4).getAttribute("aria-pressed")).toBe("true");
+  expect(current().rack).toBe("QATTAIN");
+  expect(current().trackedMoves ?? []).toHaveLength(0);
+  await user.click(confirmation().getByRole("button", { name: "Cancel" }));
+
+  await user.click(review());
+  await user.click(rackTile(1));
+  await user.click(rackTile(6));
+  await user.click(confirmation().getByRole("button", { name: "Record exchange" }));
+  expect(current().rack).toBe("QATAN");
+  expect(current().trackedMoves?.at(-1)).toMatchObject({
+    player: "you", score: 0, action: { kind: "exchange", slots: [3, 5] },
+  });
+  expect(screen.queryByRole("region", { name: source })).toBeNull();
+  await user.click(cell("Undo"));
+  expect(current().rack).toBe("QATTAIN");
+  expect(current().trackedMoves).toHaveLength(0);
+});
+
 test("Optimal exchange restores the rankings and caches each completed simulation", async () => {
   remote.games[0].template = { ...remote.games[0].template, rackSize: 3 };
   remote.games[0].revision = 1;

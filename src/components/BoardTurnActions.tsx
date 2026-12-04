@@ -80,6 +80,11 @@ export function useBoardTurnActions(
   const label = player === "you" ? "Your turn" : "Opponent’s turn";
   if (!key) return { player, label };
 
+  const startExchange = (slots: number[]) => {
+    onStart();
+    setDraft({ key, slots });
+  };
+
   function record(action: BoardlessTurn) {
     if (onRecord(player, action)) setDraft(undefined);
   }
@@ -142,10 +147,7 @@ export function useBoardTurnActions(
             onClick={() => {
               closeMenu();
               if (exchange) setDraft(undefined);
-              else {
-                onStart();
-                setDraft({ key, slots: [] });
-              }
+              else startExchange([]);
             }}
           >
             <ArrowLeftRight size={15} aria-hidden="true" />
@@ -198,8 +200,12 @@ export function useBoardTurnActions(
     cancel,
   } : undefined;
 
-  return { player, label, controls, details, rackExchange, dismiss: () => {
-    setDraft(undefined);
-    setMenuKey(undefined);
-  } };
+  return {
+    player, label, controls, details, rackExchange,
+    reviewRackExchange: player === "you" ? startExchange : undefined,
+    dismiss: () => {
+      setDraft(undefined);
+      setMenuKey(undefined);
+    },
+  };
 }

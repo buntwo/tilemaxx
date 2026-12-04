@@ -1748,6 +1748,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   replayRackLayout={replay?.rackLayout}
                   drawShelf={replayDrawShelf}
                   recordingExchange={boardTurns.rackExchange}
+                  onReviewExchange={boardTurns.reviewRackExchange}
                 />
               </section>}
             />
