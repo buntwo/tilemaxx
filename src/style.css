@@ -4216,7 +4216,7 @@ label + label {
 .game-list-open {
   display: grid;
   /* Keep the move count anchored across both lists, regardless of row contents. */
-  grid-template-columns: 36px minmax(0, 1fr) 13rem;
+  grid-template-columns: 36px minmax(0, 1fr) 9.5rem;
   width: 100%;
   min-width: 0;
   align-items: center;

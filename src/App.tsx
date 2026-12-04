@@ -95,6 +95,7 @@ import {
   IncompleteMoveHistoryIcon,
   readGameDetails,
   shortGameLanguageCode,
+  shortGamePlatformName,
 } from "./components/GameDetails";
 import GameList from "./components/GameList";
 import ArchiveStats from "./components/ArchiveStats";
@@ -132,7 +133,6 @@ import { store, useStore } from "./store";
 import { premiumPalette } from "./premium-palettes";
 import NewGameDialog from "./components/NewGameDialog";
 import {
-  RULE_NAMES,
   type BoardTemplate,
   type BoardlessTurn,
   type Game,
@@ -995,10 +995,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     if (sidebarOverlay) setSidebarDrawerOpen(visible);
     else setSidebarCollapsed(!visible);
   }
-  const platform = selectedGame?.platform;
-  const headingPlatform = platform?.toLowerCase() === RULE_NAMES.crossplay.toLowerCase()
-    ? "Crossplay"
-    : platform;
+  const headingPlatform = shortGamePlatformName(selectedGame?.platform);
   const headingContext = [selectedGame?.solo && "Solo", headingPlatform];
   const headingLanguage = game
     ? shortGameLanguageCode(gameWordLanguage(game.template.rules), game.englishVariant)

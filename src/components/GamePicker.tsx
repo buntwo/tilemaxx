@@ -14,7 +14,7 @@ import { Check, ChevronRight, GripVertical } from "lucide-react";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
 import { gameTagsMatch } from "../../shared/game-tags";
 
-import { IncompleteMoveHistoryIcon, shortGameLanguageCode } from "./GameDetails";
+import { IncompleteMoveHistoryIcon, shortGameLanguageCode, shortGamePlatformName } from "./GameDetails";
 import { describeGameScore } from "./GameScoreBadge";
 import GameTagInput from "./GameTagInput";
 import GameTagBadges from "./GameTagBadges";
@@ -30,7 +30,8 @@ function GamePickerLabel({
   selected: boolean;
 }) {
   const language = shortGameLanguageCode(game.language, game.englishVariant);
-  const metadata = [game.platform, language].filter(Boolean).join(" · ");
+  const platform = shortGamePlatformName(game.platform);
+  const metadata = [platform, language].filter(Boolean).join(" · ");
   return (
     <>
       <span className="game-picker-preview">
@@ -55,8 +56,8 @@ function GamePickerLabel({
           <span className="game-picker-metadata">
             {metadata && (
               <small title={metadata}>
-                {game.platform && <span className="game-picker-platform">{game.platform}</span>}
-                {language && <span className="game-picker-language">{game.platform && " · "}{language}</span>}
+                {platform && <span className="game-picker-platform">{platform}</span>}
+                {language && <span className="game-picker-language">{platform && " · "}{language}</span>}
               </small>
             )}
             <GameTagBadges tags={game.tags} compact />

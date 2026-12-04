@@ -5680,7 +5680,7 @@ test("new games and copies require a connection while a saved game stays editabl
   expect(newGame.disabled).toBe(false);
 });
 
-test("active and archived headers shorten Crossplay and English region labels", async () => {
+test("game headers and the picker shorten Crossplay and English region labels", async () => {
   const platform = "NYT Crossplay";
   remote.games[0] = { ...remote.games[0], platform };
   remote.games.push(
@@ -5695,8 +5695,8 @@ test("active and archived headers shorten Crossplay and English region labels", 
   await user.click(cell("Switch game"));
   const pickerMetadata = (name: RegExp) => screen.getByRole("menuitemradio", { name })
     .querySelector(".game-picker-metadata > small")?.textContent;
-  expect(pickerMetadata(/^First game/)).toBe(`${platform} · US`);
-  expect(pickerMetadata(/^UK match/)).toBe(`${platform} · UK`);
+  expect(pickerMetadata(/^First game/)).toBe("Crossplay · US");
+  expect(pickerMetadata(/^UK match/)).toBe("Crossplay · UK");
   await user.keyboard("{Escape}");
 
   await user.click(navLink("Active games list"));
