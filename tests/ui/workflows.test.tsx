@@ -5856,7 +5856,7 @@ test("archive rows show saved tracked scores and outcome colors from summaries",
   expect(board().queryByRole("heading", { name: "You lose" })).toBeNull();
 });
 
-test("only Active games show colored elapsed time badges under the move count", async () => {
+test("only Active games show colored elapsed time badges alongside the score and move count", async () => {
   const now = Date.now();
   const timestamp = (hoursAgo: number) => new Date(now - hoursAgo * 3_600_000).toISOString();
   const cases = [
@@ -5887,11 +5887,14 @@ test("only Active games show colored elapsed time badges under the move count", 
   for (const { name, at, text, color, partial } of cases) {
     const row = active.getByRole("button", { name: new RegExp(`^${name}`) });
     const count = row.querySelector(".game-list-move");
-    const age = count?.querySelector(".game-list-move-age");
-    if (partial) expect(count?.firstChild).toBe(age);
-    else expect(count?.firstChild?.textContent).toBe(at ? "1 move" : "0 moves");
+    const age = row.querySelector(".game-list-move-age");
+    expect(count?.textContent ?? null).toBe(partial ? null : at ? "1 move" : "0 moves");
     expect(age?.textContent ?? null).toBe(text);
     if (text) {
+      const score = within(row).queryByRole("group", { name: "Tracked score" });
+      if (partial) expect(score).toBeNull();
+      else expect(score).not.toBeNull();
+      expect(age?.previousElementSibling).toBe(score);
       expect(age?.getAttribute("datetime")).toBe(at);
       expect(age?.getAttribute("data-age-color")).toBe(color);
     }

@@ -4278,7 +4278,13 @@ label + label {
   align-items: center;
   gap: 3px 8px;
 }
+.game-list-values:has(> :where(.game-title-score + .game-list-move-age)) {
+  display: grid;
+  grid-template-columns: 1fr max-content;
+}
 .game-list-values .game-title-score {
+  grid-column: 2;
+  grid-row: 1;
   margin-inline-start: auto;
 }
 .game-list-move {
@@ -4292,7 +4298,9 @@ label + label {
   --move-age-ink: light-dark(#175a85, #aedafa);
   display: block;
   width: fit-content;
-  margin-top: 2px;
+  grid-column: 2;
+  grid-row: 2;
+  margin-inline-start: auto;
   padding: 1px 6px;
   border: 1px solid color-mix(in srgb, var(--move-age-ink) 33%, var(--surface));
   border-radius: 999px;
@@ -4339,6 +4347,7 @@ label + label {
 .phone-layout .game-list-open .board-thumbnail { flex: none; }
 .phone-layout .game-list-open .game-picker-label { flex-basis: 8rem; }
 .phone-layout .game-list-values {
+  display: flex;
   flex: none;
   flex-flow: column nowrap;
   align-items: flex-end;
@@ -4349,12 +4358,6 @@ label + label {
   order: -1;
   padding: 3px 6px;
 }
-.phone-layout .game-list-move {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.phone-layout .game-list-move-age { margin-top: 0; }
 .sidebar-overlay .sidebar {
   width: min(230px, 100%);
   padding: 28px 18px;

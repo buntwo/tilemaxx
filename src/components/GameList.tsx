@@ -64,17 +64,13 @@ function GameListValues({ game, now }: { game: GameSummary; now: number }) {
   if (!moves && !elapsed && !game.score) return null;
   return (
     <span className="game-list-values">
-      {(moves || elapsed) && (
-        <span className="game-list-move">
-          {moves}
-          {elapsed && (
-            <time className="game-list-move-age" data-age-color={ageColor} dateTime={at ?? undefined}>
-              {elapsed}
-            </time>
-          )}
-        </span>
-      )}
+      {moves && <span className="game-list-move">{moves}</span>}
       <GameScoreBadge score={game.score} />
+      {elapsed && (
+        <time className="game-list-move-age" data-age-color={ageColor} dateTime={at ?? undefined}>
+          {elapsed}
+        </time>
+      )}
     </span>
   );
 }
