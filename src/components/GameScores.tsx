@@ -352,7 +352,7 @@ export default function GameScores({
                   {newestMoves.map((move) => (
                     <option key={move.number} value={move.number - 1}>
                       Before #{move.number} {trackedTurnLabel(move)}
-                      {move.bingo ? " · 🏆 Bingo" : ""}
+                      {move.bingo ? " · 🏆" : ""}
                     </option>
                   ))}
                 </select>

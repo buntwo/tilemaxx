@@ -1649,7 +1649,9 @@ test.each(["across", "down"] as const)(
       ],
     });
     const row = rows()[0];
-    expect(row.querySelector(".bingo-badge")?.textContent).toBe("BINGO");
+    const trophy = within(row).getByRole("img", { name: "Bingo" });
+    expect(trophy.querySelector("svg.lucide-trophy")).toBeTruthy();
+    expect(trophy.textContent).toBe("");
     expect(row.getAttribute("aria-label")).toContain(
       "bingo, 50-point bonus included",
     );

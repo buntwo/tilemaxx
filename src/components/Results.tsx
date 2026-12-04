@@ -1915,7 +1915,6 @@ export default function Results({
                         >
                           {bingo && (
                             <BingoBadge
-                              full
                               title={`${m.tiles.length === bingoRules.rackSize ? "All " : ""}${m.tiles.length} tiles · +${bingoBonus} bonus included in score`}
                             />
                           )}

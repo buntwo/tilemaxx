@@ -9,11 +9,9 @@ import {
 } from "../../shared/model";
 
 export function BingoBadge({
-  full = false,
   title = "Bingo",
   className = "",
 }: {
-  full?: boolean;
   title?: string;
   className?: string;
 }) {
@@ -25,7 +23,6 @@ export function BingoBadge({
       title={title}
     >
       <Trophy size={10} aria-hidden="true" />
-      {full && "BINGO"}
     </span>
   );
 }

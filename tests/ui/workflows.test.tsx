@@ -9375,7 +9375,15 @@ test("Optimal exchange restores the rankings and caches each completed simulatio
             exact: true,
             completed: 20,
             total: 20,
-            examples: [],
+            examples: [
+              {
+                word: "COT",
+                score: 18,
+                bingo: true,
+                chance: 0.1,
+                draws: [{ tiles: "OT", score: 18 }],
+              },
+            ],
           },
         },
       });
@@ -9431,6 +9439,9 @@ test("Optimal exchange restores the rankings and caches each completed simulatio
   expect(simulator.getByText("24.0 pts")).toBeTruthy();
   expect(simulator.getByText("27%")).toBeTruthy();
   expect(simulator.getByText("Bingo chance on current board")).toBeTruthy();
+  const trophy = within(simulator.getByRole("listitem")).getByRole("img", { name: "Bingo" });
+  expect(trophy.querySelector("svg.lucide-trophy")).toBeTruthy();
+  expect(trophy.textContent).toBe("");
   expect(simulator.getByText("Bingo chance after reply · ≈35% from Optimal exchange")).toBeTruthy();
   expect(
     screen.getByLabelText("Rack tile 2: A, marked for exchange"),

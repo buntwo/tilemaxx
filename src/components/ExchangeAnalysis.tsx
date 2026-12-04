@@ -207,7 +207,7 @@ export default function ExchangeAnalysis({
                       <span className="exchange-example-score">
                         {example.score} pts
                       </span>
-                      {example.bingo && <BingoBadge full />}
+                      {example.bingo && <BingoBadge />}
                       <span className="exchange-example-chance">
                         {result.exact ? "" : "≈"}
                         {example.chance < 0.001

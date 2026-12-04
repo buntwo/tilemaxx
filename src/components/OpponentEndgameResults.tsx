@@ -178,7 +178,7 @@ export default function OpponentEndgameResults({
                         <span className="result-letters">Pass</span>
                       )}
                       <small className="result-word-detail">
-                        {bingo && <BingoBadge full />}
+                        {bingo && <BingoBadge />}
                         <span className="result-word-note">
                           {move
                             ? `${move.tiles.length} ${move.tiles.length === 1 ? "tile" : "tiles"}`
