@@ -1985,6 +1985,13 @@ label + label {
   color: var(--blank-ink);
 }
 .tile-face-content {
+  --tile-letter-size: clamp(6px, 56cqi, 24px);
+  --tile-points-top: .59;
+  /* Keep the value inside the tile when the board is smaller than the mockup range. */
+  --tile-points-size: min(
+    28cqi,
+    calc((clamp(3px, 24cqi, 8px) + max(0px, 100cqi - 36px) * .3) * 1.11)
+  );
   position: absolute;
   inset: 0;
   display: grid;
@@ -1994,18 +2001,14 @@ label + label {
   pointer-events: none;
 }
 .tile-letter {
-  font-size: clamp(6px, 56cqi, 24px);
+  font-size: var(--tile-letter-size);
   font-weight: 630;
 }
 .tile-points {
   position: absolute;
-  inset: 59% 0 0 67%;
+  inset: calc(100% * var(--tile-points-top)) 0 0 67%;
   text-align: left;
-  /* Keep the value inside the tile when the board is smaller than the mockup range. */
-  font-size: min(
-    28cqi,
-    calc((clamp(3px, 24cqi, 8px) + max(0px, 100cqi - 36px) * .3) * 1.11)
-  );
+  font-size: var(--tile-points-size);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -5000,13 +5003,23 @@ label + label {
   --premium-label-max-size: 7px;
   --tile-premium-top: min(.65px, 7cqi);
   --tile-premium-padding-block: min(.63px, 4.5cqi);
-  --badge-spacing: calc(var(--tile-premium-top) + 2 * var(--tile-premium-padding-block) + min(.45px, 4cqi));
+  --badge-padding: calc(var(--tile-premium-top) + 2 * var(--tile-premium-padding-block));
+  --unscaled-badge-size: min(var(--premium-label-max-size), calc(var(--tile-letter-size) * var(--premium-label-ratio)));
+  --badge-overlap: max(0px, calc(var(--badge-padding) + var(--unscaled-badge-size) - (100cqi - var(--tile-letter-size)) / 2));
+  --badge-spacing: calc(var(--badge-padding) + min(.45px, var(--badge-overlap)));
   --glyph-space: calc(98cqi - var(--badge-spacing));
-  /* Fit the letter under either a fixed-size label or one scaling with the letter. */
-  --premium-letter-size: min(53cqi, 24px, max(
-    calc(var(--glyph-space) - var(--premium-label-max-size)),
-    calc(var(--glyph-space) / (1 + var(--premium-label-ratio)))
-  ));
+  --glyph-depth: max(var(--tile-letter-size),
+    calc(var(--tile-letter-size) / 2 + 100cqi * (var(--tile-points-top) - .5) + var(--tile-points-size)));
+  /* tan(atan2(a, b)) divides two lengths into a unitless scale. Fit the normal
+     letter and value under whichever is smaller: the fixed or proportional label. */
+  --premium-glyph-scale: clamp(0,
+    max(
+      tan(atan2(calc(var(--glyph-space) - var(--premium-label-max-size)), var(--glyph-depth))),
+      tan(atan2(var(--glyph-space), calc(var(--glyph-depth) + var(--tile-letter-size) * var(--premium-label-ratio))))
+    ),
+    calc(1 - .5 * tan(atan2(var(--badge-overlap), 100cqi)))
+  );
+  --premium-letter-size: calc(var(--tile-letter-size) * var(--premium-glyph-scale));
   --tile-premium-size: min(var(--premium-label-max-size), calc(var(--premium-letter-size) * var(--premium-label-ratio)));
   --letter-clearance: calc(var(--badge-spacing) + var(--tile-premium-size));
 }
@@ -5022,21 +5035,11 @@ label + label {
 }
 .premium-tile-glyph {
   position: absolute;
-  top: max(var(--letter-clearance), calc((100% - var(--premium-letter-size)) / 2));
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: var(--premium-letter-size);
-}
-.premium-tile-glyph .tile-letter {
-  display: block;
-  font-size: inherit;
-}
-.square[data-revealed-premium] .tile-points {
-  inset: 58% auto auto 100%;
-  font-size: .42em;
-}
-.square[data-revealed-premium] .tile-points[data-double-digit] {
-  transform: scaleX(.74);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transform: translateY(max(0px, calc(var(--letter-clearance) - (100% - var(--premium-letter-size)) / 2)))
+    scale(var(--premium-glyph-scale));
 }
 .board-word-score {
   --badge-size: clamp(14px, calc(62cqw / var(--size)), 22px);
