@@ -1114,6 +1114,17 @@ label + label {
   font-weight: 650;
   line-height: 1.15;
 }
+.game-title-score-inline {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.game-title-score-inline .game-score-delta {
+  border-inline-start: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  padding-inline-start: 6px;
+  line-height: 1;
+}
 .game-score-replay {
   border: 0;
   text-rendering: inherit;
@@ -4306,16 +4317,7 @@ label + label {
 .game-list-values .game-title-score {
   grid-column: 2;
   grid-row: 1;
-  flex-direction: row;
-  align-items: baseline;
-  gap: 6px;
   margin-inline-start: auto;
-  white-space: nowrap;
-}
-.game-list-values .game-score-delta {
-  border-inline-start: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
-  padding-inline-start: 6px;
-  line-height: 1;
 }
 .game-list-move {
   flex: none;

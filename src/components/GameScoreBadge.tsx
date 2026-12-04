@@ -32,7 +32,7 @@ export default function GameScoreBadge({
   score: GameScoreSummary | null;
   turn?: Player;
   prominent?: boolean;
-  showMargin?: boolean;
+  showMargin?: boolean | "inline";
   showNoScore?: boolean;
   label?: string;
   onReplay?: () => void;
@@ -65,8 +65,9 @@ export default function GameScoreBadge({
         : showMargin && margin
           ? `${status[score.outcome]}. ${Math.abs(margin)}-point ${margin > 0 ? "lead" : "deficit"}.`
           : status[score.outcome];
+  const inlineMargin = showMargin === "inline";
   const marginTone =
-    score.outcome === "playing" ? scoreTone(margin) : undefined;
+    inlineMargin || score.outcome === "playing" ? scoreTone(margin) : undefined;
   const currentTurn = score.outcome === "playing" ? turn : undefined;
   const turnDescription =
     currentTurn === "you" ? "Your turn." : "Opponent’s turn.";
@@ -76,7 +77,7 @@ export default function GameScoreBadge({
   const Container = onReplay ? "button" : "span";
   return (
     <Container
-      className={[badgeClass, tone, onReplay && "game-score-replay"]
+      className={[badgeClass, tone, inlineMargin && "game-title-score-inline", onReplay && "game-score-replay"]
         .filter(Boolean)
         .join(" ")}
       type={onReplay ? "button" : undefined}

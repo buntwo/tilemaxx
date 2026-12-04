@@ -5827,12 +5827,14 @@ test("archive rows show saved tracked scores and outcome colors from summaries",
     within(screen.getByRole("region", { name: "Archived games" }))
       .getByRole("button", { name: new RegExp(`^${name}`) });
   const badge = (name: string) => within(row(name)).getByRole("group", { name: "Tracked score" });
-  expect(badge("Finished opponent").textContent).toBe("304–276");
+  expect(badge("Finished opponent").textContent).toBe("304–276+28");
   expect(badge("Finished opponent").getAttribute("data-outcome")).toBe("win");
   expect(row("Finished opponent").querySelector("time")?.dateTime).toBe("2026-11-16");
-  expect(row("Finished opponent").getAttribute("aria-description")).toContain("You won");
-  expect(badge("Unfinished opponent").textContent).toBe("300–280");
+  expect(row("Finished opponent").getAttribute("aria-description")).toContain("You won. 28-point lead.");
+  expect(badge("Unfinished opponent").textContent).toBe("300–280+20");
   expect(badge("Unfinished opponent").getAttribute("data-outcome")).toBe("archived");
+  expect(badge("Unfinished opponent").querySelector(".game-score-delta")?.classList.contains("value-good")).toBe(true);
+  expect(badge("Manually ended opponent").querySelector(".game-score-delta.value-bad")?.textContent).toBe("−20");
   expect(within(row("Untracked opponent")).queryByRole("group", { name: "Tracked score" })).toBeNull();
   expect(store.getSnapshot().games.finished).toBeUndefined();
   await user.click(row("Finished opponent"));
