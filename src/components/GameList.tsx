@@ -204,19 +204,20 @@ export default function GameList({
                           platform={game.platform}
                         />
                         <span className="game-picker-label">
-                          <strong>
-                            {game.name}
-                            {!game.fullMoveHistory && <IncompleteMoveHistoryIcon />}
-                          </strong>
-                          <small>
+                          <span className="game-picker-name-line">
+                            <strong className="game-picker-name">
+                              <span className={archived ? undefined : "game-picker-opponent"} title={game.name}>
+                                {game.name}
+                              </span>
+                              {!game.fullMoveHistory && <IncompleteMoveHistoryIcon />}
+                            </strong>
                             {!archived && (
-                              <>
-                                <span className="game-list-turn" data-turn={game.turnStatus}>
-                                  {turnLabels[game.turnStatus ?? (game.solo ? "solo" : "unknown")]}
-                                </span>
-                                {" · "}
-                              </>
+                              <small className="game-list-turn" data-turn={game.turnStatus}>
+                                {turnLabels[game.turnStatus ?? (game.solo ? "solo" : "unknown")]}
+                              </small>
                             )}
+                          </span>
+                          <small>
                             <GameMetadata
                               game={game}
                               endedOn={game.endedOn}

@@ -4260,6 +4260,10 @@ label + label {
 .game-list-move-age[data-age-color="green"] { --move-age-ink: var(--value-good); }
 .game-list-move-age[data-age-color="yellow"] { --move-age-ink: light-dark(#785300, #f0ce73); }
 .game-list-move-age[data-age-color="red"] { --move-age-ink: var(--value-bad); }
+.game-list-turn {
+  flex: none;
+  white-space: nowrap;
+}
 .game-list-turn[data-turn="you"] { color: var(--value-good); }
 .game-list-turn[data-turn="opponent"] { color: var(--value-bad); }
 .phone-layout :is(.archive-view, .game-list-view) > .workspace-heading {

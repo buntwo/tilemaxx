@@ -6352,8 +6352,10 @@ test("the Active games sidebar links open the board and the active list separate
   expect(listLink.getAttribute("aria-current")).toBe("page");
   expect(boardLink.getAttribute("aria-current")).toBeNull();
   expect(list().getByLabelText("Active game count").textContent).toBe("4");
-  expect(list().getByText("Opponent’s turn")).toBeTruthy();
   const firstGame = list().getByRole("button", { name: /^First game/ });
+  const nameLine = within(firstGame).getByText("First game").closest(".game-picker-name-line")!;
+  expect(within(nameLine as HTMLElement).getByText("Opponent’s turn")).toBeTruthy();
+  expect(nameLine.nextElementSibling?.textContent).not.toMatch(/^\s*·|Opponent’s turn/);
   const firstMoveNumber = within(firstGame).getByText("Move 1");
   expect(firstMoveNumber.nextElementSibling?.classList.contains("game-title-score")).toBe(true);
   expect(firstGame.querySelector(".lucide-arrow-right")).toBeNull();
