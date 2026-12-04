@@ -4215,8 +4215,8 @@ label + label {
 .game-list-rows > li { border-bottom: 1px solid var(--line); }
 .game-list-open {
   display: grid;
-  /* Keep the move count anchored across both lists, regardless of row contents. */
-  grid-template-columns: 36px minmax(0, 1fr) 9.5rem;
+  /* Reserve space for two four-digit scores and an elapsed-time badge. */
+  grid-template-columns: 36px minmax(0, 1fr) 12.75rem;
   width: 100%;
   min-width: 0;
   align-items: center;
@@ -4272,19 +4272,20 @@ label + label {
 .game-picker-option[data-selected] .game-tag { background: var(--surface); }
 .game-tag-overflow { font-variant-numeric: tabular-nums; }
 .game-list-values {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 3px 8px;
 }
 .game-list-values .game-title-score {
-  grid-column: 2;
-  justify-self: end;
+  margin-inline-start: auto;
 }
 .game-list-move {
+  flex: none;
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .game-list-move-age {
   --move-age-ink: light-dark(#175a85, #aedafa);
@@ -4329,13 +4330,12 @@ label + label {
   display: none;
 }
 .phone-layout .game-list-open {
-  grid-template-columns: 36px minmax(0, 1fr) 6rem;
+  grid-template-columns: 36px minmax(0, 1fr) 7.5rem;
   align-items: start;
   gap: 3px 8px;
 }
 .phone-layout .game-list-values {
-  display: flex;
-  flex-direction: column;
+  flex-flow: column nowrap;
   align-items: flex-start;
   gap: 2px;
 }
@@ -4344,16 +4344,16 @@ label + label {
   align-self: flex-end;
   padding: 3px 6px;
 }
-@media (max-width: 350px) {
+@media (max-width: 375px) {
   .phone-layout .game-list-open { grid-template-columns: 36px minmax(0, 1fr); }
   .phone-layout .game-list-values {
-    display: grid;
     grid-column: 2;
+    flex-flow: row wrap;
     gap: 3px 8px;
     align-items: center;
   }
   .phone-layout .game-list-values .game-title-score {
-    grid-area: 1 / 2;
+    order: 0;
     align-self: center;
   }
 }
