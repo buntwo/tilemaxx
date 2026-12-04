@@ -12,13 +12,22 @@ export default function TileFace({ tile, rules, hidePoints = false, premium }: {
 }) {
   const letter = tileLetter(tile);
   const points = hidePoints ? undefined : tileScore(tile, rules);
-  return (
-    <span className="tile-face-content" data-letter={letter}>
-      {premium && <span className="tile-premium" aria-hidden="true">{premium}</span>}
+  const glyph = (
+    <>
       <span className="tile-letter">{letter}</span>
       {points !== undefined && (
         <span className="tile-points" data-double-digit={points >= 10 ? "" : undefined}>{points}</span>
       )}
+    </>
+  );
+  return (
+    <span className="tile-face-content" data-letter={letter}>
+      {premium ? (
+        <>
+          <span className="tile-premium" aria-hidden="true">{premium}</span>
+          <span className="premium-tile-glyph">{glyph}</span>
+        </>
+      ) : glyph}
     </span>
   );
 }

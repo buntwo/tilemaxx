@@ -10560,6 +10560,9 @@ test("Show premiums reveals covered bonuses without clearing a pinned move", asy
   expect(showPremiums().getAttribute("aria-pressed")).toBe("true");
   expect(center().getAttribute("aria-label")).toBe("H8: A, double word, start");
   expect(center().querySelector(".tile-premium")?.textContent).toBe("DW");
+  const revealedGlyph = center().querySelector(".premium-tile-glyph");
+  expect(revealedGlyph?.querySelector(".tile-letter")?.textContent).toBe("A");
+  expect(revealedGlyph?.querySelector(".tile-points")?.textContent).toBe("1");
   expect(standardTile.hasAttribute("data-revealed-premium")).toBe(false);
   expect(emptyPremium).toHaveProperty("disabled", false);
 
