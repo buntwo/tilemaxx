@@ -4981,10 +4981,6 @@ label + label {
   --word-highlight: var(--tile-word-highlight, light-dark(#dceccf, #b5d1a5));
   background-color: var(--word-highlight);
 }
-.square.occupied[data-definition-open] {
-  outline: 2px solid var(--primary);
-  outline-offset: -2px;
-}
 .board-entry .square.occupied:not(.ghost) {
   -webkit-touch-callout: none;
 }

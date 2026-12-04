@@ -4712,7 +4712,9 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
     expect(entry()).toHaveProperty("disabled", true);
     expect(empty).toHaveProperty("disabled", true);
     expect(tile).toHaveProperty("disabled", false);
-    expect(grid?.querySelector("[data-definition-open]")).toBeNull();
+    expect(screen.queryByRole(phone ? "dialog" : "region", {
+      name: phone ? "Words at K8" : "Word definitions",
+    })).toBeNull();
     await user.click(cell("Cancel"));
     expect(grid?.hasAttribute("data-defining")).toBe(false);
     expect(empty).toHaveProperty("disabled", false);
@@ -4747,7 +4749,6 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
   expect(down.getByText("No wordfreq estimate")).toBeTruthy();
   expect(current().board[115]).toBe("e");
   expect(selectedCell()).toBeUndefined();
-  expect(tile.getAttribute("data-definition-open")).toBe("true");
   expect(fetchDefinitions.mock.calls.filter(([url]) => url.startsWith("/api/definitions?"))
     .map(([url]) => url)).toEqual(["/api/definitions?language=fr&word=COTE&word=LUNE"]);
   if (phone) {

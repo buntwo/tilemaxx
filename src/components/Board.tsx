@@ -73,7 +73,6 @@ export default function Board({
   wordScores,
   defining = false,
   showPremiums = false,
-  definedSquare,
   onDefine,
   zoom,
 }: {
@@ -106,7 +105,6 @@ export default function Board({
   wordScores?: (index: number) => ReturnType<typeof boardWordsAt>;
   defining?: boolean;
   showPremiums?: boolean;
-  definedSquare?: number;
   onDefine?: (tile: HTMLButtonElement, index: number) => boolean;
   zoom?: BoardZoom;
 }) {
@@ -180,7 +178,6 @@ export default function Board({
         data-entry-indicator={(selected === i && !!entryDirection) || undefined}
         data-draft-tile={draft || undefined}
         data-missing-rack={!!missing || undefined}
-        data-definition-open={definedSquare === i || undefined}
         data-revealed-premium={revealedPremium || undefined}
         disabled={disabled || (defining && !board[i])}
         tabIndex={compact && !overlay ? -1 : undefined}

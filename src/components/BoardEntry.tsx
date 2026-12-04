@@ -808,9 +808,6 @@ export function BoardInput({
         wordScores={readOnly || toggleMark || locating ? undefined : wordScores}
         defining={defining}
         showPremiums={showPremiums}
-        definedSquare={
-          definitions.anchor ? Number(definitions.anchor.dataset.cell) : undefined
-        }
         onDefine={lookupLanguage ? openDefinition : undefined}
         keepInputFocus={!toggleMark}
         coordinateSelection={
