@@ -2770,27 +2770,26 @@ label + label {
   border-width: 1px 1px 0 0;
 }
 .definition-tooltip[data-side="vertical"]::before { display: none; }
-.definition-tooltip[data-board] { box-shadow: none; }
+.definition-tooltip[data-board] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
 .definition-tooltip[data-board]::before { content: none; }
-.definition-tooltip-pointer {
+.definition-tooltip-outline {
   position: absolute;
-  top: var(--definition-arrow-y);
-  left: var(--definition-arrow-x);
-  width: var(--definition-arrow-width);
-  height: var(--definition-arrow-length);
-  transform: translateX(-50%) rotate(var(--definition-arrow-angle));
-  transform-origin: 50% 0;
-  background: var(--line);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  overflow: visible;
   pointer-events: none;
 }
-.definition-tooltip-pointer::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--surface);
-  clip-path: polygon(1px 0, calc(100% - 1px) 0, 50% calc(100% - 1.5px));
+.definition-tooltip-outline path {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-linejoin: round;
 }
+.definition-tooltip[data-board] .definition-tooltip-content { position: relative; }
 .definition-tooltip-content {
   max-height: min(calc(100dvh - 18px), var(--definition-content-max-height, 360px));
   overflow: auto;

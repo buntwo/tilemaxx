@@ -133,3 +133,45 @@ export function placeBoardDefinition({
   }
   return compact;
 }
+
+export function boardDefinitionOutline({ side, pointer, height }: Placement, width: number, renderedHeight: number) {
+  const left = 0.5;
+  const top = 0.5;
+  const right = width - 0.5;
+  const bottom = renderedHeight - 0.5;
+  const radius = Math.min(7.5, (right - left) / 2, (bottom - top) / 2);
+  const pointerY = pointer.y + (side.startsWith("above") ? renderedHeight - height : 0);
+  const tipX = pointer.x - Math.sin(pointer.angle) * pointer.length;
+  const tipY = pointerY + Math.cos(pointer.angle) * pointer.length;
+  const tip = `L${tipX} ${tipY}`;
+
+  function tailOnEdge(edge: number, start: number, end: number, horizontal: boolean) {
+    const direction = Math.sign(end - start);
+    const normal = horizontal ? pointerY : pointer.x;
+    const tangent = horizontal ? pointer.x : pointerY;
+    const tipNormal = horizontal ? tipY : tipX;
+    const tipTangent = horizontal ? tipX : tipY;
+    const center = tangent + (tipTangent - tangent) * (edge - normal) / (tipNormal - normal);
+    const base = (offset: number) => clamp(center + offset, Math.min(start, end), Math.max(start, end));
+    const first = base(-direction * pointer.width / 2);
+    const last = base(direction * pointer.width / 2);
+    return horizontal ? `L${first} ${edge} ${tip} L${last} ${edge}` : `L${edge} ${first} ${tip} L${edge} ${last}`;
+  }
+
+  return [
+    `M${left + radius} ${top}`,
+    side === "below" ? tailOnEdge(top, left + radius, right - radius, true) : "",
+    `L${right - radius} ${top}`,
+    side === "below-left" ? `${tip} L${right} ${top + radius}` : `Q${right} ${top} ${right} ${top + radius}`,
+    side === "left" ? tailOnEdge(right, top + radius, bottom - radius, false) : "",
+    `L${right} ${bottom - radius}`,
+    side === "above-left" ? `${tip} L${right - radius} ${bottom}` : `Q${right} ${bottom} ${right - radius} ${bottom}`,
+    side === "above" ? tailOnEdge(bottom, right - radius, left + radius, true) : "",
+    `L${left + radius} ${bottom}`,
+    side === "above-right" ? `${tip} L${left} ${bottom - radius}` : `Q${left} ${bottom} ${left} ${bottom - radius}`,
+    side === "right" ? tailOnEdge(left, bottom - radius, top + radius, false) : "",
+    `L${left} ${top + radius}`,
+    side === "below-right" ? `${tip} L${left + radius} ${top}` : `Q${left} ${top} ${left + radius} ${top}`,
+    "Z",
+  ].filter(Boolean).join(" ");
+}

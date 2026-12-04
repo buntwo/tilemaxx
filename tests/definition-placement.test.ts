@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { placeBoardDefinition } from "../src/components/definitionPlacement";
+import { boardDefinitionOutline, placeBoardDefinition } from "../src/components/definitionPlacement";
 
 const viewport = { left: 0, top: 0, right: 736, bottom: 500 };
 const anchor = { left: 300, top: 200, right: 324, bottom: 224 };
@@ -79,4 +79,24 @@ test("more definition text keeps an existing tooltip attached when there is room
   assert.equal(placement.side, previous.side);
   assert.equal(placement.left, previous.left);
   assert.equal(placement.top + placement.height, previous.top + previous.height);
+});
+
+test("the straight pointer interrupts the tooltip edge in one closed outline", () => {
+  const outline = boardDefinitionOutline({
+    side: "above", left: 0, top: 0, height: 100,
+    pointer: { x: 100, y: 98, angle: 0, width: 11, length: 9 },
+  }, 200, 100);
+  assert.match(outline, /^M[^M]+Z$/);
+  assert.match(outline, /L105\.5 99\.5 L100 107 L94\.5 99\.5/);
+  assert.equal(outline.match(/Q/g)?.length, 4);
+});
+
+test("the diagonal pointer replaces the corner without a border across its base", () => {
+  const outline = boardDefinitionOutline({
+    side: "above-right", left: 0, top: 0, height: 100,
+    pointer: { x: 4, y: 96, angle: Math.PI / 4, width: 14, length: Math.SQRT2 * 8 },
+  }, 200, 100);
+  assert.match(outline, /^M[^M]+Z$/);
+  assert.match(outline, /L8 99\.5 L-4(?:\.\d+)? 104 L0\.5 92/);
+  assert.equal(outline.match(/Q/g)?.length, 3);
 });

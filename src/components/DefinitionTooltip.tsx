@@ -14,7 +14,7 @@ import type {
 } from "../../shared/definitions";
 import type { Move } from "../../shared/model";
 import { api } from "../store";
-import { definitionViewportInset, placeBoardDefinition } from "./definitionPlacement";
+import { boardDefinitionOutline, definitionViewportInset, placeBoardDefinition } from "./definitionPlacement";
 import Modal from "./Modal";
 
 const HOVER_DELAY_MS = 500;
@@ -244,18 +244,14 @@ function positionBoardTooltip(
   }
   if (!best) return;
 
-  const { pointer } = best;
   const borderHeight = tip.offsetHeight - tip.clientHeight;
   tip.dataset.side = best.side;
   tip.style.width = `${best.width}px`;
   tip.style.left = `${best.left}px`;
   tip.style.top = `${best.top}px`;
   tip.style.setProperty("--definition-content-max-height", `${best.height - borderHeight}px`);
-  tip.style.setProperty("--definition-arrow-x", `${pointer.x}px`);
-  tip.style.setProperty("--definition-arrow-y", `${pointer.y}px`);
-  tip.style.setProperty("--definition-arrow-angle", `${pointer.angle}rad`);
-  tip.style.setProperty("--definition-arrow-width", `${pointer.width}px`);
-  tip.style.setProperty("--definition-arrow-length", `${pointer.length}px`);
+  const { width, height } = tip.getBoundingClientRect();
+  tip.querySelector(".definition-tooltip-outline path")?.setAttribute("d", boardDefinitionOutline(best, width, height));
   return best;
 }
 
@@ -320,7 +316,7 @@ function DefinitionTooltip({
       onPointerEnter={hover ? onEnter : undefined}
       onPointerLeave={hover ? onLeave : undefined}
     >
-      {!hover && <span className="definition-tooltip-pointer" aria-hidden="true" />}
+      {!hover && <svg className="definition-tooltip-outline" aria-hidden="true"><path /></svg>}
       <div className="definition-tooltip-content">
         <DefinitionContent
           language={language}
