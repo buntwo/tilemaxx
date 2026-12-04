@@ -8,6 +8,7 @@
   --tl-label: light-dark(#3d3d3d, #fff);
   --dw-label: light-dark(#3d3d3d, #fff);
   --tw-label: light-dark(#3d3d3d, #fff);
+  --premium-badge-tone: light-dark(#fff, #171e18);
 }
 
 :root {
@@ -96,4 +97,21 @@
   --tl-label: #fff;
   --dw-label: #3d3d3d;
   --tw-label: #fff;
+}
+
+/* Shade the badge away from the label ink so it stays legible on the full-color tile. */
+.square.ql,
+:where(:root:not([data-standard-game-colors])) :is([data-premium-palette="crossplay"], [data-premium-palette="words-with-friends"]) .square:is(.dl, .tl, .dw, .tw),
+:where(:root:not([data-standard-game-colors])) :is([data-premium-palette="lexulous"], [data-premium-palette="scrabble-go"], [data-premium-palette="in-person"]) .square:is(.dl, .dw) {
+  --premium-badge-tone: #fff;
+}
+.square.qw { --premium-badge-tone: #241430; }
+:where(:root:not([data-standard-game-colors])) [data-premium-palette="wordfeud"] .square:is(.dl, .tl, .dw, .tw) {
+  --premium-badge-tone: #171e18;
+}
+:where(:root:not([data-standard-game-colors])) :is([data-premium-palette="lexulous"], [data-premium-palette="scrabble-go"], [data-premium-palette="in-person"]) .square.tl {
+  --premium-badge-tone: #142c42;
+}
+:where(:root:not([data-standard-game-colors])) :is([data-premium-palette="lexulous"], [data-premium-palette="scrabble-go"], [data-premium-palette="in-person"]) .square.tw {
+  --premium-badge-tone: #2c1217;
 }
