@@ -11,9 +11,13 @@ const status = {
   loss: "You lost",
 };
 
-export function describeGameScore(score: GameScoreSummary) {
+export function describeGameScore(score: GameScoreSummary, showMargin = false) {
   if (score.solo) return `Your score ${score.you}. ${status[score.outcome]}.`;
-  return `Your score ${score.you}, opponent score ${score.opponent}. ${status[score.outcome]}.`;
+  const description = `Your score ${score.you}, opponent score ${score.opponent}. ${status[score.outcome]}.`;
+  if (!showMargin) return description;
+  const margin = score.you - score.opponent;
+  if (margin === 0) return score.outcome === "tie" ? description : `${description} Tied.`;
+  return `${description} ${Math.abs(margin)}-point ${margin > 0 ? "lead" : "deficit"}.`;
 }
 
 export default function GameScoreBadge({

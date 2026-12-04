@@ -65,7 +65,7 @@ function GameListValues({ game, now }: { game: GameSummary; now: number }) {
   return (
     <span className="game-list-values">
       {moves && <span className="game-list-move">{moves}</span>}
-      <GameScoreBadge score={game.score} />
+      <GameScoreBadge score={game.score} showMargin={!game.archived} />
       {elapsed && (
         <time className="game-list-move-age" data-age-color={ageColor} dateTime={at ?? undefined}>
           {elapsed}
@@ -199,7 +199,7 @@ export default function GameList({
                       <button
                         className="game-list-open"
                         aria-description={
-                          game.score ? describeGameScore(game.score) : undefined
+                          game.score ? describeGameScore(game.score, !game.archived) : undefined
                         }
                         onClick={() => onOpen(game.id)}
                       >

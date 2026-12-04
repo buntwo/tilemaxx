@@ -4216,8 +4216,8 @@ label + label {
 .game-list-rows > li { border-bottom: 1px solid var(--line); }
 .game-list-open {
   display: grid;
-  /* Reserve space for two four-digit scores and an elapsed-time badge. */
-  grid-template-columns: 36px minmax(0, 1fr) 12.75rem;
+  /* Fit the move count alongside two four-digit scores and their difference. */
+  grid-template-columns: 36px minmax(0, 1fr) 14.5rem;
   width: 100%;
   min-width: 0;
   align-items: center;
@@ -4285,7 +4285,16 @@ label + label {
 .game-list-values .game-title-score {
   grid-column: 2;
   grid-row: 1;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
   margin-inline-start: auto;
+  white-space: nowrap;
+}
+.game-list-values .game-score-delta {
+  border-inline-start: 1px solid color-mix(in srgb, var(--muted) 40%, transparent);
+  padding-inline-start: 6px;
+  line-height: 1;
 }
 .game-list-move {
   flex: none;
@@ -4346,6 +4355,7 @@ label + label {
 }
 .phone-layout .game-list-open .board-thumbnail { flex: none; }
 .phone-layout .game-list-open .game-picker-label { flex-basis: 8rem; }
+.phone-layout .game-list-open:has(.game-score-delta) .game-picker-label { flex-basis: 7.5rem; }
 .phone-layout .game-list-values {
   display: flex;
   flex: none;

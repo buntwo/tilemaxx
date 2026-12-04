@@ -5856,6 +5856,37 @@ test("archive rows show saved tracked scores and outcome colors from summaries",
   expect(board().queryByRole("heading", { name: "You lose" })).toBeNull();
 });
 
+test("Active games show signed point differences inside head-to-head score boxes", async () => {
+  const scores = [
+    { id: "ahead", name: "Ahead by sixty-five", you: 386, opponent: 321, difference: "+65", tone: "value-good", description: "65-point lead" },
+    { id: "behind", name: "Behind by eight thousand", you: 1000, opponent: 9999, difference: "−8999", tone: "value-bad", description: "8999-point deficit" },
+    { id: "tied", name: "Tied score", you: 321, opponent: 321, difference: "0", tone: null, description: "Tied" },
+  ];
+  for (const { id, name, you, opponent } of scores) {
+    const scoring = emptyScoring();
+    remote.games.push({
+      ...game(),
+      id,
+      name,
+      scoring: { you: { ...scoring.you, points: you }, opponent: { ...scoring.opponent, points: opponent } },
+    });
+  }
+  remote.games.push({ ...game(), id: "solo", name: "Solo score", solo: true });
+
+  const user = await start();
+  await user.click(navLink("Active games list"));
+  const list = within(screen.getByRole("region", { name: "Active games" }));
+  const row = (name: string) => list.getByRole("button", { name: new RegExp(`^${name}`) });
+  const score = (name: string) => within(row(name)).getByRole("group", { name: "Tracked score" });
+  for (const { name, difference, tone, description } of scores) {
+    const delta = score(name).querySelector(".game-score-delta");
+    expect(delta?.textContent).toBe(difference);
+    expect(delta?.className).toBe(tone ? `game-score-delta ${tone}` : "game-score-delta");
+    expect(row(name).getAttribute("aria-description")).toContain(description);
+  }
+  expect(score("Solo score").querySelector(".game-score-delta")).toBeNull();
+});
+
 test("only Active games show colored elapsed time badges alongside the score and move count", async () => {
   const now = Date.now();
   const timestamp = (hoursAgo: number) => new Date(now - hoursAgo * 3_600_000).toISOString();
