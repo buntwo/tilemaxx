@@ -14,11 +14,19 @@ import type {
 } from "../../shared/definitions";
 import type { Move } from "../../shared/model";
 import { api } from "../store";
-import { boardDefinitionOutline, definitionViewportInset, placeBoardDefinition } from "./definitionPlacement";
+import {
+  boardDefinitionOutline,
+  definitionViewportInset,
+  fitBoardDefinitionContent,
+  placeBoardDefinition,
+} from "./definitionPlacement";
 import Modal from "./Modal";
 
 const HOVER_DELAY_MS = 500;
 const LEAVE_DELAY_MS = 200;
+const MAX_TOOLTIP_HEIGHT = 362;
+const PREFERRED_TOOLTIP_HEIGHT = 198;
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
 
 type TargetWord = { word: string; direction?: Move["direction"] };
 type BoardTargetWord = TargetWord & { direction: Move["direction"]; cells: number[] };
@@ -156,7 +164,7 @@ export function useDefinitionTooltip(
 }
 
 function positionTooltip(tip: HTMLElement, anchor: HTMLElement) {
-  const edge = 8;
+  const edge = definitionViewportInset;
   const gap = 8;
   const viewportWidth =
     document.documentElement.clientWidth || window.innerWidth;
@@ -175,28 +183,32 @@ function positionTooltip(tip: HTMLElement, anchor: HTMLElement) {
     side === "right" ? right : side === "left" ? left : width,
   );
   tip.style.width = `${fittedWidth}px`;
-  const height = tip.offsetHeight;
   const center = rect.top + rect.height / 2;
+  const viewportBottom = window.innerHeight - edge;
+  const maxHeight = Math.min(MAX_TOOLTIP_HEIGHT, viewportBottom - edge);
+  const below = viewportBottom - rect.bottom - gap;
+  const above = rect.top - gap - edge;
+  const reserveAbove = side === "vertical" && below < Math.min(PREFERRED_TOOLTIP_HEIGHT, maxHeight) && above > below;
+  const reserveTop = side === "vertical"
+    ? reserveAbove ? Math.max(edge, rect.top - gap - maxHeight) : rect.bottom + gap
+    : clamp(center - 24, edge, viewportBottom - Math.min(PREFERRED_TOOLTIP_HEIGHT, maxHeight));
+  const reserveBottom = side === "vertical" && reserveAbove ? rect.top - gap
+    : Math.min(viewportBottom, reserveTop + maxHeight);
+  const borderHeight = tip.offsetHeight - tip.clientHeight;
+  tip.style.setProperty("--definition-content-max-height", `${Math.max(0, reserveBottom - reserveTop - borderHeight)}px`);
+  const height = tip.offsetHeight;
   const leftOffset =
     side === "right"
       ? rect.right + gap
       : side === "left"
         ? rect.left - gap - fittedWidth
         : Math.min(rect.left, viewportWidth - edge - fittedWidth);
-  const topOffset =
-    side !== "vertical"
-      ? center - 24
-      : rect.bottom + gap + height <= window.innerHeight - edge
-        ? rect.bottom + gap
-        : rect.top - gap - height;
-  const top = Math.max(
-    edge,
-    Math.min(topOffset, window.innerHeight - edge - height),
-  );
-  const arrow = Math.max(11, Math.min(center - top, height - 11));
+  const pointerTop = clamp(center, reserveTop + 11, reserveBottom - 11);
+  const top = side === "vertical" ? reserveAbove ? reserveBottom - height : reserveTop
+    : clamp(pointerTop - Math.min(24, height - 11), reserveTop, reserveBottom - height);
   tip.style.left = `${Math.max(edge, leftOffset)}px`;
   tip.style.top = `${top}px`;
-  tip.style.setProperty("--definition-arrow-offset", `${arrow}px`);
+  tip.style.setProperty("--definition-arrow-offset", `${pointerTop - top}px`);
   tip.dataset.side = side;
 }
 
@@ -205,8 +217,7 @@ type BoardPlacement = NonNullable<ReturnType<typeof placeBoardDefinition>> & { w
 function positionBoardTooltip(
   tip: HTMLElement,
   selection: TileSelection,
-  previous: BoardPlacement | undefined,
-): BoardPlacement | undefined {
+): boolean {
   const grid = selection.anchor.closest(".board-grid");
   const anchor = selection.anchor.getBoundingClientRect();
   const viewport = {
@@ -222,37 +233,37 @@ function positionBoardTooltip(
       direction, left: first.left, top: first.top, right: last.right, bottom: last.bottom,
     }] : [];
   });
-  if (words.length !== selection.words.length) return;
+  if (words.length !== selection.words.length) return false;
 
   const maxWidth = Math.min(280, viewport.right - 2 * definitionViewportInset);
-  if (maxWidth < 160) return;
-  const widths = new Set([Math.min(previous?.width ?? maxWidth, maxWidth), maxWidth, Math.min(220, maxWidth)]);
-  tip.style.removeProperty("--definition-content-max-height");
+  if (maxWidth < 160) return false;
+  const maxHeight = Math.min(MAX_TOOLTIP_HEIGHT, viewport.bottom - 2 * definitionViewportInset);
+  const preferredHeight = Math.min(PREFERRED_TOOLTIP_HEIGHT, maxHeight);
+  const widths = new Set([maxWidth, Math.min(220, maxWidth)]);
   let best: BoardPlacement | undefined;
   for (const width of widths) {
-    tip.style.width = `${width}px`;
-    const height = tip.offsetHeight;
     const placement = placeBoardDefinition({
-      anchor, words, viewport, width, height, previous: previous?.width === width ? previous : undefined,
+      anchor, words, viewport, width, height: maxHeight, preferredHeight,
     });
     if (!placement) continue;
-    if (placement.height === height) {
+    if (placement.height >= preferredHeight) {
       best = { ...placement, width };
       break;
     }
     if (!best || placement.height > best.height) best = { ...placement, width };
   }
-  if (!best) return;
+  if (!best) return false;
 
   const borderHeight = tip.offsetHeight - tip.clientHeight;
   tip.dataset.side = best.side;
   tip.style.width = `${best.width}px`;
-  tip.style.left = `${best.left}px`;
-  tip.style.top = `${best.top}px`;
   tip.style.setProperty("--definition-content-max-height", `${best.height - borderHeight}px`);
+  const placement = fitBoardDefinitionContent(best, tip.offsetHeight);
+  tip.style.left = `${placement.left}px`;
+  tip.style.top = `${placement.top}px`;
   const { width, height } = tip.getBoundingClientRect();
-  tip.querySelector(".definition-tooltip-outline path")?.setAttribute("d", boardDefinitionOutline(best, width, height));
-  return best;
+  tip.querySelector(".definition-tooltip-outline path")?.setAttribute("d", boardDefinitionOutline(placement, width, height));
+  return true;
 }
 
 function DefinitionTooltip({
@@ -274,7 +285,6 @@ function DefinitionTooltip({
   onPlacementFailure: (selection: TileSelection) => void;
   result: ReturnType<typeof useDefinitionLookup>;
 }) {
-  const placed = useRef<{ selection: TileSelection; placement: BoardPlacement }>(undefined);
   const hover = selection.kind === "hover";
 
   useLayoutEffect(() => {
@@ -287,12 +297,7 @@ function DefinitionTooltip({
     const boardSelection = selection;
     const update = () => {
       if (!element.isConnected || !boardSelection.anchor.getBoundingClientRect().width) return;
-      const placement = positionBoardTooltip(
-        element, boardSelection,
-        placed.current?.selection === boardSelection ? placed.current.placement : undefined,
-      );
-      if (placement) placed.current = { selection: boardSelection, placement };
-      else onPlacementFailure(boardSelection);
+      if (!positionBoardTooltip(element, boardSelection)) onPlacementFailure(boardSelection);
     };
     update();
     window.addEventListener("resize", update);

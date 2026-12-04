@@ -22,14 +22,14 @@ function preferredSides(anchor: Rect, words: readonly WordRect[]): PlacementSide
 }
 
 export function placeBoardDefinition({
-  anchor, words, viewport, width, height, previous,
+  anchor, words, viewport, width, height, preferredHeight = height,
 }: {
   anchor: Rect;
   words: readonly WordRect[];
   viewport: Rect;
   width: number;
   height: number;
-  previous?: Placement;
+  preferredHeight?: number;
 }): Placement | undefined {
   const cx = (anchor.left + anchor.right) / 2;
   const cy = (anchor.top + anchor.bottom) / 2;
@@ -77,16 +77,6 @@ export function placeBoardDefinition({
     return { side, left, top, height, pointer: { x, y, angle: Math.atan2(-dx, dy), length, width: diagonal ? 14 : 11 } };
   }
 
-  if (previous) {
-    const { side, left } = previous;
-    const top = side.startsWith("above") ? previous.top + previous.height - height : previous.top;
-    if (left >= bounds.left && left + width <= bounds.right && top >= bounds.top && top + height <= bounds.bottom &&
-        !protectedWords.some(word => fitsHorizontally(left, word) && top < word.bottom && top + height > word.top)) {
-      const placement = candidate(side, left, top, height);
-      if (placement) return placement;
-    }
-  }
-
   let compact: Placement | undefined;
   for (const side of preferredSides(anchor, words)) {
     const minX = side.endsWith("right") ? Math.max(bounds.left, anchor.right + gap) : bounds.left;
@@ -118,7 +108,7 @@ export function placeBoardDefinition({
         const top = clamp(cy - fittedHeight / 2, start, stop - fittedHeight);
         const placement = candidate(side, left, top, fittedHeight);
         if (!placement) continue;
-        if (fittedHeight === height) {
+        if (fittedHeight >= preferredHeight) {
           const distance = Math.hypot(cx - left - placement.pointer.x, cy - top - placement.pointer.y);
           if (distance < bestDistance) {
             full = placement;
@@ -132,6 +122,21 @@ export function placeBoardDefinition({
     if (full) return full;
   }
   return compact;
+}
+
+export function fitBoardDefinitionContent(placement: Placement, contentHeight: number) {
+  const height = Math.min(contentHeight, placement.height);
+  const bottom = placement.top + placement.height;
+  const pointerTop = placement.top + placement.pointer.y;
+  const top = placement.side.startsWith("above") ? bottom - height
+    : placement.side.startsWith("below") ? placement.top
+      : clamp(pointerTop - Math.min(24, height - 9), placement.top, bottom - height);
+  return {
+    ...placement,
+    top,
+    height,
+    pointer: { ...placement.pointer, y: pointerTop - top },
+  };
 }
 
 export function boardDefinitionOutline({ side, pointer, height }: Placement, width: number, renderedHeight: number) {

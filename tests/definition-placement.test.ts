@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boardDefinitionOutline, placeBoardDefinition } from "../src/components/definitionPlacement";
+import { boardDefinitionOutline, fitBoardDefinitionContent, placeBoardDefinition } from "../src/components/definitionPlacement";
 
 const viewport = { left: 0, top: 0, right: 736, bottom: 500 };
 const anchor = { left: 300, top: 200, right: 324, bottom: 224 };
@@ -70,15 +70,31 @@ test("cramped intersections reject distant placements beyond the defined words",
   }), undefined);
 });
 
-test("more definition text keeps an existing tooltip attached when there is room", () => {
-  const options = { ...tooltip, anchor, words: [across] };
-  const previous = placeBoardDefinition({ ...options, height: 42 });
-  assert(previous);
-  const placement = placeBoardDefinition({ ...options, previous });
-  assert(placement);
-  assert.equal(placement.side, previous.side);
-  assert.equal(placement.left, previous.left);
-  assert.equal(placement.top + placement.height, previous.top + previous.height);
+test("loading and loaded tooltips share the same reservation and arrow", () => {
+  for (const words of [[across], [down], [across, down]]) {
+    const reserved = placeBoardDefinition({ ...tooltip, height: 362, preferredHeight: 198, anchor, words });
+    assert(reserved);
+    const loading = fitBoardDefinitionContent(reserved, 42);
+    const loaded = fitBoardDefinitionContent(reserved, 450);
+    assert.equal(loaded.side, loading.side);
+    assert.equal(loaded.left, loading.left);
+    assert.equal(loaded.top + loaded.pointer.y, loading.top + loading.pointer.y);
+    assert.equal(loaded.pointer.angle, loading.pointer.angle);
+    assert.equal(loaded.height, reserved.height);
+  }
+});
+
+test("a cramped intersection reserves the sheet even when a loading line could float", () => {
+  const tile = { left: 300, right: 324, top: 83, bottom: 107 };
+  const options = {
+    width: 240, anchor: tile, viewport: { left: 0, right: 1024, top: 0, bottom: 190 },
+    words: [
+      { ...tile, left: 190, right: 420, direction: "across" as const },
+      { ...tile, top: 12, bottom: 180, direction: "down" as const },
+    ],
+  };
+  assert(placeBoardDefinition({ ...options, height: 42 }));
+  assert.equal(placeBoardDefinition({ ...options, height: 174, preferredHeight: 174 }), undefined);
 });
 
 test("the straight pointer interrupts the tooltip edge in one closed outline", () => {
