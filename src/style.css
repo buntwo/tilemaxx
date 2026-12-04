@@ -2593,10 +2593,6 @@ label + label {
   min-width: 0;
   min-height: 16px;
 }
-.result-word-detail .bingo-badge {
-  flex: none;
-  line-height: 10px;
-}
 .result-row .result-score-delta[data-loss="low"] { color: var(--point-loss-low); }
 .result-row .result-score-delta[data-loss="mid"] { color: var(--point-loss-mid); }
 .result-row .result-score-delta[data-loss="high"] { color: var(--point-loss-high); }
@@ -3142,14 +3138,15 @@ label + label {
   padding: 0 2px;
 }
 .bingo-badge {
+  --bingo-badge-size: 14px;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  justify-content: center;
+  flex: none;
+  width: var(--bingo-badge-size);
+  height: var(--bingo-badge-size);
   margin-right: 6px;
-  padding: 2px 4px;
   border-radius: 4px;
-  font-size: 8px;
-  font-weight: 800;
   vertical-align: middle;
 }
 .bingo-badge,
@@ -5004,7 +5001,7 @@ label + label {
   color: #62460b;
   background: #f5df9e;
 }
-.bingo-word-score .bingo-badge { margin: 0; padding: 0; }
+.bingo-word-score .bingo-badge { --bingo-badge-size: 10px; margin: 0; }
 .board-word-score.down {
   left: 50%;
   top: calc(100% + 2px);
@@ -5504,7 +5501,7 @@ label + label {
 .rack-simulation-stats dd { color: var(--primary); margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .exchange-examples { list-style: none; padding: 0; }
 .exchange-example-play { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; }
-.exchange-example-play .bingo-badge { margin-right: 0; line-height: 10px; }
+.exchange-example-play .bingo-badge { margin-right: 0; }
 .exchange-example-score, .exchange-example-chance { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .exchange-example-chance { color: var(--primary); font-weight: 650; }
 .exchange-draw-options { display: flex; flex-wrap: wrap; gap: 3px 6px; margin-top: 3px; color: var(--muted); font-size: 11px; }
@@ -7245,14 +7242,9 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
   gap: 0.25em;
 }
 .last-play-word .bingo-badge {
-  justify-content: center;
-  flex: none;
-  width: 13px;
-  height: 12px;
-  padding: 0;
+  --bingo-badge-size: 12px;
   border-radius: 3px;
 }
-.last-play-word .bingo-badge svg { flex: none; }
 .last-play-points { color: var(--text); white-space: nowrap; }
 .last-play-breakdown {
   position: absolute;
@@ -7834,6 +7826,9 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
   gap: 4px;
   padding-block: 4px;
   width: 100%;
+}
+.board-entry > .tile-letter-picker {
+  padding-inline: 16px;
 }
 .tile-letter-picker .button {
   min-width: 36px;
