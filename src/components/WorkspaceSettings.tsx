@@ -35,7 +35,7 @@ const sections = [
     options: [
       ["animatePlayedTiles", "Animate tiles when playing a move"],
       ["skipPlayedTiles", "Skip played tiles during board entry"],
-      ["showBoardLetterButtons", "Show board letter buttons"],
+      ["showBoardLetterButtons", "Show board letter buttons (e.g. Æ, Ø, Å, Ü)"],
       ["showBoardZoomPreview", "Show board preview when zoomed in"],
     ],
   },

@@ -3836,6 +3836,7 @@ test("letters and periods follow the board entry skip setting, and Backspace ret
 });
 
 test("board letter buttons are opt-in and can enter printed and blank letters", async () => {
+  const label = "Show board letter buttons (e.g. Æ, Ø, Å, Ü)";
   localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({ skipPlayedTiles: true }));
   remote.games[0] = {
     ...game(),
@@ -3850,7 +3851,7 @@ test("board letter buttons are opt-in and can enter printed and blank letters", 
 
   await user.click(cell("Settings"));
   const settings = within(screen.getByRole("dialog", { name: "Settings" }));
-  const shortcuts = settings.getByRole<HTMLInputElement>("checkbox", { name: "Show board letter buttons" });
+  const shortcuts = settings.getByRole<HTMLInputElement>("checkbox", { name: label });
   expect(shortcuts.checked).toBe(false);
   await user.click(shortcuts);
   await user.click(settings.getByRole("button", { name: "Close dialog" }));
@@ -3864,7 +3865,7 @@ test("board letter buttons are opt-in and can enter printed and blank letters", 
 
   await user.click(cell("Settings"));
   const reopened = within(screen.getByRole("dialog", { name: "Settings" }));
-  await user.click(reopened.getByRole("checkbox", { name: "Show board letter buttons" }));
+  await user.click(reopened.getByRole("checkbox", { name: label }));
   await user.click(reopened.getByRole("button", { name: "Close dialog" }));
   await user.click(screen.getByRole("button", { name: /^L8:/ }));
   expect(screen.queryByRole("group", { name: "Board letters" })).toBeNull();

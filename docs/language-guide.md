@@ -46,6 +46,6 @@ Scrabble awards 50 points for placing all seven tiles in one turn. Wordfeud awar
 
 ## Enter letters and choose a list in Tilemaxx
 
-- Enter each tile separately. On a rack, type `?` for a blank. On a board, select a square and use **Blank** or press **Space** before typing the assigned letter. Enable **Show board letter buttons** under **Settings → Browser → Gameplay** to enter letters such as Æ, Ø, or Å or pick a blank assignment using buttons below the board. The setting is off by default.
+- Enter each tile separately. On a rack, type `?` for a blank. On a board, select a square and use **Blank** or press **Space** before typing the assigned letter. Enable **Show board letter buttons (e.g. Æ, Ø, Å, Ü)** under **Settings → Browser → Gameplay** to enter letters or pick a blank assignment using buttons below the board. The setting is off by default.
 - Choose **Language for imported list** and upload a UTF-8 file with one playable word per line. A list can be used by either board layout for that language. The active board’s alphabet determines which words can be played with its tiles.
 - Set a shared default under **Settings → Server → Default word lists**. Bokmål and Nynorsk each have their own default. For Swedish Strict or All Forms, choose the matching list in **New game** if it differs from your Swedish default. Use the **Word list checker** to check a spelling against an installed list.
