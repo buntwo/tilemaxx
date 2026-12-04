@@ -74,6 +74,7 @@ export default function BoardEntry({
   ref,
   game,
   skipPlayedTiles,
+  showBoardLetterButtons,
   phoneLayout,
   hideHelp,
   readOnly,
@@ -100,6 +101,7 @@ export default function BoardEntry({
   ref?: Ref<BoardEntryHandle>;
   game: Game;
   skipPlayedTiles: boolean;
+  showBoardLetterButtons: boolean;
   phoneLayout?: boolean;
   hideHelp?: boolean;
   readOnly?: boolean;
@@ -205,6 +207,7 @@ export default function BoardEntry({
         }
         hideHelp={hideHelp}
         skipPlayedTiles={skipPlayedTiles}
+        showBoardLetterButtons={showBoardLetterButtons}
         phoneLayout={phoneLayout}
         readOnly={readOnly}
         archivedBoard={game.archived ? game.archivedBoard : undefined}
@@ -325,6 +328,7 @@ export function BoardInput({
   hideHelp = false,
   readOnly = false,
   skipPlayedTiles = false,
+  showBoardLetterButtons = true,
   phoneLayout = false,
   showTileEditButtons = false,
   wordScores,
@@ -360,6 +364,7 @@ export function BoardInput({
   hideHelp?: boolean;
   readOnly?: boolean;
   skipPlayedTiles?: boolean;
+  showBoardLetterButtons?: boolean;
   phoneLayout?: boolean;
   showTileEditButtons?: boolean;
   wordScores?: (index: number) => ReturnType<typeof boardWordsAt>;
@@ -919,7 +924,7 @@ export function BoardInput({
           }
         }}
       />
-      {variant && !readOnly && !toggleMark && !locating && !defining && selected !== null &&
+      {showBoardLetterButtons && variant && !readOnly && !toggleMark && !locating && !defining && selected !== null &&
         (pendingBlank || alphabet.natural !== LATIN_LETTERS) && (
           <div className="tile-letter-picker" role="group" aria-label={pendingBlank ? "Assign blank letter" : "Board letters"}>
             {[...(pendingBlank ? alphabet.letters : alphabet.natural)].filter(

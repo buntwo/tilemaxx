@@ -18,7 +18,7 @@ import { archiveForReview } from "../../shared/archive-history";
 import { BoardEditHistory } from "../../shared/board-entry";
 import { emptyScoring, playTrackedMove, recordBoardlessTurn, recordOpponentPlay } from "../../shared/game-scoring";
 import { summarizeGame } from "../../shared/game-index";
-import { PRESETS } from "../../shared/presets";
+import { PRESETS, templateForLanguage } from "../../shared/presets";
 import { importBoard } from "../../shared/screenshot";
 import {
   applyMove,
@@ -3833,6 +3833,43 @@ test("letters and periods follow the board entry skip setting, and Backspace ret
   await user.click(screen.getByRole("button", { name: /^H8: C/ }));
   await user.keyboard("CQ");
   expect(current().board.slice(112, 116)).toEqual(["C", "Q", "t", "r"]);
+});
+
+test("board letter buttons are opt-in and can enter printed and blank letters", async () => {
+  localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({ skipPlayedTiles: true }));
+  remote.games[0] = {
+    ...game(),
+    template: templateForLanguage(PRESETS[0], "da"),
+    revision: 1,
+  };
+  const user = await start();
+  await user.click(cell("H8: DW, start"));
+  expect(screen.queryByRole("group", { name: "Board letters" })).toBeNull();
+  await user.keyboard("Ø Q");
+  expect(current().board.slice(112, 114)).toEqual(["Ø", "q"]);
+
+  await user.click(cell("Settings"));
+  const settings = within(screen.getByRole("dialog", { name: "Settings" }));
+  const shortcuts = settings.getByRole<HTMLInputElement>("checkbox", { name: "Show board letter buttons" });
+  expect(shortcuts.checked).toBe(false);
+  await user.click(shortcuts);
+  await user.click(settings.getByRole("button", { name: "Close dialog" }));
+  await user.click(screen.getByRole("button", { name: /^J8:/ }));
+  const letters = within(screen.getByRole("group", { name: "Board letters" }));
+  await user.click(letters.getByRole("button", { name: "Place Æ" }));
+  await user.keyboard(" ");
+  const blanks = within(screen.getByRole("group", { name: "Assign blank letter" }));
+  await user.click(blanks.getByRole("button", { name: "Assign blank Ü" }));
+  expect(current().board.slice(112, 116)).toEqual(["Ø", "q", "Æ", "ü"]);
+
+  await user.click(cell("Settings"));
+  const reopened = within(screen.getByRole("dialog", { name: "Settings" }));
+  await user.click(reopened.getByRole("checkbox", { name: "Show board letter buttons" }));
+  await user.click(reopened.getByRole("button", { name: "Close dialog" }));
+  await user.click(screen.getByRole("button", { name: /^L8:/ }));
+  expect(screen.queryByRole("group", { name: "Board letters" })).toBeNull();
+  await user.keyboard(" ");
+  expect(screen.queryByRole("group", { name: "Assign blank letter" })).toBeNull();
 });
 
 test("board entry keeps the outlined arrow visible while entering a blank", async () => {
@@ -8579,7 +8616,7 @@ test("workspace settings keep board previews visible with plain rack tiles and p
       (name) =>
         within(dialog().getByRole("group", { name })).getAllByRole("checkbox").length,
     ),
-  ).toEqual([2, 3, 1]);
+  ).toEqual([2, 4, 1]);
   expect(hardwareInfo().getByText("Browser concurrency hint").nextElementSibling?.textContent).toBe("8");
   expect(computeLimit()).toBe("8");
   expect(option(workerOption).checked).toBe(false);

@@ -7833,6 +7833,9 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
   padding-block: 4px;
   width: 100%;
 }
+.board-entry > .tile-letter-picker {
+  padding-inline: 16px;
+}
 .tile-letter-picker .button {
   min-width: 36px;
   min-height: 36px;

@@ -1567,6 +1567,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   key={`${game.id}:${enteringOwnPlay ? "own-play" : "board"}`}
                   game={game}
                   skipPlayedTiles={preferences.skipPlayedTiles}
+                  showBoardLetterButtons={preferences.showBoardLetterButtons}
                   phoneLayout={narrowLayout}
                   hideHelp
                   zoom={boardZoom}
