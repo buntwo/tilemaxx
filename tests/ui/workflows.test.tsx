@@ -5672,6 +5672,28 @@ test("new games and copies require a connection while a saved game stays editabl
   expect(newGame.disabled).toBe(false);
 });
 
+test("the active game header shortens the CrossPlay platform name", async () => {
+  const platform = "NYT Crossplay";
+  remote.games[0] = { ...remote.games[0], platform };
+  remote.games.push(archiveGame({ ...game(), id: "archived-crossplay", name: "Archived match", platform }));
+  const user = await start(1200);
+
+  const headerMetadata = { selector: ".game-heading-metadata" };
+  expect(screen.getByText("CrossPlay · EN-US", headerMetadata).title).toBe("CrossPlay · Test words");
+  expect(cell("Switch game").getAttribute("aria-description")).toContain("CrossPlay · EN-US");
+  await user.click(cell("Switch game"));
+  expect(screen.getByRole("menuitemradio", { name: /^First game/ }).textContent).toContain(platform);
+  await user.keyboard("{Escape}");
+
+  await user.click(navLink("Active games list"));
+  expect(screen.getByRole("button", { name: /^First game/ }).textContent).toContain(platform);
+  await user.click(navLink("Archived games"));
+  const archived = screen.getByRole("button", { name: /^Archived match/ });
+  expect(archived.textContent).toContain(platform);
+  await user.click(archived);
+  expect((await screen.findByText(`${platform} · EN-US`, headerMetadata)).title).toBe(`${platform} · Test words`);
+});
+
 test("multiple games retain separate racks and word lists", async () => {
   remote.dictionaries.push({
     ...remote.dictionaries[0],

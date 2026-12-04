@@ -132,6 +132,7 @@ import { store, useStore } from "./store";
 import { premiumPalette } from "./premium-palettes";
 import NewGameDialog from "./components/NewGameDialog";
 import {
+  RULE_NAMES,
   type BoardTemplate,
   type BoardlessTurn,
   type Game,
@@ -994,7 +995,11 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     if (sidebarOverlay) setSidebarDrawerOpen(visible);
     else setSidebarCollapsed(!visible);
   }
-  const headingContext = [selectedGame?.solo && "Solo", selectedGame?.platform];
+  const platform = selectedGame?.platform;
+  const headingPlatform = !selectedGame?.archived && platform?.toLowerCase() === RULE_NAMES.crossplay.toLowerCase()
+    ? "CrossPlay"
+    : platform;
+  const headingContext = [selectedGame?.solo && "Solo", headingPlatform];
   const headingLanguage = game
     ? gameLanguageCode(gameWordLanguage(game.template.rules), game.englishVariant)
     : gameLanguageCode(selectedGame?.language, selectedGame?.englishVariant);
