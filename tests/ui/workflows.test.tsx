@@ -10541,6 +10541,46 @@ test("an active empty-bag game can solve with two partial racks and no refill hi
 });
 
 
+test("Show premiums reveals covered bonuses without clearing a pinned move", async () => {
+  const sample = { ...game(), revision: 1 };
+  sample.board.splice(111, 3, "C", "A", "T");
+  sample.template.premiums[114] = "QL";
+  sample.rack = "S";
+  remote.games[0] = sample;
+  const user = await start(390);
+  const board = within(screen.getByRole("region", { name: "Game board" }));
+  const showPremiums = () => board.getByRole("button", { name: "Show premiums" });
+  const center = () => board.getByRole("button", { name: /^H8: A/ });
+  const standardTile = await board.findByRole("button", { name: "G8: C" });
+  const emptyPremium = board.getByRole("button", { name: "J8: QL" });
+  expect(showPremiums().getAttribute("aria-pressed")).toBe("false");
+  expect(center().querySelector(".tile-premium")).toBeNull();
+
+  await user.click(showPremiums());
+  expect(showPremiums().getAttribute("aria-pressed")).toBe("true");
+  expect(center().getAttribute("aria-label")).toBe("H8: A, double word, start");
+  expect(center().querySelector(".tile-premium")?.textContent).toBe("DW");
+  expect(standardTile.hasAttribute("data-revealed-premium")).toBe(false);
+  expect(emptyPremium).toHaveProperty("disabled", false);
+
+  const possible = within(screen.getByRole("region", { name: "Possible moves" }));
+  await user.click(possible.getByRole("button", { name: "Find moves" }));
+  const move = (await possible.findAllByRole("button", { name: /^CATS, / }))[0];
+  await user.pointer([{ keys: "[TouchA]", target: move }, { keys: "[/TouchA]" }]);
+  const previewTile = () => board.getByRole("button", { name: /^J8: S/ });
+  expect(previewTile().classList.contains("ghost")).toBe(true);
+  expect(previewTile().querySelector(".tile-premium")?.textContent).toBe("QL");
+  expect(previewTile().getAttribute("aria-label")).toBe("J8: S, quadruple letter");
+
+  await user.click(showPremiums());
+  expect(showPremiums().getAttribute("aria-pressed")).toBe("false");
+  expect(previewTile().classList.contains("ghost")).toBe(true);
+  expect(previewTile().querySelector(".tile-premium")).toBeNull();
+  expect(center().querySelector(".tile-premium")).toBeNull();
+  expect(current().board).toEqual(sample.board);
+  expect(current().rack).toBe("S");
+});
+
 test.each([390, 1200])("Define clears a preview and keeps Possible moves open at %ipx", async (width) => {
   const phone = width === 390;
   const request = fetch;

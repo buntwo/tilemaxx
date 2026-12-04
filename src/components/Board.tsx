@@ -15,6 +15,7 @@ import {
   type BoardTemplate,
   type Move,
   type Player,
+  type Premium,
   coordinate,
 } from "../../shared/model";
 import { BingoBadge } from "./MoveWord";
@@ -25,6 +26,14 @@ import TileFace from "./TileFace";
 import type { BoardZoom } from "./useBoardZoom";
 
 const TILE_HOLD_MS = 450;
+const premiumNames: Record<Exclude<Premium, "">, string> = {
+  DL: "double letter",
+  TL: "triple letter",
+  QL: "quadruple letter",
+  DW: "double word",
+  TW: "triple word",
+  QW: "quadruple word",
+};
 
 function EntryArrow({ direction }: { direction: "across" | "down" }) {
   const Arrow = direction === "across" ? ArrowRight : ArrowDown;
@@ -63,6 +72,7 @@ export default function Board({
   overlay,
   wordScores,
   defining = false,
+  showPremiums = false,
   definedSquare,
   onDefine,
   zoom,
@@ -95,6 +105,7 @@ export default function Board({
   overlay?: ReactNode;
   wordScores?: (index: number) => ReturnType<typeof boardWordsAt>;
   defining?: boolean;
+  showPremiums?: boolean;
   definedSquare?: number;
   onDefine?: (tile: HTMLButtonElement, index: number) => boolean;
   zoom?: BoardZoom;
@@ -159,7 +170,8 @@ export default function Board({
       bonus = template.premiums[i],
       marked = markedSquares?.has(i),
       overlay = cellOverlay?.(i),
-      awaitingBlank = selected === i && pendingBlank;
+      awaitingBlank = selected === i && pendingBlank,
+      revealedPremium = showPremiums && tile && !awaitingBlank ? bonus : "";
     return (
       <button
         type="button"
@@ -169,10 +181,11 @@ export default function Board({
         data-draft-tile={draft || undefined}
         data-missing-rack={!!missing || undefined}
         data-definition-open={definedSquare === i || undefined}
+        data-revealed-premium={revealedPremium || undefined}
         disabled={disabled || (defining && !board[i])}
         tabIndex={compact && !overlay ? -1 : undefined}
         className={`square ${bonus.toLowerCase()} ${tile ? "occupied" : ""} ${tile || awaitingBlank ? "tile-face" : ""} ${ghost ? "ghost" : ""} ${archiveEdit ? "archive-edit" : ""} ${trial ? "trial-tile" : ""} ${selected === i ? "selected" : ""} ${tile && tile === tile.toLowerCase() ? "blank" : ""} ${awaitingBlank ? "pending-blank" : ""}${highlight === i ? " defense-square" : ""}${wordTiles.has(i) ? " word-hover" : ""}${marked ? " move-filter-square" : ""}`}
-        aria-label={`${coordinate(i, n)}${tile ? `: ${tile.toUpperCase()}${tile === tile.toLowerCase() ? " blank" : ""}` : bonus ? `: ${bonus}` : ": empty"}${i === template.start ? ", start" : ""}${archiveEdit ? ", edited after archiving" : ""}${trial ? ", trial tile" : ""}${overlay ? `, ${overlay.label}` : ""}${marked && !selectingSquares ? ", required for move filter" : ""}${missing ? `, missing ${missing} from rack` : draft ? ", draft tile" : ""}`}
+        aria-label={`${coordinate(i, n)}${tile ? `: ${tile.toUpperCase()}${tile === tile.toLowerCase() ? " blank" : ""}` : bonus ? `: ${bonus}` : ": empty"}${revealedPremium ? `, ${premiumNames[revealedPremium]}` : ""}${i === template.start ? ", start" : ""}${archiveEdit ? ", edited after archiving" : ""}${trial ? ", trial tile" : ""}${overlay ? `, ${overlay.label}` : ""}${marked && !selectingSquares ? ", required for move filter" : ""}${missing ? `, missing ${missing} from rack` : draft ? ", draft tile" : ""}`}
         aria-pressed={
           cellOverlay
             ? overlay
@@ -281,7 +294,7 @@ export default function Board({
             <text x="12" y="12" dy=".04em" textAnchor="middle" dominantBaseline="central">?</text>
           </svg>
         ) : tile ? (
-          <TileFace tile={tile} rules={template.rules} hidePoints={!!missing} />
+          <TileFace tile={tile} rules={template.rules} hidePoints={!!missing} premium={revealedPremium} />
         ) : i === template.start ? (
           <>
             <Star
@@ -339,6 +352,7 @@ export default function Board({
         aria-label={`${template.name} board`}
         data-preview-player={placed.size ? previewPlayer : undefined}
         data-defining={defining || undefined}
+        data-show-premiums={showPremiums || undefined}
         onPointerOver={
           wordScores &&
           ((event) => {

@@ -13,7 +13,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { BookOpenText, Trash2, X } from "lucide-react";
+import { BookOpenText, Grid2X2, Trash2, X } from "lucide-react";
 import Board from "./Board";
 import type { BoardZoom } from "./useBoardZoom";
 import BoardHistoryControls from "./BoardHistoryControls";
@@ -48,7 +48,11 @@ type MoveFilterSelection = {
   marks: ReadonlySet<number>;
   onToggle?: (index: number) => void;
 };
-type MoveReviewStrip = (defineButton: ReactNode, defineHint?: string) => ReactNode;
+type MoveReviewStrip = (controls: {
+  defineButton: ReactNode;
+  defineHint?: string;
+  premiumsButton: ReactNode;
+}) => ReactNode;
 
 export type BoardEntryHandle = {
   toggleCoordinateOverlay: () => "opened" | "closed" | false;
@@ -218,6 +222,7 @@ export default function BoardEntry({
         definePreview={definePreview}
         onDefineStart={onDefineStart}
         renderMoveReviewStrip={renderMoveReviewStrip}
+        premiumControl
         wordScores={displayBoard ? undefined : wordScores}
         definitionLanguage={displayBoard ? undefined : definitionLanguageForRules(game.template.rules)}
         onSelect={onSelect}
@@ -316,6 +321,7 @@ export function BoardInput({
   definePreview,
   onDefineStart,
   renderMoveReviewStrip,
+  premiumControl = false,
   onChange,
   onSelect,
   onSolve,
@@ -352,6 +358,7 @@ export function BoardInput({
   definePreview?: boolean;
   onDefineStart?: () => void;
   renderMoveReviewStrip?: MoveReviewStrip;
+  premiumControl?: boolean;
   onChange: (board: BoardState, kind: EditKind, direction: Direction) => void;
   onSelect?: () => void;
   onSolve?: () => void;
@@ -385,6 +392,7 @@ export function BoardInput({
   const [atEnd, setAtEnd] = useState(false);
   const [coordinateQuery, setCoordinateQuery] = useState<string | null>(null);
   const [defining, setDefining] = useState(false);
+  const [showPremiums, setShowPremiums] = useState(false);
   const entry = useRef<HTMLDivElement>(null);
   const coordinatePrefix = useRef<string | null>(null);
   // Backspace reverses an automatic jump without erasing the intervening tiles.
@@ -762,6 +770,14 @@ export function BoardInput({
   }
 
   const defineButton = <BoardDefineButton disabled={!canDefine} defining={defining} onClick={toggleDefine} />;
+  const premiumsButton = premiumControl && (
+    <button type="button" className="text-button board-premiums"
+      aria-label="Show premiums" aria-pressed={showPremiums} title="Show premiums"
+      data-move-preview-action onClick={() => setShowPremiums((shown) => !shown)}>
+      <Grid2X2 size={15} aria-hidden="true" />
+      <span className="board-control-label">Show premiums</span>
+    </button>
+  );
 
   return (
     <div
@@ -791,6 +807,7 @@ export function BoardInput({
         uncertain={uncertain}
         wordScores={readOnly || toggleMark || locating ? undefined : wordScores}
         defining={defining}
+        showPremiums={showPremiums}
         definedSquare={
           definitions.anchor ? Number(definitions.anchor.dataset.cell) : undefined
         }
@@ -942,7 +959,7 @@ export function BoardInput({
             ))}
           </div>
         )}
-      {renderMoveReviewStrip ? renderMoveReviewStrip(defineButton, defineHint) : <div
+      {renderMoveReviewStrip ? renderMoveReviewStrip({ defineButton, defineHint, premiumsButton }) : <div
         className={`direct-entry-tools${historyControls ? " with-board-history" : ""}`}
       >
         {statusAction}
@@ -980,6 +997,7 @@ export function BoardInput({
             </>
           )}
           {turnActions}
+          {premiumsButton}
           {(definitionLanguage || historyControls) && defineButton}
           {historyControls}
         </div>

@@ -1630,7 +1630,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                     !squareFilter.selecting &&
                     boardHistoryControls
                   }
-                  renderMoveReviewStrip={moveReview.showing && !squareFilter.selecting ? (defineButton, defineHint) => (
+                  renderMoveReviewStrip={moveReview.showing && !squareFilter.selecting ? ({ defineButton, defineHint, premiumsButton }) => (
                     <div className="board-review-actions">
                       <span aria-live="polite">
                         {defineHint ?? (preview ? (
@@ -1656,6 +1656,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                           </button>
                         )}
                         {boardTurnControls}
+                        {premiumsButton}
                         {defineButton}
                         {boardHistoryControls}
                       </div>
