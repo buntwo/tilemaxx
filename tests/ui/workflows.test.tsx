@@ -4711,6 +4711,8 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
     expect(grid?.getAttribute("data-defining")).toBe("true");
     expect(entry()).toHaveProperty("disabled", true);
     expect(empty).toHaveProperty("disabled", true);
+    expect(tile).toHaveProperty("disabled", false);
+    expect(grid?.querySelector("[data-definition-open]")).toBeNull();
     await user.click(cell("Cancel"));
     expect(grid?.hasAttribute("data-defining")).toBe(false);
     expect(empty).toHaveProperty("disabled", false);

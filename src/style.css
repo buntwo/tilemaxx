@@ -4985,10 +4985,6 @@ label + label {
   outline: 2px solid var(--primary);
   outline-offset: -2px;
 }
-.board-grid[data-defining] .square.occupied:not(.ghost) {
-  outline: 1px solid var(--primary);
-  outline-offset: -1px;
-}
 .board-entry .square.occupied:not(.ghost) {
   -webkit-touch-callout: none;
 }
