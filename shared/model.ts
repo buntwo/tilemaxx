@@ -10,7 +10,7 @@ export const RULE_NAMES = {
   wwf: "Words With Friends",
   wordfeud: "Wordfeud",
   "wordfeud-fr": "Wordfeud (French)",
-  crossplay: "NYT Crossplay",
+  crossplay: "Crossplay",
   lexulous: "Lexulous",
   "lexulous-fr": "Lexulous (French)",
   "lexulous-it": "Lexulous (Italian)",

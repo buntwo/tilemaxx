@@ -95,7 +95,6 @@ import {
   IncompleteMoveHistoryIcon,
   readGameDetails,
   shortGameLanguageCode,
-  shortGamePlatformName,
 } from "./components/GameDetails";
 import GameList from "./components/GameList";
 import ArchiveStats from "./components/ArchiveStats";
@@ -995,8 +994,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     if (sidebarOverlay) setSidebarDrawerOpen(visible);
     else setSidebarCollapsed(!visible);
   }
-  const headingPlatform = shortGamePlatformName(selectedGame?.platform);
-  const headingContext = [selectedGame?.solo && "Solo", headingPlatform];
+  const headingContext = [selectedGame?.solo && "Solo", selectedGame?.platform];
   const headingLanguage = game
     ? shortGameLanguageCode(gameWordLanguage(game.template.rules), game.englishVariant)
     : shortGameLanguageCode(selectedGame?.language, selectedGame?.englishVariant);

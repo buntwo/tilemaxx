@@ -11,7 +11,7 @@ bag. Game scores, turn review, and archived games show your own plays and
 score. The game finishes when you play the last tile, or you can choose
 **End game** under **Game options → Manage game**.
 
-For a tracked two-player game with **NYT Crossplay** rules, Tilemaxx finishes
+For a tracked two-player game with **Crossplay** rules, Tilemaxx finishes
 the game after both players record a play or pass following the draw of the last
 tile. The final score is the total from recorded plays.
 

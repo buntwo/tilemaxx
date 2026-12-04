@@ -2,7 +2,7 @@ import { dictionaryMatchesRules } from "../../shared/dictionaries";
 import { useId, useState, type ReactNode } from "react";
 import { History, Info } from "lucide-react";
 import { opponentNameMatches } from "../../shared/game-index";
-import { defaultEnglishVariant, englishVariants, gameWordLanguage, localDate, MAX_GAME_NOTES, RULE_NAMES, type Dictionary, type EnglishVariant, type Game, type GameScoring, type Player } from "../../shared/model";
+import { defaultEnglishVariant, englishVariants, gameWordLanguage, localDate, MAX_GAME_NOTES, type Dictionary, type EnglishVariant, type Game, type GameScoring, type Player } from "../../shared/model";
 import { gameLanguageCode, type GameLanguage } from "../../shared/presets";
 import { gamePlatforms } from "../premium-palettes";
 import SuggestionInput from "./SuggestionInput";
@@ -25,10 +25,6 @@ export function shortGameLanguageCode(language: GameLanguage | undefined, englis
   if (code === "EN-US") return "US";
   if (code === "EN-GB") return "UK";
   return code;
-}
-
-export function shortGamePlatformName(platform?: string) {
-  return platform?.toLowerCase() === RULE_NAMES.crossplay.toLowerCase() ? "Crossplay" : platform;
 }
 
 const gameDateFormat = new Intl.DateTimeFormat(undefined, {

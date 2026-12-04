@@ -14,7 +14,7 @@ import { Check, ChevronRight, GripVertical } from "lucide-react";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
 import { gameTagsMatch } from "../../shared/game-tags";
 
-import { IncompleteMoveHistoryIcon, shortGameLanguageCode, shortGamePlatformName } from "./GameDetails";
+import { IncompleteMoveHistoryIcon, shortGameLanguageCode } from "./GameDetails";
 import { describeGameScore } from "./GameScoreBadge";
 import GameTagInput from "./GameTagInput";
 import GameTagBadges from "./GameTagBadges";
@@ -30,7 +30,7 @@ function GamePickerLabel({
   selected: boolean;
 }) {
   const language = shortGameLanguageCode(game.language, game.englishVariant);
-  const platform = shortGamePlatformName(game.platform);
+  const platform = game.platform;
   const metadata = [platform, language].filter(Boolean).join(" · ");
   return (
     <>

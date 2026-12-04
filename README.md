@@ -16,7 +16,7 @@
 
 - **Compare plays.** Check rack leave, bingo odds, and where strong replies could land. With an empty bag, calculate the best endgame line.
 - **Pick up on another device.** Boards, racks, and tracked scores save to your local server. Review turns with their original board and rack.
-- **Choose your rules.** Play on Scrabble, Super Scrabble, Words With Friends, Wordfeud, NYT Crossplay, or Lexulous layouts, or build your own.
+- **Choose your rules.** Play on Scrabble, Super Scrabble, Words With Friends, Wordfeud, Crossplay, or Lexulous layouts, or build your own.
 
 <p>
   <a href="docs/screenshots/phone-preview.webp"><img src="docs/screenshots/phone-preview.webp" width="258" alt="Phone view with REALIZED previewed on the board and a Play button below it."></a>

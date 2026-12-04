@@ -1795,7 +1795,7 @@ test("new game board follows the platform until the board is picked manually", a
   const platform = setup.getByRole("combobox", { name: "Platform" });
   await user.selectOptions(platform, "Wordfeud");
   expect(board).toHaveProperty("value", "wordfeud");
-  await user.selectOptions(platform, "NYT Crossplay");
+  await user.selectOptions(platform, "Crossplay");
   expect(board).toHaveProperty("value", "crossplay");
   await user.selectOptions(board, "super");
   await user.selectOptions(platform, "In person");
@@ -5682,8 +5682,8 @@ test("new games and copies require a connection while a saved game stays editabl
   expect(newGame.disabled).toBe(false);
 });
 
-test("game headers and the picker shorten Crossplay and English region labels", async () => {
-  const platform = "NYT Crossplay";
+test("game headers and the picker show Crossplay with short English region labels", async () => {
+  const platform = "Crossplay";
   remote.games[0] = { ...remote.games[0], platform };
   remote.games.push(
     { ...game(), id: "uk-crossplay", name: "UK match", platform, englishVariant: "en-GB" },

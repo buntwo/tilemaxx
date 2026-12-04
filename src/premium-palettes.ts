@@ -9,7 +9,7 @@ export const gamePlatforms = [
     aliases: ["wwf", "wwf2", "words with friends 2"],
   },
   { name: RULE_NAMES.wordfeud, palette: "wordfeud", board: "wordfeud", aliases: ["word feud"] },
-  { name: RULE_NAMES.crossplay, palette: "crossplay", board: "crossplay", aliases: ["crossplay"] },
+  { name: RULE_NAMES.crossplay, palette: "crossplay", board: "crossplay", aliases: [] },
   { name: RULE_NAMES.lexulous, palette: "lexulous", board: "lexulous", aliases: [] },
   { name: "In person", palette: "in-person", board: "scrabble", aliases: ["in-person", "irl"] },
 ] as const;
