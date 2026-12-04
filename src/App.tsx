@@ -731,6 +731,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       activeSort: next === "active" ? (workspace === "active" ? route.activeSort : lastActiveSort.current) : undefined,
       archiveQuery: next === "archive" ? route.archiveQuery : undefined,
       archiveTag: next === "archive" ? route.archiveTag : undefined,
+      gameListFilters: next === workspace ? route.gameListFilters : undefined,
       stats: next === "stats" ? route.stats : undefined,
     };
   }
@@ -742,7 +743,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     showWorkspace("games");
   }
   function selectProfile(id: string) {
-    navigate({ workspace, profileId: id, activeSort: route.activeSort, archiveQuery: route.archiveQuery, archiveTag: route.archiveTag });
+    navigate({ workspace, profileId: id, activeSort: route.activeSort, archiveQuery: route.archiveQuery, archiveTag: route.archiveTag, gameListFilters: route.gameListFilters });
   }
   function toolRoute(tool: WorkspaceTool) {
     return { ...route, profileId, tool };
@@ -1475,6 +1476,8 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
             headerControl={sidebarButton}
             games={workspace === "archive" ? archivedGames : activeGames}
             dictionaries={data.dictionaries}
+            filters={route.gameListFilters}
+            onFiltersChange={(gameListFilters) => navigate({ ...route, profileId, gameListFilters }, true)}
             query={workspace === "archive" ? route.archiveQuery ?? "" : activeFilters.query}
             onQueryChange={(query) => {
               if (workspace === "archive") navigate({ ...route, profileId, archiveQuery: query }, true);

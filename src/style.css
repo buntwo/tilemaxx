@@ -4203,20 +4203,43 @@ label + label {
   font-size: 11px;
 }
 .game-list-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 8px 14px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-areas:
+    "name name name tag tag tag"
+    "language language platform platform sort sort";
+  gap: 8px;
   margin-bottom: 12px;
 }
-.game-list-filter {
-  flex: 1 1 145px;
-  min-width: 0;
+.game-list-name-filter { grid-area: name; }
+.game-list-tag-filter { grid-area: tag; }
+.game-list-language-filter { grid-area: language; }
+.game-list-platform-filter { grid-area: platform; }
+.game-list-sort { grid-area: sort; }
+.game-list-controls :is(input, select) {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 8px;
+}
+.game-list-controls input {
   font-size: 16px;
 }
-.game-list-filter input { font-size: 16px; }
-.game-list-sort {
-  flex: 0 1 230px;
+.game-list-controls input::placeholder { font-size: 13px; }
+.game-list-controls select {
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+@container game-list (width < 520px) {
+  .game-list-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "name tag"
+      "language platform"
+      "sort sort";
+  }
+}
+@container game-list (width < 300px) {
+  .game-list-controls input::placeholder { font-size: 12px; }
 }
 .archive-view,
 .game-list-view {
@@ -4233,6 +4256,7 @@ label + label {
   white-space: nowrap;
 }
 .game-list-panel {
+  container: game-list / inline-size;
   padding: clamp(14px, 3vw, 24px);
 }
 .game-list-back {
@@ -4363,7 +4387,6 @@ label + label {
 .phone-layout .game-list-title h1 {
   font-size: clamp(20px, 6vw, 24px);
 }
-.phone-layout .game-list-sort { flex-grow: 1; }
 .phone-layout .game-list-view .game-list-back {
   width: 44px;
   min-height: 44px;

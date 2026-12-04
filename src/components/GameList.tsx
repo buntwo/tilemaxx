@@ -4,8 +4,9 @@ import { dictionaryWordListLanguage } from "../../shared/dictionaries";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
 import { gameTagsMatch } from "../../shared/game-tags";
 import type { Dictionary } from "../../shared/model";
-import { gameLanguageCode } from "../../shared/presets";
-import type { ActiveGameSort as GameListSort } from "../navigation";
+import { gameLanguageCode, wordListLanguage, wordListLanguageLabels } from "../../shared/presets";
+import type { ActiveGameSort as GameListSort, GameListFilters } from "../navigation";
+import { gamePlatformLabel } from "../premium-palettes";
 import { IncompleteMoveHistoryIcon, GameMetadata } from "./GameDetails";
 import GameScoreBadge, { describeGameScore } from "./GameScoreBadge";
 import GameTagBadges from "./GameTagBadges";
@@ -16,6 +17,11 @@ const opponentOrder = new Intl.Collator(undefined, {
   sensitivity: "base",
   numeric: true,
 });
+
+const languageFilterLabels = {
+  ...wordListLanguageLabels,
+  unknown: "Unknown language",
+};
 
 const turnLabels: Record<NonNullable<GameSummary["turnStatus"]>, string> = {
   you: "Your turn",
@@ -81,6 +87,8 @@ export default function GameList({
   dictionaries,
   headerControl,
   filterRef,
+  filters,
+  onFiltersChange,
   query,
   onQueryChange,
   tagQuery,
@@ -95,6 +103,8 @@ export default function GameList({
   dictionaries: readonly Dictionary[];
   headerControl?: ReactNode;
   filterRef?: Ref<HTMLInputElement>;
+  filters?: GameListFilters;
+  onFiltersChange: (filters: GameListFilters) => void;
   query: string;
   onQueryChange: (query: string) => void;
   tagQuery: string;
@@ -115,9 +125,29 @@ export default function GameList({
   const backLabel = archived ? "Back to games" : "Back to board";
   const hasSoloGames = games.some((game) => game.solo);
   const filterLabel = archived && !hasSoloGames ? "Filter by opponent" : "Filter by name";
-  const results = games.filter((game) => opponentNameMatches(game.name, query) && gameTagsMatch(game.tags, tagQuery));
+  const platforms = new Map<string, string>();
+  const languages = new Set<keyof typeof languageFilterLabels>();
+  const entries = games.map((game) => {
+    const dictionary = game.dictionaryId ? dictionariesById.get(game.dictionaryId) : undefined;
+    const language = game.language ?? (dictionary && dictionaryWordListLanguage(dictionary));
+    const languageKey = language ? wordListLanguage(language) : "unknown";
+    const platform = gamePlatformLabel(game.platform);
+    const platformKey = platform ? `platform:${platform.toLowerCase()}` : "unknown";
+    if (!platforms.has(platformKey)) platforms.set(platformKey, platform || "Unknown platform");
+    languages.add(languageKey);
+    return { game, dictionary, language, languageKey, platformKey };
+  });
+  const selectedPlatform = filters?.platform && platforms.has(filters.platform) ? filters.platform : "";
+  const languageOptions = [...languages].sort((a, b) => languageFilterLabels[a].localeCompare(languageFilterLabels[b]));
+  const selectedLanguage = languageOptions.find((language) => language === filters?.language) ?? "";
+  const results = entries.filter(({ game, languageKey, platformKey }) =>
+    (!selectedLanguage || languageKey === selectedLanguage) &&
+    (!selectedPlatform || platformKey === selectedPlatform) &&
+    opponentNameMatches(game.name, query) &&
+    gameTagsMatch(game.tags, tagQuery)
+  );
   if (sort !== "order") {
-    results.sort((a, b) => {
+    results.sort(({ game: a }, { game: b }) => {
       if (sort === "turn") return Number(b.turnStatus === "you") - Number(a.turnStatus === "you");
       if (sort === "last-move") return lastMoveSortTime(b) - lastMoveSortTime(a);
       const date = (game: GameSummary) => (archived ? game.endedOn ?? game.startedOn : game.startedOn) ?? "";
@@ -130,7 +160,7 @@ export default function GameList({
     });
   }
   const total = games.length.toLocaleString();
-  const count = query.trim() || tagQuery.trim()
+  const count = query.trim() || tagQuery.trim() || selectedLanguage || selectedPlatform
     ? `${results.length.toLocaleString()} / ${total}`
     : total;
 
@@ -158,7 +188,7 @@ export default function GameList({
             <div className="game-list-controls">
               <input
                 ref={filterRef}
-                className="game-list-filter"
+                className="game-list-name-filter"
                 type="search"
                 aria-label={filterLabel}
                 aria-keyshortcuts="Alt+F"
@@ -168,32 +198,51 @@ export default function GameList({
               />
               <GameTagInput
                 games={games}
-                className="game-list-filter"
+                className="game-list-tag-filter"
                 type="search"
                 aria-label="Filter by tag"
                 placeholder="Filter by tag"
                 value={tagQuery}
                 onValueChange={onTagQueryChange}
               />
-              <label className="game-list-sort">
-                Sort by
-                <select
-                  value={sort}
-                  onChange={(event) => onSort(event.currentTarget.value as GameListSort)}
-                >
-                  {!archived && <option value="last-move">Last move (newest first)</option>}
-                  {!archived && <option value="order">Game order</option>}
-                  <option value="date">{archived ? "Date (newest first)" : "Start date (newest first)"}</option>
-                  <option value="opponent">{hasSoloGames ? "Name" : "Opponent"} (A–Z)</option>
-                  {!archived && <option value="turn">Your turn first</option>}
-                </select>
-              </label>
+              <select
+                className="game-list-language-filter"
+                aria-label="Language"
+                value={selectedLanguage}
+                onChange={(event) => onFiltersChange({ ...filters, language: event.currentTarget.value })}
+              >
+                <option value="">All languages</option>
+                {languageOptions.map((value) => (
+                  <option key={value} value={value}>{languageFilterLabels[value]}</option>
+                ))}
+              </select>
+              <select
+                className="game-list-platform-filter"
+                aria-label="Platform"
+                value={selectedPlatform}
+                onChange={(event) => onFiltersChange({ ...filters, platform: event.currentTarget.value })}
+              >
+                <option value="">All platforms</option>
+                {[...platforms].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+              <select
+                className="game-list-sort"
+                aria-label="Sort by"
+                value={sort}
+                onChange={(event) => onSort(event.currentTarget.value as GameListSort)}
+              >
+                {!archived && <option value="last-move">Last move (newest first)</option>}
+                {!archived && <option value="order">Game order</option>}
+                <option value="date">{archived ? "Date (newest first)" : "Start date (newest first)"}</option>
+                <option value="opponent">{hasSoloGames ? "Name" : "Opponent"} (A–Z)</option>
+                {!archived && <option value="turn">Your turn first</option>}
+              </select>
             </div>
             {results.length ? (
               <ul className="game-list-rows">
-                {results.map((game) => {
-                  const dictionary = game.dictionaryId ? dictionariesById.get(game.dictionaryId) : undefined;
-                  const language = game.language ?? (dictionary && dictionaryWordListLanguage(dictionary));
+                {results.map(({ game, dictionary, language }) => {
                   return (
                     <li key={game.id}>
                       <button

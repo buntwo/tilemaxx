@@ -6450,6 +6450,55 @@ test("Active games filters by name when every game has an opponent", async () =>
   expect(list.getByRole("button", { name: /^Jo Smith/ })).toBeTruthy();
 });
 
+test.each(["Active games", "Archived games"])("%s combines language and platform with text filters", async (title) => {
+  const archived = title === "Archived games";
+  const frenchBoard = templateForLanguage(PRESETS.find(({ id }) => id === "wordfeud")!, "fr");
+  const fixtures: Game[] = [
+    { ...game(), name: "Club match", platform: "WWF2", englishVariant: "en-US", tags: ["League"] },
+    { ...game(), id: "practice", name: "Club practice", platform: "Words With Friends", englishVariant: "en-GB" },
+    { ...game(), id: "french", name: "Club Paris", platform: "Wordfeud", template: frenchBoard, tags: ["League"] },
+    { ...game(), id: "local", name: "Local game" },
+  ];
+  remote.games = archived
+    ? [game(), ...fixtures.map((fixture) => archiveGame({ ...fixture, id: `archived-${fixture.id}` }))]
+    : [{ ...fixtures[0], name: "First game" }, ...fixtures.slice(1)];
+  const user = await start();
+  await user.click(navLink(archived ? title : "Active games list"));
+  const list = within(screen.getByRole("region", { name: title }));
+  const language = list.getByRole("combobox", { name: "Language" });
+  const platform = list.getByRole("combobox", { name: "Platform" });
+  const count = list.getByLabelText(archived ? "Archived game count" : "Active game count");
+  expect(count.textContent).toBe("4");
+  expect(within(language).getAllByRole("option").map((option) => option.textContent))
+    .toEqual(["All languages", "English", "French"]);
+  expect(within(platform).getAllByRole("option").map((option) => option.textContent))
+    .toEqual(["All platforms", "Unknown platform", "Wordfeud", "Words With Friends"]);
+
+  await user.selectOptions(language, "fr");
+  await user.selectOptions(platform, "platform:words with friends");
+  expect(count.textContent).toBe("0 / 4");
+  expect(list.getByText("No matching games.")).toBeTruthy();
+  await user.selectOptions(language, "en");
+  expect(count.textContent).toBe("2 / 4");
+  expect(list.getByRole("button", { name: /^Club practice/ })).toBeTruthy();
+  const nameFilter = list.getByRole("searchbox", { name: archived ? "Filter by opponent" : "Filter by name" });
+  await user.type(nameFilter, "Club");
+  expect(count.textContent).toBe(archived ? "2 / 4" : "1 / 4");
+  await user.clear(nameFilter);
+  await user.type(list.getByLabelText("Filter by tag"), "League");
+  expect(count.textContent).toBe("1 / 4");
+
+  await user.click(list.getByRole("button", { name: archived ? /^Club match/ : /^First game/ }));
+  window.history.back();
+  const restored = within(await screen.findByRole("region", { name: title }));
+  expect(restored.getByRole("combobox", { name: "Language" })).toHaveProperty("value", "en");
+  const restoredPlatform = restored.getByRole("combobox", { name: "Platform" });
+  expect(restoredPlatform).toHaveProperty("value", "platform:words with friends");
+  await user.selectOptions(restoredPlatform, "");
+  expect(new URLSearchParams(location.search).get("platform")).toBeNull();
+  expect(new URLSearchParams(location.search).get("language")).toBe("en");
+});
+
 test("the Active games sidebar links open the board and the active list separately", async () => {
   Object.assign(remote.games[0], { firstPlayer: "opponent", tags: ["Club Night"] });
   const pat = { ...game(), id: "your-turn", name: "Pat", rack: "CAT", tags: ["Club Night", "Practice"] };

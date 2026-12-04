@@ -18,7 +18,8 @@ const toolNames = {
   "workspace-settings": "settings",
 } as const;
 export type WorkspaceTool = keyof typeof toolNames;
-export type StatsView = { platform?: string; language?: string; year?: string; metric?: string };
+export type GameListFilters = { platform?: string; language?: string };
+export type StatsView = GameListFilters & { year?: string; metric?: string };
 export const defaultActiveGameSort = "last-move";
 const activeGameSorts = [defaultActiveGameSort, "order", "opponent", "date", "turn"] as const;
 export type ActiveGameSort = (typeof activeGameSorts)[number];
@@ -33,6 +34,7 @@ type Route = {
   activeSort?: ActiveGameSort;
   archiveQuery?: string;
   archiveTag?: string;
+  gameListFilters?: GameListFilters;
   stats?: StatsView;
   template?: string;
   tool?: WorkspaceTool;
@@ -67,6 +69,10 @@ function readRoute(): Route {
     (key) => toolNames[key] === params.get("tool"),
   );
   const sort = params.get("sort");
+  const filters = {
+    platform: params.get("platform") || undefined,
+    language: params.get("language") || undefined,
+  };
   return {
     workspace,
     gameId,
@@ -77,9 +83,9 @@ function readRoute(): Route {
     activeSort: workspace === "active" ? activeGameSorts.find((mode) => mode === sort) : undefined,
     archiveQuery: workspace === "archive" ? params.get("q") || undefined : undefined,
     archiveTag: workspace === "archive" ? params.get("tag") || undefined : undefined,
+    gameListFilters: workspace === "active" || workspace === "archive" ? filters : undefined,
     stats: workspace === "stats" ? {
-      platform: params.get("platform") || undefined,
-      language: params.get("language") || undefined,
+      ...filters,
       year: params.get("year") || undefined,
       metric: params.get("metric") || undefined,
     } : undefined,
@@ -90,7 +96,7 @@ function readRoute(): Route {
   };
 }
 
-export function routeHref({ workspace, gameId, profileId, move, review, sort, activeSort, archiveQuery, archiveTag, stats, template, tool, guide, wordList }: Route) {
+export function routeHref({ workspace, gameId, profileId, move, review, sort, activeSort, archiveQuery, archiveTag, gameListFilters, stats, template, tool, guide, wordList }: Route) {
   const params = new URLSearchParams();
   if (gameId && move !== undefined) params.set("move", String(move));
   if (gameId && review !== undefined) params.set("review", review === null ? "game" : String(review));
@@ -99,8 +105,9 @@ export function routeHref({ workspace, gameId, profileId, move, review, sort, ac
   if (workspace === "active" && activeSort) params.set("sort", activeSort);
   if (workspace === "archive" && archiveQuery) params.set("q", archiveQuery);
   if (workspace === "archive" && archiveTag) params.set("tag", archiveTag);
-  if (stats?.platform) params.set("platform", stats.platform);
-  if (stats?.language) params.set("language", stats.language);
+  const filters = workspace === "active" || workspace === "archive" ? gameListFilters : stats;
+  if (filters?.platform) params.set("platform", filters.platform);
+  if (filters?.language) params.set("language", filters.language);
   if (stats?.year) params.set("year", stats.year);
   if (stats?.metric) params.set("metric", stats.metric);
   if (template) params.set("template", template);

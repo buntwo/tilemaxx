@@ -2,7 +2,7 @@ import { useId, type ReactNode } from "react";
 import { ArrowLeft } from "lucide-react";
 import { archiveGameDate, archiveStatistics } from "../../shared/archive-stats";
 import type { GameSummary } from "../../shared/game-index";
-import { matchGamePlatform } from "../premium-palettes";
+import { gamePlatformLabel } from "../premium-palettes";
 import type { StatsView } from "../navigation";
 import "./archive-stats.css";
 
@@ -47,14 +47,6 @@ function metricValue(metric: Metric, value: number | undefined) {
 
 function gameCount(count: number) {
   return `${integerFormat.format(count)} ${count === 1 ? "game" : "games"}`;
-}
-
-function platformLabel(platform?: string) {
-  return (
-    matchGamePlatform(platform)?.name ??
-    platform?.trim().replace(/\s+/g, " ") ??
-    ""
-  );
 }
 
 function monthNumber(month: string) {
@@ -240,7 +232,7 @@ export default function ArchiveStats({
   const languageOptions = new Set<keyof typeof languages>();
   const years = new Set<string>();
   const entries = games.map((game) => {
-    const label = platformLabel(game.platform);
+    const label = gamePlatformLabel(game.platform);
     const platformKey = label ? `platform:${label.toLowerCase()}` : "unknown";
     const gameLanguage = game.language ? gameLanguageVariant(game.language, game.englishVariant) : "unknown";
     const gameYear = archiveGameDate(game)?.slice(0, 4);

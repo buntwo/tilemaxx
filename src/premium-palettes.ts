@@ -27,6 +27,10 @@ export function matchGamePlatform(platform?: string) {
   );
 }
 
+export function gamePlatformLabel(platform?: string) {
+  return matchGamePlatform(platform)?.name ?? platform?.trim().replace(/\s+/g, " ") ?? "";
+}
+
 export function premiumPalette(platform?: string, rules?: Rules) {
   return matchGamePlatform(platform)?.palette ?? (
     !platform?.trim() && rules === "crossplay" ? "crossplay" : "default"
