@@ -6351,6 +6351,18 @@ test("game tags can be edited and filtered in the active and archived game lists
   expect(within(screen.getByRole("region", { name: "Archived games" })).getAllByRole("listitem")).toHaveLength(2);
 });
 
+test("Active games filters by name when every game has an opponent", async () => {
+  remote.games.push({ ...game(), id: "second", name: "Jo Smith" });
+  const user = await start();
+  await user.click(navLink("Active games list"));
+  const list = within(screen.getByRole("region", { name: "Active games" }));
+  const search = list.getByRole("searchbox", { name: "Filter by name" });
+  expect(search.getAttribute("placeholder")).toBe("Filter by name");
+  await user.type(search, "Smith");
+  expect(list.getAllByRole("listitem")).toHaveLength(1);
+  expect(list.getByRole("button", { name: /^Jo Smith/ })).toBeTruthy();
+});
+
 test("the Active games sidebar links open the board and the active list separately", async () => {
   Object.assign(remote.games[0], { firstPlayer: "opponent", tags: ["Club Night"] });
   const pat = { ...game(), id: "your-turn", name: "Pat", rack: "CAT", tags: ["Club Night", "Practice"] };

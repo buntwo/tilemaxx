@@ -110,7 +110,8 @@ export default function GameList({
   }, [archived]);
   const title = archived ? "Archived games" : "Active games";
   const backLabel = archived ? "Back to games" : "Back to board";
-  const filterLabel = games.some((game) => game.solo) ? "Filter by name" : "Filter by opponent";
+  const hasSoloGames = games.some((game) => game.solo);
+  const filterLabel = archived && !hasSoloGames ? "Filter by opponent" : "Filter by name";
   const results = games.filter((game) => opponentNameMatches(game.name, query) && gameTagsMatch(game.tags, tagQuery));
   if (sort !== "order") {
     results.sort((a, b) => {
@@ -180,7 +181,7 @@ export default function GameList({
                   {!archived && <option value="last-move">Last move (newest first)</option>}
                   {!archived && <option value="order">Game order</option>}
                   <option value="date">{archived ? "Date (newest first)" : "Start date (newest first)"}</option>
-                  <option value="opponent">{filterLabel === "Filter by name" ? "Name" : "Opponent"} (A–Z)</option>
+                  <option value="opponent">{hasSoloGames ? "Name" : "Opponent"} (A–Z)</option>
                   {!archived && <option value="turn">Your turn first</option>}
                 </select>
               </label>
