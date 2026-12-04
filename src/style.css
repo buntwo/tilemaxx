@@ -1243,6 +1243,10 @@ label + label {
   border-radius: 5px;
   color: var(--text);
 }
+.game-picker-menu [role="menuitemradio"],
+.game-picker-drag-label {
+  padding-inline-start: 6px;
+}
 .game-picker-menu button:hover,
 .game-picker-menu button:focus-visible {
   background: var(--soft);
@@ -1292,6 +1296,12 @@ label + label {
   flex: 0 0 42px;
   display: grid;
   place-items: center;
+}
+.game-picker-preview {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
 }
 .game-picker-number {
   min-width: 2ch;

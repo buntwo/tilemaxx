@@ -31,10 +31,12 @@ function GamePickerLabel({
 }) {
   return (
     <>
-      <span className="game-picker-number" aria-hidden="true">
-        {number}
+      <span className="game-picker-preview">
+        <span className="game-picker-number" aria-hidden="true">
+          {number}
+        </span>
+        <LayoutThumbnail thumbnail={game.thumbnail} platform={game.platform} />
       </span>
-      <LayoutThumbnail thumbnail={game.thumbnail} platform={game.platform} />
       <span className="game-picker-label">
         <span className="game-picker-name-line">
           <strong className="game-picker-name">
