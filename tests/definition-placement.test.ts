@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { placeBoardDefinition } from "../src/components/definitionPlacement";
+
+const viewport = { left: 0, top: 0, right: 736, bottom: 500 };
+const anchor = { left: 300, top: 200, right: 324, bottom: 224 };
+const across = { ...anchor, left: 228, right: 420, direction: "across" as const };
+const down = { ...anchor, top: 104, bottom: 320, direction: "down" as const };
+const tooltip = { viewport, width: 240, height: 110 };
+
+test("an across definition leaves the whole word visible from the middle and either endpoint", () => {
+  const middle = placeBoardDefinition({ ...tooltip, anchor, words: [across] });
+  assert.equal(middle?.side, "above");
+  assert(middle.top + middle.height < across.top);
+  const left = placeBoardDefinition({
+    ...tooltip, width: 180, anchor: { ...anchor, left: 228, right: 252 }, words: [across],
+  });
+  assert.equal(left?.side, "left");
+  const right = placeBoardDefinition({
+    ...tooltip, anchor: { ...anchor, left: 396, right: 420 }, words: [across],
+  });
+  assert.equal(right?.side, "right");
+});
+
+test("a down definition stays beside the word", () => {
+  const placement = placeBoardDefinition({ ...tooltip, anchor, words: [down] });
+  assert.equal(placement?.side, "right");
+  assert(placement.left > down.right);
+});
+
+test("an intersection pointer aims diagonally at the selected tile", () => {
+  const placement = placeBoardDefinition({ ...tooltip, anchor, words: [across, down] });
+  assert.equal(placement?.side, "above-right");
+  assert(placement.left > down.right);
+  assert(placement.top + placement.height < across.top);
+  const { left, top, pointer } = placement;
+  const dx = 312 - left - pointer.x;
+  const dy = 212 - top - pointer.y;
+  assert(dx < 0 && dy > 0);
+  assert(Math.abs(-Math.sin(pointer.angle) * dy - Math.cos(pointer.angle) * dx) < 0.01);
+});
+
+test("a tooltip near the top-right edge slides inward below the word", () => {
+  const edgeTile = { left: 688, top: 15, right: 712, bottom: 39 };
+  const placement = placeBoardDefinition({
+    ...tooltip, anchor: edgeTile, words: [{ ...edgeTile, left: 592, right: 736, direction: "across" }],
+  });
+  assert.equal(placement?.side, "below");
+  assert.equal(placement.left + tooltip.width, 728);
+  assert(placement.top > edgeTile.bottom);
+});
+
+test("a long definition scrolls if it can still point to the selected tile", () => {
+  const placement = placeBoardDefinition({
+    ...tooltip, height: 400, anchor, words: [across, down], viewport: { ...viewport, bottom: 340 },
+  });
+  assert(placement);
+  assert(placement.height >= 105 && placement.height < 400);
+});
+
+test("cramped intersections reject distant placements beyond the defined words", () => {
+  const tile = { left: 180, top: 106, right: 204, bottom: 130 };
+  assert.equal(placeBoardDefinition({
+    width: 220, height: 120, anchor: tile,
+    viewport: { left: 0, top: 0, right: 390, bottom: 260 },
+    words: [
+      { ...tile, left: 18, right: 372, direction: "across" },
+      { ...tile, top: 12, bottom: 248, direction: "down" },
+    ],
+  }), undefined);
+});
+
+test("more definition text keeps an existing tooltip attached when there is room", () => {
+  const options = { ...tooltip, anchor, words: [across] };
+  const previous = placeBoardDefinition({ ...options, height: 42 });
+  assert(previous);
+  const placement = placeBoardDefinition({ ...options, previous });
+  assert(placement);
+  assert.equal(placement.side, previous.side);
+  assert.equal(placement.left, previous.left);
+  assert.equal(placement.top + placement.height, previous.top + previous.height);
+});

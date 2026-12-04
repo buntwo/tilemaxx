@@ -4663,8 +4663,10 @@ test.each([
   expect(lookup.mock.calls.some(([url]) => url === `/api/definitions?language=${language}&word=${encodeURIComponent(word)}`)).toBe(true);
 });
 
-test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("looking up a board intersection with %s shows both French words without editing the tile", async (method) => {
+test.each(["phone Define", "desktop Define", "desktop right-click", "desktop in a cramped window"] as const)("looking up a board intersection with %s shows both French words without editing the tile", async (method) => {
   const phone = method === "phone Define";
+  const cramped = method === "desktop in a cramped window";
+  const sheet = phone || cramped;
   const board = emptyBoard(15);
   board.splice(112, 4, ..."COTe");
   board[70] = "L";
@@ -4696,10 +4698,20 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
   const user = await start(phone ? 390 : 1200);
   const tile = await screen.findByRole("button", { name: "K8: E blank" });
   const grid = tile.closest(".board-grid")!;
+  if (cramped) {
+    vi.stubGlobal("innerWidth", 400);
+    vi.stubGlobal("innerHeight", 270);
+    for (const square of grid.querySelectorAll<HTMLButtonElement>("button.occupied")) {
+      const index = Number(square.dataset.cell);
+      square.getBoundingClientRect = () => new DOMRect(
+        192 + (index % 15 - 10) * 24, 237 + (Math.floor(index / 15) - 7) * 24, 24, 24,
+      );
+    }
+  }
   const empty = cell("B1: empty");
   expect(screen.queryByRole("button", { name: /^Blank tile:/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "Erase selected tile" })).toBeNull();
-  if (method !== "desktop right-click") {
+  if (method === "phone Define" || method === "desktop Define") {
     const define = cell("Define");
     expect(define).toHaveProperty("disabled", false);
     expect(selectedCell()).toBeUndefined();
@@ -4733,7 +4745,7 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
     expect(fireEvent.contextMenu(tile, { button: 2 })).toBe(false);
   }
 
-  const tip = within(phone
+  const tip = within(sheet
     ? screen.getByRole("dialog", { name: "Words at K8" })
     : screen.getByRole("region", { name: "Word definitions" }));
   await tip.findByText("moon");
@@ -4761,7 +4773,7 @@ test.each(["phone Define", "desktop Define", "desktop right-click"] as const)("l
   expect(selectedCell()).toBeUndefined();
   expect(fetchDefinitions.mock.calls.filter(([url]) => url.startsWith("/api/definitions?"))
     .map(([url]) => url)).toEqual(["/api/definitions?language=fr&word=COTE&word=LUNE"]);
-  if (phone) {
+  if (sheet) {
     const close = tip.getByRole("button", { name: "Close dialog" });
     expect(document.activeElement).toBe(tip.getByRole("heading", { name: "Words at K8" }));
     await user.tab();

@@ -14,16 +14,20 @@ import type {
 } from "../../shared/definitions";
 import type { Move } from "../../shared/model";
 import { api } from "../store";
+import { definitionViewportInset, placeBoardDefinition } from "./definitionPlacement";
 import Modal from "./Modal";
 
 const HOVER_DELAY_MS = 500;
 const LEAVE_DELAY_MS = 200;
 
 type TargetWord = { word: string; direction?: Move["direction"] };
-type Selection = {
-  anchor: HTMLElement;
-  words: TargetWord[];
-} & ({ kind: "hover" | "tile" } | { kind: "sheet"; title: string });
+type BoardTargetWord = TargetWord & { direction: Move["direction"]; cells: number[] };
+type Selection = { anchor: HTMLElement } & (
+  | { kind: "hover"; words: TargetWord[] }
+  | { kind: "tile"; words: BoardTargetWord[]; title: string }
+  | { kind: "sheet"; words: TargetWord[]; title: string }
+);
+type TileSelection = Extract<Selection, { kind: "tile" }>;
 
 export function useDefinitionTooltip(
   language: DefinitionLanguage | undefined,
@@ -34,11 +38,15 @@ export function useDefinitionTooltip(
   const [selection, setSelection] = useState<Selection>();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const tip = useRef<HTMLDivElement>(null);
+  const result = useDefinitionLookup(language, selection?.words);
   const cancelTimer = useCallback(() => clearTimeout(timer.current), []);
   const close = useCallback(() => {
     cancelTimer();
     setSelection(undefined);
   }, [cancelTimer]);
+  const showSheet = useCallback((tile: TileSelection) => {
+    setSelection(current => current === tile ? { ...tile, kind: "sheet" } : current);
+  }, []);
 
   useLayoutEffect(() => {
     close();
@@ -58,7 +66,7 @@ export function useDefinitionTooltip(
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("keydown", escape);
     window.addEventListener("scroll", outside, true);
-    window.addEventListener("resize", close);
+    if (selection?.kind !== "tile") window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("keydown", escape);
@@ -81,10 +89,10 @@ export function useDefinitionTooltip(
     return () => observer.disconnect();
   }, [selection, close]);
 
-  function open(anchor: HTMLElement, words: TargetWord[]) {
+  function openBoard(anchor: HTMLElement, words: BoardTargetWord[], title: string) {
     if (!language || !words.length) return;
     cancelTimer();
-    setSelection({ anchor, words, kind: "tile" });
+    setSelection({ anchor, words, title, kind: "tile" });
   }
 
   function openSheet(anchor: HTMLElement, words: TargetWord[], title: string) {
@@ -111,7 +119,7 @@ export function useDefinitionTooltip(
 
   return {
     id: selection?.kind === "sheet" ? undefined : id,
-    open,
+    openBoard,
     openSheet,
     hover,
     leave,
@@ -126,6 +134,7 @@ export function useDefinitionTooltip(
             selection={selection}
             locked={sheetLocked}
             onClose={close}
+            result={result}
           />
         ) : (
           <DefinitionTooltip
@@ -135,6 +144,8 @@ export function useDefinitionTooltip(
             tip={tip}
             onEnter={cancelTimer}
             onLeave={leave}
+            onPlacementFailure={showSheet}
+            result={result}
           />
         ),
         selection.kind === "sheet"
@@ -189,6 +200,65 @@ function positionTooltip(tip: HTMLElement, anchor: HTMLElement) {
   tip.dataset.side = side;
 }
 
+type BoardPlacement = NonNullable<ReturnType<typeof placeBoardDefinition>> & { width: number };
+
+function positionBoardTooltip(
+  tip: HTMLElement,
+  selection: TileSelection,
+  previous: BoardPlacement | undefined,
+): BoardPlacement | undefined {
+  const grid = selection.anchor.closest(".board-grid");
+  const anchor = selection.anchor.getBoundingClientRect();
+  const viewport = {
+    left: 0,
+    top: 0,
+    right: document.documentElement.clientWidth || window.innerWidth,
+    bottom: window.innerHeight,
+  };
+  const words = selection.words.flatMap(({ cells, direction }) => {
+    const first = grid?.querySelector(`[data-cell="${cells[0]}"]`)?.getBoundingClientRect();
+    const last = grid?.querySelector(`[data-cell="${cells.at(-1)}"]`)?.getBoundingClientRect();
+    return first?.width && last?.width ? [{
+      direction, left: first.left, top: first.top, right: last.right, bottom: last.bottom,
+    }] : [];
+  });
+  if (words.length !== selection.words.length) return;
+
+  const maxWidth = Math.min(280, viewport.right - 2 * definitionViewportInset);
+  if (maxWidth < 160) return;
+  const widths = new Set([Math.min(previous?.width ?? maxWidth, maxWidth), maxWidth, Math.min(220, maxWidth)]);
+  tip.style.removeProperty("--definition-content-max-height");
+  let best: BoardPlacement | undefined;
+  for (const width of widths) {
+    tip.style.width = `${width}px`;
+    const height = tip.offsetHeight;
+    const placement = placeBoardDefinition({
+      anchor, words, viewport, width, height, previous: previous?.width === width ? previous : undefined,
+    });
+    if (!placement) continue;
+    if (placement.height === height) {
+      best = { ...placement, width };
+      break;
+    }
+    if (!best || placement.height > best.height) best = { ...placement, width };
+  }
+  if (!best) return;
+
+  const { pointer } = best;
+  const borderHeight = tip.offsetHeight - tip.clientHeight;
+  tip.dataset.side = best.side;
+  tip.style.width = `${best.width}px`;
+  tip.style.left = `${best.left}px`;
+  tip.style.top = `${best.top}px`;
+  tip.style.setProperty("--definition-content-max-height", `${best.height - borderHeight}px`);
+  tip.style.setProperty("--definition-arrow-x", `${pointer.x}px`);
+  tip.style.setProperty("--definition-arrow-y", `${pointer.y}px`);
+  tip.style.setProperty("--definition-arrow-angle", `${pointer.angle}rad`);
+  tip.style.setProperty("--definition-arrow-width", `${pointer.width}px`);
+  tip.style.setProperty("--definition-arrow-length", `${pointer.length}px`);
+  return best;
+}
+
 function DefinitionTooltip({
   id,
   language,
@@ -196,24 +266,53 @@ function DefinitionTooltip({
   tip,
   onEnter,
   onLeave,
+  onPlacementFailure,
+  result,
 }: {
   id: string;
   language: DefinitionLanguage;
-  selection: Selection;
+  selection: Exclude<Selection, { kind: "sheet" }>;
   tip: React.RefObject<HTMLDivElement | null>;
   onEnter: () => void;
   onLeave: () => void;
+  onPlacementFailure: (selection: TileSelection) => void;
+  result: ReturnType<typeof useDefinitionLookup>;
 }) {
-  const result = useDefinitionLookup(language, selection.words);
+  const placed = useRef<{ selection: TileSelection; placement: BoardPlacement }>(undefined);
   const hover = selection.kind === "hover";
 
   useLayoutEffect(() => {
-    if (tip.current) positionTooltip(tip.current, selection.anchor);
-  }, [tip, selection, result]);
+    const element = tip.current;
+    if (!element) return;
+    if (selection.kind === "hover") {
+      positionTooltip(element, selection.anchor);
+      return;
+    }
+    const boardSelection = selection;
+    const update = () => {
+      if (!element.isConnected || !boardSelection.anchor.getBoundingClientRect().width) return;
+      const placement = positionBoardTooltip(
+        element, boardSelection,
+        placed.current?.selection === boardSelection ? placed.current.placement : undefined,
+      );
+      if (placement) placed.current = { selection: boardSelection, placement };
+      else onPlacementFailure(boardSelection);
+    };
+    update();
+    window.addEventListener("resize", update);
+    const board = selection.anchor.closest(".board-grid");
+    const observer = board && typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : undefined;
+    if (board) observer?.observe(board);
+    return () => {
+      window.removeEventListener("resize", update);
+      observer?.disconnect();
+    };
+  }, [tip, selection, result, onPlacementFailure]);
 
   return (
     <div
       className="definition-tooltip"
+      data-board={hover ? undefined : true}
       id={id}
       ref={tip}
       role={hover ? "tooltip" : "region"}
@@ -221,6 +320,7 @@ function DefinitionTooltip({
       onPointerEnter={hover ? onEnter : undefined}
       onPointerLeave={hover ? onLeave : undefined}
     >
+      {!hover && <span className="definition-tooltip-pointer" aria-hidden="true" />}
       <div className="definition-tooltip-content">
         <DefinitionContent
           language={language}
@@ -237,11 +337,13 @@ function DefinitionSheet({
   selection,
   locked,
   onClose,
+  result,
 }: {
   language: DefinitionLanguage;
   selection: Extract<Selection, { kind: "sheet" }>;
   locked: boolean;
   onClose: () => void;
+  result: ReturnType<typeof useDefinitionLookup>;
 }) {
   return (
     <Modal
@@ -254,7 +356,7 @@ function DefinitionSheet({
       closeDisabled={locked}
     >
       <div aria-live="polite" inert={locked}>
-        <DefinitionResults language={language} words={selection.words} />
+        <DefinitionContent language={language} words={selection.words} result={result} />
       </div>
     </Modal>
   );
@@ -271,7 +373,7 @@ export function DefinitionResults({ language, words, onlyAvailable = false }: {
 }
 
 function useDefinitionLookup(
-  language: DefinitionLanguage,
+  language: DefinitionLanguage | undefined,
   words: TargetWord[] | undefined,
 ) {
   const [response, setResponse] = useState<{
@@ -279,7 +381,7 @@ function useDefinitionLookup(
     lookup?: DefinitionLookup;
   }>();
   useEffect(() => {
-    if (!words) return;
+    if (!language || !words) return;
     const request = new AbortController();
     const query = new URLSearchParams({ language });
     for (const { word } of words) query.append("word", word);

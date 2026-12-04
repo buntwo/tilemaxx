@@ -758,10 +758,11 @@ export function BoardInput({
   function openDefinition(anchor: HTMLButtonElement, index: number) {
     const words = boardWordsThrough(definitionBoard, n, index);
     if (!words.length) return false;
+    const title = `Words at ${coordinate(index, n)}`;
     if (defining && phoneLayout) {
-      definitions.openSheet(anchor, words, `Words at ${coordinate(index, n)}`);
+      definitions.openSheet(anchor, words, title);
     } else {
-      definitions.open(anchor, words);
+      definitions.openBoard(anchor, words, title);
     }
     setDefining(false);
     return true;
