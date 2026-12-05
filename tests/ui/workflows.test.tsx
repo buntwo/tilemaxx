@@ -4712,6 +4712,9 @@ test.each(["phone Define", "desktop Define", "desktop right-click", "desktop in 
   const user = await start(phone ? 390 : 1200);
   const tile = await screen.findByRole("button", { name: "K8: E blank" });
   const grid = tile.closest(".board-grid")!;
+  const boardRect = sheet
+    ? vi.spyOn(grid, "getBoundingClientRect").mockReturnValue(new DOMRect(20, 36, 320, 320))
+    : undefined;
   if (cramped) {
     vi.stubGlobal("innerWidth", 400);
     vi.stubGlobal("innerHeight", 270);
@@ -4759,12 +4762,13 @@ test.each(["phone Define", "desktop Define", "desktop right-click", "desktop in 
     expect(fireEvent.contextMenu(tile, { button: 2 })).toBe(false);
   }
 
-  const tip = within(sheet
+  const popup = sheet
     ? screen.getByRole("dialog", { name: "Words at K8" })
-    : screen.getByRole("region", { name: "Word definitions" }));
+    : screen.getByRole("region", { name: "Word definitions" });
+  const tip = within(popup);
   await tip.findByText("moon");
   if (!phone) touch(tile, "pointerover", { pointerType: "mouse" });
-  expect(grid.hasAttribute("data-definition-open")).toBe(true);
+  expect(grid.getAttribute("data-definition-open")).toBe(sheet ? "sheet" : "tooltip");
   expect([...grid.querySelectorAll("[data-defined-word]")].map(tile => Number(tile.getAttribute("data-cell"))))
     .toEqual([70, 85, 100, 112, 113, 114, 115]);
   expect(grid.querySelector(".word-hover")).toBeNull();
@@ -4788,6 +4792,14 @@ test.each(["phone Define", "desktop Define", "desktop right-click", "desktop in 
   expect(fetchDefinitions.mock.calls.filter(([url]) => url.startsWith("/api/definitions?"))
     .map(([url]) => url)).toEqual(["/api/definitions?language=fr&word=COTE&word=LUNE"]);
   if (sheet) {
+    expect(popup.style.getPropertyValue("--definition-board-left")).toBe("20px");
+    expect(popup.style.getPropertyValue("--definition-board-right")).toBe("340px");
+    expect(popup.style.getPropertyValue("--definition-board-top")).toBe("36px");
+    expect(popup.style.getPropertyValue("--definition-board-bottom")).toBe(cramped ? "270px" : "356px");
+    boardRect?.mockReturnValue(new DOMRect(20, -60, 320, 320));
+    fireEvent.scroll(window);
+    expect(popup.style.getPropertyValue("--definition-board-top")).toBe("0px");
+    expect(popup.style.getPropertyValue("--definition-board-bottom")).toBe("260px");
     const close = tip.getByRole("button", { name: "Close dialog" });
     expect(document.activeElement).toBe(tip.getByRole("heading", { name: "Words at K8" }));
     await user.tab();

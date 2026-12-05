@@ -812,6 +812,7 @@ export function BoardInput({
         uncertain={uncertain}
         wordScores={readOnly || toggleMark || locating || defining || definedWordCells ? undefined : wordScores}
         definedWordCells={definedWordCells}
+        definitionSheetOpen={definitions.sheetOpen}
         defining={defining}
         showPremiums={showPremiums}
         onDefine={lookupLanguage ? openDefinition : undefined}

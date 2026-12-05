@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
 } from "react";
 import { createPortal } from "react-dom";
 import type {
@@ -132,6 +133,7 @@ export function useDefinitionTooltip(
     hover,
     leave,
     anchor: selection?.anchor,
+    sheetOpen: selection?.kind === "sheet",
     popup:
       language &&
       selection &&
@@ -346,6 +348,31 @@ function DefinitionSheet({
   onClose: () => void;
   result: ReturnType<typeof useDefinitionLookup>;
 }) {
+  const board = selection.anchor.closest(".board-grid");
+  const [backdropStyle, setBackdropStyle] = useState<CSSProperties>();
+  useLayoutEffect(() => {
+    if (!board) return;
+    const update = () => {
+      const rect = board.getBoundingClientRect();
+      setBackdropStyle({
+        "--definition-board-left": `${rect.left}px`,
+        "--definition-board-right": `${rect.right}px`,
+        "--definition-board-top": `${clamp(rect.top, 0, window.innerHeight)}px`,
+        "--definition-board-bottom": `${clamp(rect.bottom, 0, window.innerHeight)}px`,
+      } as CSSProperties);
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : undefined;
+    observer?.observe(board);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+      observer?.disconnect();
+    };
+  }, [board]);
+
   return (
     <Modal
       title={selection.title}
@@ -353,6 +380,7 @@ function DefinitionSheet({
       className={
         locked ? "definition-sheet waiting-for-release" : "definition-sheet"
       }
+      style={board ? backdropStyle : undefined}
       onClose={onClose}
       closeDisabled={locked}
     >

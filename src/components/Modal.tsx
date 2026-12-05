@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { X } from "lucide-react";
 export default function Modal({
   title,
@@ -9,6 +9,7 @@ export default function Modal({
   focusTitle = false,
   wide = false,
   className = "",
+  style,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -18,6 +19,7 @@ export default function Modal({
   focusTitle?: boolean;
   wide?: boolean;
   className?: string;
+  style?: CSSProperties;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -32,6 +34,7 @@ export default function Modal({
       ref={ref}
       aria-labelledby={titleId}
       className={`modal ${wide ? "wide" : ""} ${className}`}
+      style={style}
       onCancel={(e) => {
         e.preventDefault();
         if (!closeDisabled) onClose();
