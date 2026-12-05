@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { emptyBoard } from "../../shared/model";
-import { PRESETS } from "../../shared/presets";
+import { PRESETS, templateForLanguage } from "../../shared/presets";
 import Board from "../../src/components/Board";
 import { createTileFaceContent, RackTileFace } from "../../src/components/TileFace";
 import { flyTiles } from "../../src/components/tile-motion";
@@ -34,8 +34,11 @@ test("board and rack share tile markings while keeping blank and missing tile be
   expect(createTileFaceContent("?", template.rules).outerHTML).toBe(blankRack.innerHTML);
 });
 
-test.each([["M", 3], ["N", 1]])("regular and blank %s faces expose the same letter for point spacing", (letter, value) => {
-  const template = PRESETS[0];
+test.each([
+  { letter: "M", value: 3, template: PRESETS[0] },
+  { letter: "N", value: 1, template: PRESETS[0] },
+  { letter: "Æ", value: 4, template: templateForLanguage(PRESETS[0], "da") },
+])("regular and blank $letter faces expose the same letter for point spacing", ({ letter, value, template }) => {
   const board = emptyBoard(template.size);
   board[template.start] = letter;
   board[template.start + 1] = letter.toLowerCase();

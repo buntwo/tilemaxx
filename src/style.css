@@ -2060,6 +2060,9 @@ label + label {
 .tile-face-content[data-letter="N"] .tile-points {
   left: calc(67% + 1px);
 }
+.tile-face-content[data-letter="Æ"] .tile-points {
+  left: min(calc(67% + 3px), 82%);
+}
 .square.selected {
   outline: 2px solid var(--primary);
   outline-offset: 1px !important;
