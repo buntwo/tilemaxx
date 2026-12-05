@@ -1625,16 +1625,16 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   }
                   renderMoveReviewStrip={moveReview.showing && !squareFilter.selecting ? ({ defineButton, defineHint, premiumsButton }) => (
                     <div className="board-review-actions">
-                      <span aria-live="polite">
-                        {defineHint ?? (preview ? (
-                          <>
-                            <strong><MoveWord move={preview} rules={game.template} /></strong> · {preview.score} pts
-                          </>
-                        ) : (
-                          "Choose a move to preview"
-                        ))}
-                      </span>
-                      <div className="board-mode-history">
+                      <div className="board-review-preview">
+                        <span aria-live="polite">
+                          {defineHint ?? (preview ? (
+                            <>
+                              <strong><MoveWord move={preview} rules={game.template} /></strong> · {preview.score} pts
+                            </>
+                          ) : (
+                            "Choose a move to preview"
+                          ))}
+                        </span>
                         {!movePreview?.analysis && (
                           <button
                             className="button primary board-review-play"
@@ -1648,6 +1648,8 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                             <PlayIcon className="board-review-play-icon" size={14} aria-hidden="true" />
                           </button>
                         )}
+                      </div>
+                      <div className="board-strip-actions">
                         {boardTurnControls}
                         {premiumsButton}
                         {defineButton}

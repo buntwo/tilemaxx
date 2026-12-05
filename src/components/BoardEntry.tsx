@@ -969,7 +969,7 @@ export function BoardInput({
         <div className="direct-entry-status" role="status" data-missing-rack={!!missing || undefined}>
           {status}
         </div>
-        <div className="direct-entry-actions">
+        <div className={`direct-entry-actions${historyControls ? " board-strip-actions" : ""}`}>
           {showTileEditButtons && (
             <>
               <button

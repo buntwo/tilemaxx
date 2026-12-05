@@ -7079,6 +7079,14 @@ test("the phone layout keeps settings, the build version, board help and move fi
   const undo = main.getByRole("button", { name: "Undo" });
   const redo = main.getByRole("button", { name: "Redo" });
   const entryTools = undo.closest(".direct-entry-actions");
+  const boardTools = ["Turn actions", "Show premiums", "Define", "Undo", "Redo"];
+  const expectBoardStrip = (actions: Element | null) => {
+    expect(actions?.classList.contains("board-strip-actions")).toBe(true);
+    const buttons = boardTools.map(name => main.getByRole("button", { name }));
+    expect(Array.from(actions?.children ?? []))
+      .toEqual([buttons[0].closest(".board-turn-actions"), ...buttons.slice(1)]);
+  };
+  expectBoardStrip(entryTools);
   expect(main.getByText("Tap a square and type").closest(".direct-entry-tools")).toBeTruthy();
   expect(entryTools?.contains(redo)).toBe(true);
   expect(main.queryByRole("button", { name: "Toggle entry direction" })).toBeNull();
@@ -7144,7 +7152,9 @@ test("the phone layout keeps settings, the build version, board help and move fi
   expect(search.getAttribute("aria-expanded")).toBe("false");
   expect(toolbar.queryByRole("textbox", { name: "Filter moves" })).toBeNull();
   expect(toolbar.getByRole("button", { name: "All moves" })).toBe(allMoves);
-  expect(main.getByRole("button", { name: "Undo" }).closest(".board-review-actions")).toBeTruthy();
+  const reviewTools = main.getByRole("button", { name: "Undo" })
+    .closest(".board-review-actions .board-strip-actions");
+  expectBoardStrip(reviewTools);
   await chooseMoveOption(user, "Mark squares");
   expect(optionsMenu.closest("details")?.open).toBe(false);
   const markControls = main.getByRole("button", { name: "Done" }).closest(".move-square-controls");

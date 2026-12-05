@@ -6631,19 +6631,22 @@ label + label {
 }
 .phone-layout .board-panel .board-wrap { padding-block: 4px 2px; }
 .board-panel .with-board-history {
-  margin-inline: 2px;
   flex-wrap: nowrap;
   gap: 2px;
 }
-.with-board-history .direct-entry-actions {
+.board-strip-actions {
   --board-action-gap: 2px;
-  --board-tool-group-gap: 7px;
+  display: flex;
+  align-items: center;
   flex: none;
-  margin-left: auto;
+  margin-inline-start: auto;
   gap: var(--board-action-gap);
   white-space: nowrap;
 }
-:where(.with-board-history) .direct-entry-actions > .text-button { padding-inline: 4px; }
+.board-strip-actions > .text-button {
+  padding-inline: 4px;
+  font-size: 11px;
+}
 .board-panel :is(.board-define, .board-premiums) {
   flex: none;
   min-width: 60px;
@@ -6658,7 +6661,7 @@ label + label {
 .board-panel :is(.board-define, .board-premiums):hover {
   color: var(--existing-letter);
 }
-.direct-entry-actions > :is(:is(.board-turn-actions, .board-fit) + :is(.board-premiums, .board-define), .board-define + .board-undo) {
+.board-strip-actions > :is(:is(.board-turn-actions, .board-fit) + :is(.board-premiums, .board-define), .board-define + .board-undo) {
   margin-inline-start: calc(var(--board-tool-group-gap) - var(--board-action-gap));
 }
 .board-panel :is(.board-define, .board-premiums):active:not(:disabled),
@@ -6765,8 +6768,8 @@ label + label {
   padding-inline: 0;
 }
 :is(.board-undo, .board-redo):not(:disabled) { color: var(--primary); }
-.direct-entry-actions > .board-define + .board-undo { position: relative; }
-.direct-entry-actions > .board-define + .board-undo::before {
+.board-strip-actions > .board-define + .board-undo { position: relative; }
+.board-strip-actions > .board-define + .board-undo::before {
   content: "";
   position: absolute;
   inset-inline-start: calc((var(--board-tool-group-gap) + 1px) / -2);
@@ -7055,8 +7058,7 @@ label + label {
   white-space: nowrap;
 }
 .phone-board-column .last-play-word,
-.phone-board-column .last-play-bag,
-.phone-board-column .board-review-actions > span {
+.phone-board-column .last-play-bag {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7067,19 +7069,29 @@ label + label {
 .board-review-actions {
   display: flex;
   align-items: center;
-  font-size: 12px;
+  flex-wrap: wrap;
+  row-gap: 2px;
   color: var(--muted);
 }
-.board-review-actions > span { margin-inline: 9px 6px; }
-.board-review-actions strong { color: var(--text); }
-.board-review-actions .board-mode-history {
+.board-review-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  margin-inline-end: 7px;
+  flex: 1 1 0;
+  min-width: min-content;
 }
-.board-review-actions :is(.board-review-play, .board-turn-actions) { margin-inline-end: 6px; }
-.board-review-actions .board-mode-history > .board-fit { margin-inline-end: 4px; }
+.board-review-preview > span {
+  margin-inline: 9px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.board-review-preview strong { color: var(--text); }
 .board-review-play {
   min-width: 44px;
+  min-height: var(--board-strip-control-height);
+  margin-inline-end: var(--board-tool-group-gap);
   padding: 0 9px;
   font-size: 12px;
 }
@@ -7112,7 +7124,9 @@ label + label {
 .board-panel[data-turn="opponent"] { --board-turn-color: var(--value-bad); }
 .board-panel[data-turn] { border-color: var(--board-turn-color); }
 .board-panel :is(.with-board-history, .board-review-actions) {
+  --board-tool-group-gap: 7px;
   position: relative;
+  margin-inline: 2px;
   container: board-turn-strip / inline-size;
 }
 .move-square-controls:has(.board-fit) { container: board-turn-strip / inline-size; }
@@ -7291,7 +7305,7 @@ label + label {
   }
 }
 @container board-turn-strip (max-width: 180px) {
-  .with-board-history .direct-entry-actions { --board-tool-group-gap: 4px; }
+  :is(.board-strip-actions, .board-review-preview) { --board-tool-group-gap: 4px; }
   .board-turn-actions { gap: 2px; }
   .board-panel .with-board-history:has(.board-turn-actions) .direct-entry-status {
     position: absolute;
@@ -7314,9 +7328,7 @@ label + label {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .board-review-actions > span { margin-inline: 2px; }
-  .board-review-actions .board-mode-history { margin-inline-end: 2px; }
-  .board-review-actions :is(.board-review-play, .board-turn-actions) { margin-inline-end: 2px; }
+  .board-review-preview > span { margin-inline: 2px; }
   .board-review-play {
     width: 20px;
     min-width: 0;
@@ -7325,10 +7337,7 @@ label + label {
   .board-review-play-label { display: none; }
   .board-review-play-icon { display: block; }
   .board-review-actions:has(.board-turn-actions) .board-review-play:disabled { display: none; }
-  .board-review-actions:has(.board-fit) > span { margin-inline: 0; }
-  .board-review-actions:has(.board-fit) :is(.board-mode-history, .board-review-play, .board-turn-actions, .board-mode-history > .board-fit) {
-    margin-inline-end: 0;
-  }
+  .board-review-actions:has(.board-fit) .board-review-preview > span { margin-inline: 0; }
 }
 .app-shell:not(.phone-layout) .board-panel:has(> .last-play-lane) { padding-top: 0; }
 .board-panel :is(.last-play-row, .board-warnings) { min-height: 24px; }
@@ -7451,18 +7460,19 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
 }
 .board-panel :is(
   .direct-entry-actions > button, .move-square-controls > button,
-  .board-mode-history > button, .board-import
+  .board-strip-actions > button, .board-mode-history > button, .board-import
 ) {
   min-height: var(--board-strip-control-height);
   padding-block: 0;
 }
-.board-panel :is(.direct-entry-actions, .board-mode-history) > .icon-button,
+.board-panel :is(.direct-entry-actions, .board-strip-actions, .board-mode-history) > .icon-button,
 .board-panel .board-import {
   height: var(--board-strip-control-height);
 }
 .board-panel :is(
   .direct-entry-actions > button, .move-square-controls > button,
-  .board-mode-history > button, .board-import
+  .board-strip-actions > button, .board-mode-history > button, .board-import,
+  .board-review-play
 ):focus-visible {
   outline-offset: -2px;
 }
