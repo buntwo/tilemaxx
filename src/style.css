@@ -7476,6 +7476,65 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
 ):focus-visible {
   outline-offset: -2px;
 }
+.board-strip-actions :is(.board-define, .board-premiums, .board-undo, .board-redo, .board-turn-player, .board-turn-menu-trigger, .board-fit) {
+  --board-highlight-size: var(--board-strip-control-height);
+  position: relative;
+  isolation: isolate;
+}
+.board-strip-actions :is(.board-define, .board-premiums, .board-turn-player) {
+  --board-highlight-size: var(--board-define-height);
+}
+.board-strip-actions :is(.board-define, .board-premiums, .board-undo, .board-redo, .board-turn-player, .board-turn-menu-trigger, .board-fit)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  inline-size: var(--board-highlight-size);
+  block-size: var(--board-highlight-size);
+  border-radius: inherit;
+  background-color: var(--board-highlight-color, transparent);
+  transition: background-color 0.12s;
+  pointer-events: none;
+  z-index: -1;
+}
+.board-panel .board-strip-actions :is(.board-define, .board-premiums):is(:active:not(:disabled), [aria-pressed="true"]) {
+  background: transparent;
+  --board-highlight-color: var(--soft);
+}
+.board-strip-actions :is(.board-undo, .board-redo, .board-turn-player):hover:not(:disabled),
+.board-strip-actions .board-turn-menu-trigger[aria-expanded="true"] {
+  background: transparent;
+  --board-highlight-color: var(--soft);
+}
+@media (hover: hover) {
+  .board-strip-actions .board-turn-menu-trigger:hover {
+    background: transparent;
+    --board-highlight-color: var(--soft);
+  }
+}
+.board-panel .board-strip-actions .board-fit,
+.board-panel .board-strip-actions .board-fit:hover:not(:disabled) {
+  background: transparent;
+  --board-highlight-color: var(--primary);
+}
+.board-panel .board-strip-actions .board-fit:hover:not(:disabled) { --board-highlight-color: var(--primary-hover); }
+.board-strip-actions :is(.board-define, .board-premiums, .board-undo, .board-redo, .board-turn-player, .board-turn-menu-trigger, .board-fit):focus-visible { outline: none; }
+.board-strip-actions :is(.board-define, .board-premiums, .board-undo, .board-redo, .board-turn-player, .board-turn-menu-trigger, .board-fit):focus-visible::after {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.board-strip-actions .board-fit:focus-visible::after { outline-color: var(--surface); }
+@container board-turn-strip (width > 390px) {
+  .board-strip-actions :is(.board-premiums, .board-define:not(:has(.board-define-cancel-icon)))::after {
+    inset-inline: calc(8px + (15px - var(--board-highlight-size)) / 2) auto;
+  }
+}
+@container board-turn-strip (max-width: 180px) {
+  .board-strip-actions :is(.board-define, .board-premiums, .board-undo, .board-redo, .board-turn-player, .board-fit),
+  :is(.with-board-history, .board-review-actions):has(.board-fit) .board-strip-actions .board-turn-menu-trigger {
+    --board-highlight-size: 20px;
+  }
+}
 .workspace-grid:has(> .board-column > .board-panel[data-replay]) {
   animation: none;
 }
