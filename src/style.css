@@ -6635,19 +6635,25 @@ label + label {
   gap: var(--board-action-gap);
   white-space: nowrap;
 }
-.with-board-history .direct-entry-actions > .text-button { padding-inline: 4px; }
+:where(.with-board-history) .direct-entry-actions > .text-button { padding-inline: 4px; }
 .board-panel :is(.board-define, .board-premiums) {
+  flex: none;
   min-width: 60px;
   min-height: var(--board-define-height);
+  padding-inline: 8px;
   justify-content: center;
   gap: 4px;
   border-radius: 5px;
+  white-space: nowrap;
+}
+.board-panel :is(.board-define, .board-premiums),
+.board-panel :is(.board-define, .board-premiums):hover {
   color: var(--existing-letter);
 }
 .direct-entry-actions > :is(:is(.board-turn-actions, .board-fit) + :is(.board-premiums, .board-define), .board-define + .board-undo) {
   margin-inline-start: calc(var(--board-tool-group-gap) - var(--board-action-gap));
 }
-.board-panel :is(.board-define, .board-premiums):hover:not(:disabled),
+.board-panel :is(.board-define, .board-premiums):active:not(:disabled),
 .board-panel .board-premiums[aria-pressed="true"] { background: var(--soft); }
 .board-panel .board-premiums[aria-pressed="true"] { color: var(--primary); }
 .with-board-history .direct-entry-status {
@@ -7266,7 +7272,7 @@ label + label {
   --rack-slot-mark: inset 0 0 0 2px var(--value-good);
   border-color: var(--value-good);
 }
-@container board-turn-strip (max-width: 360px) {
+@container board-turn-strip (max-width: 390px) {
   .board-control-label { display: none; }
   .board-define-cancel-icon { display: block; }
   .board-turn-button,
