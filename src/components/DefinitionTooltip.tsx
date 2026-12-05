@@ -133,7 +133,6 @@ export function useDefinitionTooltip(
     hover,
     leave,
     anchor: selection?.anchor,
-    sheetOpen: selection?.kind === "sheet",
     popup:
       language &&
       selection &&

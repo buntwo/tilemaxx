@@ -5063,12 +5063,12 @@ label + label {
 .square.occupied.word-hover:is(.archive-edit, .trial-tile) {
   background-color: color-mix(in srgb, var(--archive-tile), #72b77b 28%);
 }
-.board-grid:is([data-show-premiums], [data-definition-open="tooltip"]) .square:not(.tile-face) {
+.board-grid:is([data-show-premiums], [data-definition-open]) .square:not(.tile-face) {
   --premium-label: var(--existing-letter);
   background: color-mix(in srgb, var(--premium-color, var(--cell)) 32%, var(--surface));
   color: var(--existing-letter);
 }
-.board-grid[data-definition-open="tooltip"] .square.tile-face:not([data-defined-word]) {
+.board-grid[data-definition-open] .square.tile-face:not([data-defined-word]) {
   opacity: var(--disabled-opacity);
 }
 .board-grid .square.occupied[data-revealed-premium] {

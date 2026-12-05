@@ -72,7 +72,6 @@ export default function Board({
   overlay,
   wordScores,
   definedWordCells,
-  definitionSheetOpen,
   defining = false,
   showPremiums = false,
   onDefine,
@@ -106,7 +105,6 @@ export default function Board({
   overlay?: ReactNode;
   wordScores?: (index: number) => ReturnType<typeof boardWordsAt>;
   definedWordCells?: ReadonlySet<number>;
-  definitionSheetOpen?: boolean;
   defining?: boolean;
   showPremiums?: boolean;
   onDefine?: (tile: HTMLButtonElement, index: number) => boolean;
@@ -357,7 +355,7 @@ export default function Board({
         aria-label={`${template.name} board`}
         data-preview-player={placed.size ? previewPlayer : undefined}
         data-defining={defining || undefined}
-        data-definition-open={definedWordCells ? (definitionSheetOpen ? "sheet" : "tooltip") : undefined}
+        data-definition-open={!!definedWordCells || undefined}
         data-show-premiums={showPremiums || undefined}
         onPointerOver={
           wordScores &&
