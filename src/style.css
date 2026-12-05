@@ -2874,6 +2874,9 @@ label + label {
   font-size: 14px;
   line-height: 1.5;
 }
+.modal.definition-sheet::backdrop {
+  backdrop-filter: none;
+}
 .definition-sheet.waiting-for-release {
   overflow: hidden;
   -webkit-touch-callout: none;
