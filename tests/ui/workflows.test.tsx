@@ -3835,8 +3835,8 @@ test("letters and periods follow the board entry skip setting, and Backspace ret
   expect(current().board.slice(112, 116)).toEqual(["C", "Q", "t", "r"]);
 });
 
-test("board letter buttons are opt-in and can enter printed and blank letters", async () => {
-  const label = "Show board letter buttons (e.g. Æ, Ø, Å, Ü)";
+test("board and rack letter buttons share one opt-in setting", async () => {
+  const label = "Show board and rack letter buttons (e.g. Æ, Ø, Å, Ü)";
   localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({ skipPlayedTiles: true }));
   remote.games[0] = {
     ...game(),
@@ -3844,6 +3844,11 @@ test("board letter buttons are opt-in and can enter printed and blank letters", 
     revision: 1,
   };
   const user = await start();
+  await user.click(rackTile(1));
+  expect(screen.queryByRole("group", { name: "Rack letter shortcuts" })).toBeNull();
+  await user.keyboard("Å");
+  expect(current().rack).toBe("Å");
+
   await user.click(cell("H8: DW, start"));
   expect(screen.queryByRole("group", { name: "Board letters" })).toBeNull();
   await user.keyboard("Ø Q");
@@ -3855,7 +3860,14 @@ test("board letter buttons are opt-in and can enter printed and blank letters", 
   expect(shortcuts.checked).toBe(false);
   await user.click(shortcuts);
   await user.click(settings.getByRole("button", { name: "Close dialog" }));
+  await user.click(rackTile(2));
+  const rackLetters = within(screen.getByRole("group", { name: "Rack letter shortcuts" }));
+  await user.click(rackLetters.getByRole("button", { name: "Rack letter Æ" }));
+  await user.keyboard("Ø");
+  expect(current().rack).toBe("ÅÆØ");
+
   await user.click(screen.getByRole("button", { name: /^J8:/ }));
+  expect(screen.queryByRole("group", { name: "Rack letter shortcuts" })).toBeNull();
   const letters = within(screen.getByRole("group", { name: "Board letters" }));
   await user.click(letters.getByRole("button", { name: "Place Æ" }));
   await user.keyboard(" ");
@@ -3867,6 +3879,8 @@ test("board letter buttons are opt-in and can enter printed and blank letters", 
   const reopened = within(screen.getByRole("dialog", { name: "Settings" }));
   await user.click(reopened.getByRole("checkbox", { name: label }));
   await user.click(reopened.getByRole("button", { name: "Close dialog" }));
+  await user.click(rackTile(4));
+  expect(screen.queryByRole("group", { name: "Rack letter shortcuts" })).toBeNull();
   await user.click(screen.getByRole("button", { name: /^L8:/ }));
   expect(screen.queryByRole("group", { name: "Board letters" })).toBeNull();
   await user.keyboard(" ");

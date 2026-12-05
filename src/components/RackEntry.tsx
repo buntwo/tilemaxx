@@ -61,6 +61,7 @@ export default function RackEntry({
   onChange,
   onSolve,
   phoneLayout,
+  showRackLetterButtons,
   onReviewEdit,
   detailsTarget,
   onEnterOwnPlay,
@@ -85,6 +86,7 @@ export default function RackEntry({
   onChange: (game: Game) => void;
   onSolve: () => void;
   phoneLayout: boolean;
+  showRackLetterButtons: boolean;
   onReviewEdit?: () => void;
   detailsTarget: HTMLDivElement | null;
   onEnterOwnPlay?: () => void;
@@ -889,7 +891,7 @@ export default function RackEntry({
         <OpponentRack rack={opponentRack}>{!phoneLayout && rackTools}</OpponentRack>
       )}
       {phoneLayout && bagButton}
-      {focused && !recording && !onReviewEdit && mode === "entry" &&
+      {showRackLetterButtons && focused && !recording && !onReviewEdit && mode === "entry" &&
         alphabetFor(game.template.rules).natural.split("").some((letter) => !LATIN_LETTERS.includes(letter)) && (
           <div className="tile-letter-picker" role="group" aria-label="Rack letter shortcuts">
             {[...alphabetFor(game.template.rules).natural].filter((letter) => !LATIN_LETTERS.includes(letter)).map((letter) => (

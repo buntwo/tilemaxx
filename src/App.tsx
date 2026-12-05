@@ -1734,6 +1734,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   }
                   onSolve={solve}
                   phoneLayout={narrowLayout}
+                  showRackLetterButtons={preferences.showBoardLetterButtons}
                   onReviewEdit={moveReview.showing ? editPosition : undefined}
                   detailsTarget={detailsTarget}
                   onEnterOwnPlay={canEnterOwnPlay && !enteringOwnPlay ? startOwnPlay : undefined}
