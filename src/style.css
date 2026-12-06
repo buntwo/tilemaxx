@@ -5025,12 +5025,6 @@ label + label {
 .square[data-entry-preview="ghost-invalid"] {
   color: light-dark(#622323, #fae5e2);
 }
-.opponent-entry-cross-mark {
-  position: absolute;
-  inset: 7% auto auto 10%;
-  font-size: clamp(6px, 22cqi, 12px);
-  font-weight: 750;
-}
 .opponent-entry-error { color: var(--tile-warning); }
 .square.occupied.ghost {
   background: var(--cell);

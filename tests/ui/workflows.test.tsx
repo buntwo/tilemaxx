@@ -2776,7 +2776,8 @@ test("arrow keys choose an Auto preview and Enter places the chosen path even wi
   expect(square(126).dataset.entryPreview).toBe("ghost");
   await user.keyboard("{Backspace}{Backspace}AT");
   await waitFor(() => expect(square(111).dataset.entryPreview).toBe("ghost-invalid"));
-  expect(square(111).querySelector(".opponent-entry-cross-mark")?.textContent).toBe("!");
+  expect(square(111).textContent).not.toContain("!");
+  expect(square(111).getAttribute("aria-label")).toContain("invalid word ATEAM");
   expect(square(98).dataset.entryPreview).toBe("solid");
   expect(current().board[96]).toBe("");
   await user.keyboard("{ArrowDown}");
