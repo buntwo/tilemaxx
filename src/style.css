@@ -2351,23 +2351,35 @@ label + label {
   opacity: var(--heat-opacity);
   pointer-events: none;
 }
-:is(.reply-heat-board, .move-heatmap-board) .square > :not(.board-cell-overlay, .board-cell-outline) { z-index: 1; }
+:is(.reply-heat-board, .move-heatmap-board) .square > :not(.board-cell-overlay) { z-index: 1; }
 .move-heatmap-board {
-  --move-heat-color: light-dark(#50ad76, #64bc82);
+  --move-heat-low: light-dark(#48805b, #39704e);
+  --move-heat-high: light-dark(#a8dfa5, #9fe3a5);
   --move-heat-outline-color: light-dark(#195538, #a4e9b7);
-  --move-heat-outline-width: 2px;
 }
-.board-cell-outline {
+.move-heatmap-board .board-cell-overlay {
+  background: var(--surface);
+  opacity: .72;
+}
+.move-heatmap-board .board-cell-overlay:not([data-dimmed]) {
+  background: color-mix(in srgb, var(--move-heat-low), var(--move-heat-high) var(--move-heat-density));
+  opacity: .86;
+}
+.move-heatmap-board :is(.board-grid, .board-tiles) { position: relative; }
+.move-heatmap-outline {
   position: absolute;
   z-index: 2;
-  inset: calc((var(--board-gap) + var(--move-heat-outline-width)) / -2);
-  border: 0 solid var(--move-heat-outline-color);
+  grid-area: 2 / 2 / -1 / -1;
+  inset: calc(var(--board-gap) / -2) auto auto calc(var(--board-gap) / -2);
+  width: calc(var(--size) * (var(--board-cell-size) + var(--board-gap)));
+  aspect-ratio: 1;
+  overflow: visible;
+  fill: none;
+  stroke: var(--move-heat-outline-color);
+  stroke-width: 2px;
   pointer-events: none;
 }
-.board-cell-outline[data-edges~="top"] { border-top-width: var(--move-heat-outline-width); }
-.board-cell-outline[data-edges~="right"] { border-right-width: var(--move-heat-outline-width); }
-.board-cell-outline[data-edges~="bottom"] { border-bottom-width: var(--move-heat-outline-width); }
-.board-cell-outline[data-edges~="left"] { border-left-width: var(--move-heat-outline-width); }
+.board-tiles > .move-heatmap-outline { grid-area: auto; }
 .move-heatmap-board .square:has(> .board-cell-overlay[data-dimmed]) > :is(.premium-label, .start-bonus, .center-star) {
   color: var(--muted);
 }

@@ -1731,6 +1731,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   moveFilter={{
                     marks: squareFilter.marks,
                     coverage: squareFilter.coverage,
+                    coveragePending: squareFilter.coveragePending,
                     onToggle: squareFilter.selecting ? (index) => {
                       squareFilter.toggle(index);
                       setPreview(null);

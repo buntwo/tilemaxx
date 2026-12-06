@@ -11,6 +11,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { chooseMoveOption, openMoveOptions } from "./move-options";
 import { version } from "../../version.json";
+import MoveHeatmapOutline from "../../src/components/MoveHeatmapOutline";
 import App from "../../src/App";
 import OptimalExchange from "../../src/components/OptimalExchange";
 import { GameStore, store } from "../../src/store";
@@ -8110,9 +8111,11 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   const center = screen.getByRole("button", { name: /^H8:.*\b[1-9]\d* possible moves/ });
   const covered = screen.getByRole("button", { name: /^I8:.*\b[1-9]\d* possible moves/ });
   const dimmed = screen.getByRole("button", { name: /^A1:.*\b0 possible moves/ });
-  const opacity = (square: HTMLElement) => Number(square.querySelector<HTMLElement>(".board-cell-overlay")?.style.getPropertyValue("--heat-opacity"));
-  expect(opacity(center)).toBeGreaterThan(opacity(covered));
-  expect(center.querySelector(".board-cell-outline")).toBeNull();
+  const density = (square: HTMLElement) => parseFloat(square.querySelector<HTMLElement>(".board-cell-overlay")!.style.getPropertyValue("--move-heat-density"));
+  const outline = () => document.querySelector(".move-heatmap-outline path")?.getAttribute("d");
+  const fullOutline = outline();
+  expect(density(center)).toBeGreaterThan(density(covered));
+  expect(fullOutline).toContain("Q");
   expect(dimmed.querySelector("[data-dimmed]")).toBeTruthy();
   expect(covered.querySelector("[data-dimmed]")).toBeNull();
 
@@ -8124,21 +8127,22 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   await screen.findByRole("button", { name: /^H9:.*\b0 possible moves/ });
   const singleMarkedCount = center.title;
   expect(singleMarkedCount).toEqual(covered.title);
-  expect(center.querySelector(".board-cell-outline")?.getAttribute("data-edges")).toBe("top bottom");
+  expect(outline()).not.toBe(fullOutline);
   const further = screen.getByRole("button", { name: /^K8:.*\b[1-9]\d* possible moves?/ });
   await user.click(further);
   await screen.findByRole("button", { name: /^G8:.*\b0 possible moves/ });
   expect(parseInt(center.title)).toBeLessThan(parseInt(singleMarkedCount));
-  expect(center.querySelector(".board-cell-outline")?.getAttribute("data-edges")).toBe("top bottom left");
-  expect(further.querySelector(".board-cell-outline")?.getAttribute("data-edges")).toBe("top right bottom");
+  expect(outline()).toContain("Q7 7");
+  expect(outline()).toContain("Q11 8");
+  expect(outline()?.match(/Q/g)).toHaveLength(4);
   await user.click(dimmed);
   expect(await screen.findByRole("heading", { name: "No matching words" })).toBeTruthy();
   await screen.findByRole("button", { name: /^H8:.*\b0 possible moves/ });
-  expect(document.querySelector(".move-heatmap-board .board-cell-outline")).toBeNull();
+  expect(document.querySelector(".move-heatmap-outline")).toBeNull();
   await user.click(dimmed);
   await screen.findByRole("button", { name: /^H8:.*\b[1-9]\d* possible moves?/ });
   await user.click(cell("Clear"));
-  expect(center.querySelector(".board-cell-outline")).toBeNull();
+  expect(outline()).toBe(fullOutline);
   expect(await screen.findAllByRole("button", { name: /^CAT, / })).toHaveLength(original.length);
   await user.click(covered);
   await user.click(cell("Done"));
@@ -8152,7 +8156,21 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   expect((entry() as HTMLInputElement).disabled).toBe(false);
 });
 
-test("a heatmap response for an older selection cannot replace the current region", async () => {
+test("the rounded heatmap outline follows holes and keeps diagonally touching regions separate", () => {
+  const ring = Uint32Array.of(1, 1, 1, 1, 0, 1, 1, 1, 1);
+  const diagonal = Uint32Array.of(1, 0, 0, 1);
+  const { container, rerender } = render(<MoveHeatmapOutline coverage={ring} size={3} />);
+  const outline = () => container.querySelector("path")?.getAttribute("d");
+  expect(outline()?.match(/Z/g)).toHaveLength(2);
+  expect(outline()?.match(/Q/g)).toHaveLength(8);
+  expect(outline()).toContain("Q1 1");
+
+  rerender(<MoveHeatmapOutline coverage={diagonal} size={2} />);
+  expect(outline()?.match(/Z/g)).toHaveLength(2);
+  expect(outline()?.match(/Q/g)).toHaveLength(8);
+});
+
+test("the heatmap keeps its last painted region while discarding outdated replies", async () => {
   const replies: (() => void)[] = [];
   vi.stubGlobal("Worker", class extends SolverWorker {
     postMessage(request: SolverRequest) {
@@ -8164,15 +8182,35 @@ test("a heatmap response for an older selection cannot replace the current regio
   await typeRack(user, "CATS");
   await user.keyboard("{Enter}");
   await chooseMoveOption(user, "Heatmap");
-  await user.click(screen.getByRole("button", { name: /^I8:/ }));
-  await user.click(screen.getByRole("button", { name: /^H9:/ }));
-  expect(replies).toHaveLength(2);
+  const center = screen.getByRole<HTMLButtonElement>("button", { name: /^H8:/ });
+  const fullCount = center.title;
+  const layer = center.querySelector(".board-cell-overlay");
+  const outline = document.querySelector(".move-heatmap-outline path");
+  const fullPath = outline?.getAttribute("d");
 
-  await act(async () => replies[1]());
-  const center = await screen.findByRole("button", { name: /^H8:.*\b0 possible moves/ });
+  await user.click(screen.getByRole("button", { name: /^I8:/ }));
+  expect(center.title).toBe(fullCount);
+  expect(center.querySelector(".board-cell-overlay")).toBe(layer);
+  expect(outline?.isConnected).toBe(true);
+  expect(center.closest(".board-entry")?.getAttribute("aria-busy")).toBe("true");
+
   await act(async () => replies[0]());
+  expect(center.title).not.toBe(fullCount);
+  const singlePath = outline?.getAttribute("d");
+  expect(singlePath).not.toBe(fullPath);
+
+  await user.click(screen.getByRole("button", { name: /^K8:/ }));
+  await user.click(screen.getByRole("button", { name: /^H9:/ }));
+  expect(replies).toHaveLength(3);
+  expect(outline?.getAttribute("d")).toBe(singlePath);
+  expect(outline?.isConnected).toBe(true);
+  expect(center.querySelector(".board-cell-overlay")).toBe(layer);
+
+  await act(async () => replies[2]());
+  await act(async () => replies[1]());
   expect(center.title).toBe("0 possible moves");
-  expect(document.querySelector(".move-heatmap-board .board-cell-outline")).toBeNull();
+  expect(center.closest(".board-entry")?.hasAttribute("aria-busy")).toBe(false);
+  expect(document.querySelector(".move-heatmap-outline")).toBeNull();
 });
 
 function finishFixture(out: "you" | "opponent") {

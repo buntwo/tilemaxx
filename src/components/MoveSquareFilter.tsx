@@ -41,8 +41,10 @@ export function useMoveSquareFilter(
     });
     return () => { current = false; };
   }, [searchId, squares, fetchCoverage]);
+  const lastCoverage = filtered?.searchId === searchId ? filtered : undefined;
+  const coveragePending = !!squares && lastCoverage?.squares !== squares;
   const coverage = squares
-    ? filtered?.searchId === searchId && filtered?.squares === squares ? filtered.counts : undefined
+    ? coveragePending ? lastCoverage?.counts ?? results?.squareCoverage : lastCoverage?.counts
     : results?.squareCoverage;
 
   return {
@@ -51,6 +53,7 @@ export function useMoveSquareFilter(
     selecting: mode !== undefined,
     heatmap,
     coverage: heatmap ? coverage : undefined,
+    coveragePending,
     setMode(mode?: SquareSelectionMode) {
       setSelection((current) => ({ ...current, mode, heatmapSearchId: mode === "heatmap" ? searchId : undefined }));
     },

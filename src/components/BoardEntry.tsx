@@ -16,6 +16,7 @@ import {
 } from "react";
 import { BookOpenText, Grid2X2, Trash2, X } from "lucide-react";
 import Board from "./Board";
+import MoveHeatmapOutline from "./MoveHeatmapOutline";
 import type { BoardZoom } from "./useBoardZoom";
 import BoardHistoryControls from "./BoardHistoryControls";
 import MoveWord from "./MoveWord";
@@ -49,6 +50,7 @@ type EditKind = "enter" | "erase" | "blank";
 type MoveFilterSelection = {
   marks: ReadonlySet<number>;
   coverage?: Uint32Array;
+  coveragePending?: boolean;
   onToggle?: (index: number) => void;
 };
 type MoveReviewStrip = (controls: {
@@ -902,6 +904,7 @@ export function BoardInput({
   return (
     <div
       ref={entry}
+      aria-busy={moveFilter?.coveragePending || undefined}
       className={`board-entry${toggleMark ? " selecting-move-squares" : ""}${coverage ? " move-heatmap-board" : ""}`}
     >
       <Board
@@ -919,22 +922,15 @@ export function BoardInput({
         selectingSquares={!!toggleMark}
         cellOverlay={coverage && ((index) => {
           const count = coverage[index];
-          const outlineEdges = count ? [
-            (index < n || !coverage[index - n]) && "top",
-            ((index + 1) % n === 0 || !coverage[index + 1]) && "right",
-            (index + n >= coverage.length || !coverage[index + n]) && "bottom",
-            (index % n === 0 || !coverage[index - 1]) && "left",
-          ].filter(Boolean).join(" ") : undefined;
           return {
-            style: {
-              "--heat-opacity": count ? 0.22 + 0.60 * Math.sqrt(count / peakCoverage) : 0.72,
-              "--heat-color": count ? "var(--move-heat-color)" : "var(--surface)",
-            } as CSSProperties,
+            style: count ? {
+              "--move-heat-density": `${(100 * count) / peakCoverage}%`,
+            } as CSSProperties : {},
             label: `${count.toLocaleString()} ${count === 1 ? "possible move" : "possible moves"}`,
             dimmed: count === 0,
-            outlineEdges,
           };
         })}
+        gridOverlay={coverage && <MoveHeatmapOutline coverage={coverage} size={n} />}
         onSelect={toggleMark ?? select}
         onTileHold={readOnly || toggleMark || locating || defining ? undefined : (index) => {
           resetHistory();

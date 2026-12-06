@@ -69,6 +69,7 @@ export default function Board({
   uncertain,
   highlight,
   cellOverlay,
+  gridOverlay,
   coordinateSelection,
   overlay,
   wordScores,
@@ -102,7 +103,8 @@ export default function Board({
   highlight?: number;
   cellOverlay?: (
     index: number,
-  ) => { style: CSSProperties; label: string; dimmed?: boolean; outlineEdges?: string } | undefined;
+  ) => { style: CSSProperties; label: string; dimmed?: boolean } | undefined;
+  gridOverlay?: ReactNode;
   coordinateSelection?: CoordinateSelection;
   overlay?: ReactNode;
   wordScores?: (index: number) => ReturnType<typeof boardWordsAt>;
@@ -290,9 +292,6 @@ export default function Board({
             aria-hidden="true"
           />
         )}
-        {overlay?.outlineEdges && (
-          <span className="board-cell-outline" data-edges={overlay.outlineEdges} aria-hidden="true" />
-        )}
         {uncertain?.has(i) && (
           <span
             className="uncertain-tile"
@@ -406,6 +405,7 @@ export default function Board({
             <div className="board-tile-viewport">
               <div className="board-tiles">
                 {Array.from({ length: n * n }, (_, index) => renderSquare(index))}
+                {gridOverlay}
               </div>
               {activeZoom?.showPreview && (
                 <BoardZoomPreview template={template} board={board} preview={previewTiles} />
@@ -423,6 +423,7 @@ export default function Board({
             ))}
           </>
         )}
+        {!zoomLayout && gridOverlay}
         {overlay}
       </div>
       {coordinateSelection && (
