@@ -12,6 +12,7 @@ import {
 import {
   currentScoreStart,
   displayedGameScoring,
+  isImportedPosition,
   nextPlayerToMove,
   summarizeGameScore,
   tracksScores,
@@ -57,6 +58,7 @@ export type GameSummary = Pick<
   endedOn?: string;
   endedAt?: string | null;
   lastMoveAt?: string | null;
+  unplayed?: boolean;
   archiveSortTime?: number | null;
   language?: ReturnType<typeof gameWordLanguage>;
   archiveStats?: ArchivedGameStats | null;
@@ -216,6 +218,11 @@ export function summarizeGame(game: Game): GameSummary {
       turnStatus: end ? "finished" : game.solo ? "solo" : nextPlayerToMove(game) ?? "unknown",
       moveNumber,
       completedMoves: completeMoveCount ? history.length : null,
+      unplayed: !history.length && (completeMoveCount || (
+        game.trackScores === false && !isImportedPosition(game) &&
+        !scoring?.incomplete && !scoring?.you.moves && !scoring?.opponent.moves &&
+        !board.some(Boolean)
+      )),
       // Date-only legacy records do not have enough precision for elapsed hours.
       lastMoveAt: lastMoveAt?.includes("T") && Number.isFinite(Date.parse(lastMoveAt))
         ? lastMoveAt

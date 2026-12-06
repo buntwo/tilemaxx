@@ -208,6 +208,7 @@ export function createStore(directory: string, root: string) {
             OR json_type(summaries.data, '$.turnStatus') IS NULL
             OR json_type(summaries.data, '$.moveNumber') IS NULL
             OR json_type(summaries.data, '$.completedMoves') IS NULL
+            OR json_type(summaries.data, '$.unplayed') IS NULL
             OR json_type(summaries.data, '$.lastMoveAt') IS NULL))
       OR (json_extract(summaries.data, '$.archived') = 1
           AND (json_type(summaries.data, '$.archiveStats') IS NULL

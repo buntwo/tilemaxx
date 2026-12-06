@@ -56,15 +56,18 @@ function lastMoveSortTime(game: GameSummary) {
 
 function GameListValues({ game, now }: { game: GameSummary; now: number }) {
   const moves = describeGameMoves(game);
-  const at = game.archived ? undefined : game.lastMoveAt;
+  const unplayed = game.unplayed ?? game.completedMoves === 0;
+  const at = game.archived ? undefined : game.lastMoveAt ?? (unplayed ? game.startedAt : undefined);
   const totalMinutes = at ? Math.floor((now - Date.parse(at)) / 60_000) : NaN;
   const totalHours = Math.floor(totalMinutes / 60);
   const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  const minutes = totalMinutes % 60;
   const elapsed = !Number.isFinite(totalMinutes) ? undefined
     : totalMinutes < 1 ? "<1m ago"
     : totalHours < 1 ? `${totalMinutes}m ago`
-    : days < 1 ? `${totalHours}h ${totalMinutes % 60}m ago`
-    : `${days}d ${totalHours % 24}h ago`;
+    : days < 1 ? `${totalHours}h${minutes ? ` ${minutes}m` : ""} ago`
+    : `${days}d${hours ? ` ${hours}h` : ""} ago`;
   const ageColor = days < 1 ? "blue"
     : days < 3 ? "green"
     : days < 7 ? "yellow"

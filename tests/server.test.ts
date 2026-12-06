@@ -1089,6 +1089,10 @@ test("the game index backfills old SQLite saves and leaves full history on the d
     assert.equal((await getIndex()).games[0].turnStatus, "unknown");
     assert.equal((await getIndex()).games[0].moveNumber, null);
     assert.equal(cachedMove.get(game.id)?.type, "null");
+    store.db.prepare(
+      "UPDATE game_summaries SET data=json_remove(data, '$.unplayed') WHERE id=?",
+    ).run(game.id);
+    assert.equal((await getIndex()).games[0].unplayed, false);
     assert.equal(
       (await (await fetch(base + "/games/old")).json()).past.length,
       1,

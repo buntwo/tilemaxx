@@ -6263,22 +6263,24 @@ test("only Active games show colored elapsed time badges alongside the score and
   const timestamp = (hoursAgo: number) => new Date(now - hoursAgo * 3_600_000).toISOString();
   const cases = [
     { name: "Just played", at: timestamp(0), text: "<1m ago", color: "blue" },
-    { name: "Recent play", at: timestamp(0.5), text: "30m ago", color: "blue" },
+    { name: "Recent play", at: timestamp(0.5), startedAt: timestamp(55), text: "30m ago", color: "blue" },
     { name: "Almost an hour", at: timestamp(59 / 60), text: "59m ago", color: "blue" },
-    { name: "One hour", at: timestamp(1), text: "1h 0m ago", color: "blue" },
+    { name: "One hour", at: timestamp(1), text: "1h ago", color: "blue" },
     { name: "Over an hour", at: timestamp(74 / 60), text: "1h 14m ago", color: "blue" },
     { name: "Almost a day", at: timestamp(1439 / 60), text: "23h 59m ago", color: "blue" },
-    { name: "One day", at: timestamp(24), text: "1d 0h ago", color: "green" },
+    { name: "One day", at: timestamp(24), text: "1d ago", color: "green" },
     { name: "Almost three days", at: timestamp(71.5), text: "2d 23h ago", color: "green" },
-    { name: "Three days", at: timestamp(72), text: "3d 0h ago", color: "yellow" },
+    { name: "Three days", at: timestamp(72), text: "3d ago", color: "yellow" },
     { name: "Almost a week", at: timestamp(167.5), text: "6d 23h ago", color: "yellow" },
-    { name: "One week", at: timestamp(168), text: "7d 0h ago", color: "red" },
-    { name: "Date only", at: "2026-06-05", text: null },
-    { name: "Empty history", at: undefined, text: null },
+    { name: "One week", at: timestamp(168), text: "7d ago", color: "red" },
+    { name: "Date only", at: "2026-06-05", startedAt: timestamp(55), text: null },
+    { name: "Ready to play", startedAt: timestamp(24 + 29 / 60), text: "1d ago", color: "green" },
+    { name: "Unscored start", startedAt: timestamp(2.5), untracked: true, text: "2h 30m ago", color: "blue" },
+    { name: "Empty history", text: null },
     { name: "Partial history", at: timestamp(7.5), text: "7h 30m ago", color: "blue", partial: true },
   ];
-  for (const { name, at, partial } of cases) {
-    const initial = { ...game(), id: name, name };
+  for (const { name, at, startedAt, untracked, partial } of cases) {
+    const initial = { ...game(), id: name, name, startedAt, updatedAt: timestamp(0), trackScores: !untracked };
     const played = at ? recordBoardlessTurn(initial, "you", { kind: "pass" }) : initial;
     remote.games.push({
       ...played,
@@ -6290,18 +6292,18 @@ test("only Active games show colored elapsed time badges alongside the score and
   const user = await start();
   await user.click(navLink("Active games list"));
   const active = within(screen.getByRole("region", { name: "Active games" }));
-  for (const { name, at, text, color, partial } of cases) {
+  for (const { name, at, startedAt, text, color, partial, untracked } of cases) {
     const row = active.getByRole("button", { name: new RegExp(`^${name}`) });
     const count = row.querySelector(".game-list-move");
     const age = row.querySelector(".game-list-move-age");
-    expect(count?.textContent ?? null).toBe(partial ? null : at ? "1 move" : "0 moves");
+    expect(count?.textContent ?? null).toBe(partial || untracked ? null : at ? "1 move" : "0 moves");
     expect(age?.textContent ?? null).toBe(text);
     if (text) {
       const score = within(row).queryByRole("group", { name: "Tracked score" });
-      if (partial) expect(score).toBeNull();
+      if (partial || untracked) expect(score).toBeNull();
       else expect(score).not.toBeNull();
       expect(age?.previousElementSibling).toBe(score);
-      expect(age?.getAttribute("datetime")).toBe(at);
+      expect(age?.getAttribute("datetime")).toBe(at ?? startedAt);
       expect(age?.getAttribute("data-age-color")).toBe(color);
     }
   }
