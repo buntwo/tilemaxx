@@ -64,21 +64,39 @@ export function ScorePlayers({
   solo,
   turn,
   winner,
+  baseline,
+  onBaselineChange,
 }: {
   stats: Record<Player, PlayerScore>;
   totals: Record<Player, number>;
   solo?: Game["solo"];
   turn?: Player;
   winner?: Player;
+  baseline?: Player;
+  onBaselineChange?: (player: Player | undefined) => void;
 }) {
   const players = solo ? (["you"] as const) : (["you", "opponent"] as const);
   return (
     <dl className="score-players" data-solo={solo}>
       {players.map((player) => {
         const { points, moves, best, bingos } = stats[player];
+        const selected = baseline === player;
+        const label = `Show scores relative to ${player === "you" ? "you" : "the opponent"}`;
         return (
           <div key={player} data-player={player}>
-            <dt>{player === "you" ? "You" : "Opponent"}</dt>
+            <dt>
+              {player === "you" ? "You" : "Opponent"}
+              {!solo && onBaselineChange && (
+                <button
+                  type="button"
+                  className="score-player-baseline"
+                  aria-label={label}
+                  aria-pressed={selected}
+                  title={selected ? "Show cumulative scores" : label}
+                  onClick={() => onBaselineChange(selected ? undefined : player)}
+                />
+              )}
+            </dt>
             <dd className="score-total">
               {totals[player]} <small>pts</small>
               <ScorePlayerMarker player={player} turn={turn} winner={winner} />
@@ -160,6 +178,7 @@ export default function GameScores({
   }>();
   const [error, setError] = useState("");
   const [review, setReview] = useState<number | null>();
+  const [baseline, setBaseline] = useState<Player>();
   const openReview = onReview ?? setReview;
   function openEditor(index?: number) {
     const move = index === undefined ? undefined : history[index];
@@ -192,7 +211,15 @@ export default function GameScores({
       </div>
       {tracking || manual?.scores ? (
         <>
-          <ScorePlayers stats={scoring} totals={adjusted} solo={solo} turn={turn} winner={winner} />
+          <ScorePlayers
+            stats={scoring}
+            totals={adjusted}
+            solo={solo}
+            turn={turn}
+            winner={winner}
+            baseline={baseline}
+            onBaselineChange={chartMoves.length ? setBaseline : undefined}
+          />
           {scoring.incomplete && !manual?.scores ? (
             <p className="score-detail">
               Partial scores. Some plays are missing from the saved history.
@@ -283,7 +310,9 @@ export default function GameScores({
           )}
         </ScoreReviewActions>
       )}
-      {!!chartMoves.length && <ScoreChart moves={chartMoves} solo={solo} />}
+      {!!chartMoves.length && (
+        <ScoreChart moves={chartMoves} solo={solo} baseline={tracking || manual?.scores ? baseline : undefined} />
+      )}
       <TrackedMoveHistory
         moves={newestMoves}
         template={game.template}

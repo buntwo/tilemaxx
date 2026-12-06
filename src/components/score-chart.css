@@ -70,6 +70,7 @@
 }
 
 .score-chart-grid { stroke: var(--line); }
+.score-chart-grid[data-baseline] { stroke: var(--muted); }
 .score-chart-cursor { stroke: var(--muted); }
 .score-chart-line {
   fill: none;

@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { gameScoreTotals, scoreHistoryMoves, type GameScoreSummary } from "../../shared/game-scoring";
 import type { ReplayFrame } from "../../shared/game-replay";
-import type { Game, GameScoring } from "../../shared/model";
+import type { Game, GameScoring, Player } from "../../shared/model";
 import { moveLocation, moveNotation, recordedMoveDetails, trackedTurnLabel } from "../../shared/notation";
 import type { StylePlacement } from "../../shared/style-explanation";
 import type { MoveStyle } from "../../shared/move-results";
@@ -333,6 +333,7 @@ export function ReplayScores({
   seek: (index: number) => void;
   onReview: () => void;
 }) {
+  const [baseline, setBaseline] = useState<Player>();
   const moves = useMemo(
     () => scoreHistoryMoves(
       frames.flatMap(({ move, position, rack, template }, number) =>
@@ -377,11 +378,14 @@ export function ReplayScores({
         solo={solo}
         turn={turn}
         winner={winner}
+        baseline={baseline}
+        onBaselineChange={chartMoves.length ? setBaseline : undefined}
       />
       {!!moves.length && <ScoreReviewActions onReview={onReview} />}
       <ScoreChart
         moves={chartMoves}
         solo={solo}
+        baseline={baseline}
         replay={{ index: frameIndex, scores, seek, finalBoard: index > frameIndex }}
       />
       <TrackedMoveHistory

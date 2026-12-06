@@ -50,6 +50,64 @@ test("partial scores keep their explanation instead of claiming a complete score
   expect(container.querySelector(".score-margin")).toBeNull();
 });
 
+test("selecting either score block rebases the chart and selecting it again restores totals", async () => {
+  const game = gameWithScores(30, 35);
+  game.scoring!.you.moves = 2;
+  game.scoring!.opponent.moves = 2;
+  game.trackedMoves = [
+    { player: "you", word: "CAT", score: 20, at: "" },
+    { player: "opponent", word: "ART", score: 10, at: "" },
+    { player: "you", word: "AT", score: 10, at: "" },
+    { player: "opponent", word: "RAT", score: 25, at: "" },
+  ];
+  const { container } = show(game);
+  const user = userEvent.setup();
+  const you = screen.getByRole("button", { name: "Show scores relative to you" });
+  const opponent = screen.getByRole("button", { name: "Show scores relative to the opponent" });
+  const slider = screen.getByRole("slider");
+  await user.click(you);
+  expect(you.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("figure", { name: "Score by move · Relative to you" })).toBeTruthy();
+  expect(slider.getAttribute("aria-valuetext")).toContain("You 0 points, AT for 10 points. Opponent +5 points");
+
+  const zero = Number(container.querySelector(".score-chart-grid[data-baseline]")!.getAttribute("y1"));
+  const line = (player: string) => container.querySelector(`.score-chart-line.score-chart-${player}`)!;
+  const heights = (player: string) => line(player).getAttribute("points")!.split(" ")
+    .map((point) => Number(point.split(",")[1]));
+  expect(heights("you")).toEqual([zero, zero, zero]);
+  expect(heights("opponent")[1]).toBeGreaterThan(zero);
+  expect(heights("opponent")[2]).toBeLessThan(zero);
+
+  await user.click(opponent);
+  expect(you.getAttribute("aria-pressed")).toBe("false");
+  expect(opponent.getAttribute("aria-pressed")).toBe("true");
+  expect(slider.getAttribute("aria-valuetext")).toContain("You -5 points, AT for 10 points. Opponent 0 points");
+  expect([...container.querySelectorAll(".score-total")].map((el) => el.textContent)).toEqual(["30 pts", "35 pts"]);
+
+  await user.keyboard(" ");
+  expect(opponent.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.getByRole("figure", { name: "Score by move" })).toBeTruthy();
+  expect(slider.getAttribute("aria-valuetext")).toContain("You 30 points, AT for 10 points. Opponent 35 points");
+});
+
+test("the replay chart has room for the score difference between plays in a pair", async () => {
+  const game = gameWithScores(30, 30);
+  game.archived = true;
+  game.trackedMoves = [
+    { player: "you", word: "CAT", score: 30, at: "" },
+    { player: "opponent", word: "ART", score: 30, at: "" },
+  ];
+  const { container } = render(
+    <ReplayScores {...gameReplayTimeline(game)} sourceGame={game} index={1} onReview={vi.fn()} seek={vi.fn()} />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Show scores relative to the opponent" }));
+  expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toContain("You +30 points, CAT for 30 points. Opponent 0 points");
+  expect(screen.getByText("Yet to play")).toBeTruthy();
+  const cursor = container.querySelector(".score-chart-cursor")!;
+  const marker = container.querySelector(".score-chart-active circle")!;
+  expect(Number(marker.getAttribute("cy"))).toBeGreaterThanOrEqual(Number(cursor.getAttribute("y1")));
+});
+
 test.each(["you", "opponent"] as const)("Game scores shows a single chevron for %s's turn", (turn) => {
   const game = gameWithScores(340, 346);
   game.scoring!.you.moves = 12;

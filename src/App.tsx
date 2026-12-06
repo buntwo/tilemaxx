@@ -1896,6 +1896,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
               <Activity mode={replay ? "hidden" : "visible"}>{gameScores}</Activity>
               {replay && savedGame && (
                 <ReplayScores
+                  key={savedGame.id}
                   {...replay}
                   sourceGame={savedGame}
                   solo={game.solo}

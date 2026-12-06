@@ -16,6 +16,7 @@ const players = ["you", "opponent"] as const;
 const soloPlayers = ["you"] as const;
 const labels = { you: "You", opponent: "Opponent" };
 const number = new Intl.NumberFormat();
+const signedNumber = new Intl.NumberFormat(undefined, { signDisplay: "exceptZero" });
 const compactNumber = new Intl.NumberFormat(undefined, {
   notation: "compact",
   maximumFractionDigits: 1,
@@ -67,20 +68,25 @@ function pairLabel(pair: ScorePair) {
   return `${pair.first === pair.last ? "Move" : "Moves"} ${moveNumbers(pair)}`;
 }
 
-function scoreTicks(maximum: number) {
-  const target = Math.max(1, maximum / 4);
+function relativeScores(totals: Record<Player, number>, baseline: Player) {
+  return { you: totals.you - totals[baseline], opponent: totals.opponent - totals[baseline] };
+}
+
+function scoreTicks(minimum: number, maximum: number) {
+  const target = Math.max(1, (maximum - minimum) / 4);
   const unit = 10 ** Math.floor(Math.log10(target));
   const step =
     ([1, 2, 5].find((factor) => factor * unit >= target) ?? 10) * unit;
-  const count = Math.max(1, Math.ceil(maximum / step));
-  return Array.from({ length: count + 1 }, (_, index) => index * step);
+  const first = Math.floor(minimum / step);
+  const last = Math.max(first + 1, Math.ceil(maximum / step));
+  return Array.from({ length: last - first + 1 }, (_, index) => (index + first) * step);
 }
 
-function describePair(pair: ScorePair, solo: boolean) {
+function describePair(pair: ScorePair, solo: boolean, format: Intl.NumberFormat) {
   return [
     pairLabel(pair),
     ...(solo ? soloPlayers : players).map((player) => {
-      const score = `${labels[player]} ${number.format(pair.totals[player])} points`;
+      const score = `${labels[player]} ${format.format(pair.totals[player])} points`;
       const play = pair.plays[player];
       return play
         ? `${score}, ${trackedTurnLabel(play)} for ${number.format(play.score)} points${play.bingo ? ", bingo" : ""}`
@@ -140,10 +146,12 @@ function ScoreMarkers({
 export default function ScoreChart({
   moves,
   solo = false,
+  baseline,
   replay,
 }: {
   moves: readonly ChartMove[];
   solo?: boolean;
+  baseline?: Player;
   replay?: {
     index: number;
     scores: Record<Player, number>;
@@ -152,6 +160,10 @@ export default function ScoreChart({
   };
 }) {
   const chartPlayers = solo ? soloPlayers : players;
+  const relativeTo = solo ? undefined : baseline;
+  const relativeLabel = relativeTo === "you" ? "you" : "the opponent";
+  const scoreFormat = relativeTo ? signedNumber : number;
+  const isReplay = !!replay;
   const heading = useId();
   const tooltipId = `${heading}-tooltip`;
   const svg = useRef<SVGSVGElement>(null);
@@ -163,19 +175,44 @@ export default function ScoreChart({
   const [focused, setFocused] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
   const [seekAnchor, setSeekAnchor] = useState<{ top: number }>();
-  const pairs = useMemo(() => pairMoves(moves, solo), [moves, solo]);
+  const { pairs, scores } = useMemo(() => {
+    const pairs = pairMoves(moves, solo);
+    const final = pairs[pairs.length - 1].totals;
+    if (!relativeTo) return { pairs, scores: scoreTicks(0, Math.max(final.you, final.opponent)) };
+
+    const other = relativeTo === "you" ? "opponent" : "you";
+    let min = 0;
+    let max = 0;
+    const relativePairs = pairs.map((pair) => {
+      const totals = relativeScores(pair.totals, relativeTo);
+      const difference = totals[other];
+      min = Math.min(min, difference);
+      max = Math.max(max, difference);
+      if (isReplay && pair.first !== pair.last) {
+        // A replay can stop between the two plays in a pair.
+        const otherPlay = pair.plays[other]!;
+        const midPair = otherPlay.number === pair.last
+          ? difference - otherPlay.score
+          : difference + pair.plays[relativeTo]!.score;
+        min = Math.min(min, midPair);
+        max = Math.max(max, midPair);
+      }
+      return { ...pair, totals };
+    });
+    return { pairs: relativePairs, scores: scoreTicks(min, max) };
+  }, [moves, solo, relativeTo, isReplay]);
   const last = pairs.length - 1;
-  const final = pairs[last].totals;
-  const scores = scoreTicks(Math.max(final.you, final.opponent));
   const scoreLabels = scores.map((score) =>
-    score >= 10_000 ? compactNumber.format(score) : number.format(score),
+    Math.abs(score) >= 10_000 ? compactNumber.format(score) : scoreFormat.format(score),
   );
   const left =
     10 + Math.max(3, ...scoreLabels.map((label) => label.length)) * 7;
   const right = width - 13;
   const x = (index: number) => left + (right - left) * (index / last);
+  const minimum = scores[0];
+  const maximum = scores[scores.length - 1];
   const y = (score: number) =>
-    plotBottom - (plotBottom - plotTop) * (score / scores[scores.length - 1]);
+    plotBottom - (plotBottom - plotTop) * ((score - minimum) / (maximum - minimum));
   const tickCount = Math.min(
     pairs.length,
     Math.max(2, Math.min(5, Math.floor((right - left) / 62) + 1)),
@@ -206,7 +243,7 @@ export default function ScoreChart({
   const displayed = replayTurn
     ? {
         ...pair,
-        totals: replayTurn.scores,
+        totals: relativeTo ? relativeScores(replayTurn.scores, relativeTo) : replayTurn.scores,
         plays: waitingFor
           ? { ...pair.plays, [waitingFor]: undefined }
           : pair.plays,
@@ -289,7 +326,7 @@ export default function ScoreChart({
                 <span>{player === "opponent" ? "Opp" : labels[player]}</span>
               </dt>
               <dd className="score-chart-total">
-                {number.format(displayed.totals[player])}
+                {scoreFormat.format(displayed.totals[player])}
               </dd>
               <dd className={play || muted ? "score-chart-play" : undefined}>
                 {play ? (
@@ -326,7 +363,7 @@ export default function ScoreChart({
       data-replay={!!replay || undefined}
     >
       <figcaption className="score-chart-heading">
-        <h3 id={heading}>Score by move</h3>
+        <h3 id={heading}>Score by move{relativeTo && ` · Relative to ${relativeLabel}`}</h3>
         <div className="score-chart-legend" aria-hidden="true">
           {chartPlayers.map((player) => (
             <span className="score-chart-player" key={player}>
@@ -363,7 +400,7 @@ export default function ScoreChart({
           aria-label={
             solo
               ? "Running score after each tracked move"
-              : "Running scores after each pair of tracked moves"
+              : `Running scores after each pair of tracked moves${relativeTo ? `, relative to ${relativeLabel}` : ""}`
           }
           onPointerMove={(event) => {
             if (!replayTurn && event.pointerType !== "touch") {
@@ -381,6 +418,7 @@ export default function ScoreChart({
             <g key={score}>
               <line
                 className="score-chart-grid"
+                data-baseline={(relativeTo && score === 0) || undefined}
                 x1={left}
                 x2={right}
                 y1={y(score)}
@@ -477,7 +515,7 @@ export default function ScoreChart({
                 ? "Inspect scores by move"
                 : "Inspect scores by move pair"
           }
-          aria-valuetext={describePair(displayed, solo)}
+          aria-valuetext={describePair(displayed, solo, scoreFormat)}
           min={0}
           max={last}
           value={index}
