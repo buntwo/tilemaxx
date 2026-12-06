@@ -2790,6 +2790,29 @@ test("a phone tap chooses a path in Auto and keeps the opening in preview until 
   expect(current().board.every(tile => !tile)).toBe(true);
 });
 
+test("Shift+Enter cycles all opponent entry modes on the selected square", async () => {
+  remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
+  opponentEntryWorker();
+  const user = await start();
+  await waitFor(() => expect(current().firstPlayer).toBe("opponent"));
+  const anchor = cell("H8: DW, start");
+  await user.click(anchor);
+  expect(anchor.dataset.entryIndicator).toBe("both");
+  for (const mode of ["across", "down", "both"]) {
+    await user.keyboard("{Shift>}{Enter}{/Shift}");
+    expect(anchor.dataset.entryIndicator).toBe(mode);
+    expect(selectedCell()).toBe("112");
+    expect(document.activeElement).toBe(entry());
+  }
+
+  await user.keyboard("CAT{Shift>}{Enter}{/Shift}");
+  expect(cell("I8: A, across preview").dataset.entryPreview).toBe("solid");
+  expect(cell("H9: A, down preview").dataset.entryPreview).toBe("ghost");
+  expect(current().board.every(tile => !tile)).toBe(true);
+  await user.keyboard("{Enter}");
+  expect(current().board.slice(112, 115).join("")).toBe("CAT");
+});
+
 test("phone Auto keeps an unfinished direction visible past a played tile", async () => {
   const initial = { ...game(), revision: 1 };
   initial.board[23] = "F";

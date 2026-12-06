@@ -720,12 +720,11 @@ export function BoardInput({
         opponent.begin(i, !locating && selectionBeforeTap !== null ? opponent.active?.mode : undefined);
         setPendingBlank(false);
       } else if (!opponent.active.letters.length && i === selectionBeforeTap) {
-        const mode = opponent.active.mode;
-        setEntryMode(mode === "auto" ? "across" : mode === "across" ? "down" : "auto");
+        cycleEntryDirection();
       }
       setSelected(i);
       setAtEnd(false);
-    } else if (!locating && i === selectionBeforeTap) toggleDirection();
+    } else if (!locating && i === selectionBeforeTap) cycleEntryDirection();
     else {
       opponent.clear();
       if (selectionBeforeTap === null && directionForSquare)
@@ -743,11 +742,16 @@ export function BoardInput({
     if (mode !== "auto") setDirection(mode);
     setAtEnd(false);
   }
-  function toggleDirection() {
-    resetHistory();
-    if (opponent.active?.mode === "auto")
-      opponent.choose((opponent.active.choice ?? opponent.selected?.direction) === "across" ? "down" : "across");
-    else setEntryMode(direction === "across" ? "down" : "across");
+  function cycleEntryDirection() {
+    const draft = opponent.active;
+    if (draft && !draft.letters.length) {
+      const { mode } = draft;
+      setEntryMode(mode === "auto" ? "across" : mode === "across" ? "down" : "auto");
+    } else if (draft?.mode === "auto") {
+      opponent.choose((draft.choice ?? opponent.selected?.direction) === "across" ? "down" : "across");
+    } else {
+      setEntryMode(direction === "across" ? "down" : "across");
+    }
   }
   function neighbor(i: number, dr: number, dc: number) {
     const r = Math.floor(i / n) + dr,
@@ -1057,8 +1061,10 @@ export function BoardInput({
             case "Enter":
               if (e.repeat) break;
               // iOS auto-capitalization can set shiftKey on the Search key.
-              if (e.shiftKey && shiftHeld.current) toggleDirection();
-              else if (!hadCoordinatePrefix) {
+              if (e.shiftKey && shiftHeld.current) {
+                resetHistory();
+                cycleEntryDirection();
+              } else if (!hadCoordinatePrefix) {
                 if (ownPlay) ownPlay.confirm();
                 else if (opponent.active?.letters.length) {
                   if (onSubmitOpponentEntry?.()) input.current?.blur();

@@ -18,7 +18,7 @@ const sections = (phoneLayout: boolean) => [
       ["H6 / 6H", "Select a square and start typing across. Type a second digit after H1 for a two-digit row."],
       ["← / → or ↑ / ↓", "Adjust the column or row after typing the first part of a coordinate"],
       ["Enter", "Find moves from the board or rack"],
-      ["Shift + Enter", "Switch board entry direction"],
+      ["Shift + Enter", "Switch board entry direction. On an opponent’s turn, cycle Auto, Across, and Down before typing."],
       ["→ / ↓", "Switch board direction or advance the cursor"],
       ["Space", "Enter a blank tile"],
       [phoneLayout ? "↑ / ↓" : "← / →", "Move between rack tiles"],
