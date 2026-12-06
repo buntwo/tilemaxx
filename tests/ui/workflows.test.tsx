@@ -6264,8 +6264,9 @@ test("only Active games show colored elapsed time badges alongside the score and
     { name: "Just played", at: timestamp(0), text: "<1m ago", color: "blue" },
     { name: "Recent play", at: timestamp(0.5), text: "30m ago", color: "blue" },
     { name: "Almost an hour", at: timestamp(59 / 60), text: "59m ago", color: "blue" },
-    { name: "One hour", at: timestamp(1), text: "1h ago", color: "blue" },
-    { name: "Almost a day", at: timestamp(23.5), text: "23h ago", color: "blue" },
+    { name: "One hour", at: timestamp(1), text: "1h 0m ago", color: "blue" },
+    { name: "Over an hour", at: timestamp(74 / 60), text: "1h 14m ago", color: "blue" },
+    { name: "Almost a day", at: timestamp(1439 / 60), text: "23h 59m ago", color: "blue" },
     { name: "One day", at: timestamp(24), text: "1d 0h ago", color: "green" },
     { name: "Almost three days", at: timestamp(71.5), text: "2d 23h ago", color: "green" },
     { name: "Three days", at: timestamp(72), text: "3d 0h ago", color: "yellow" },
@@ -6273,7 +6274,7 @@ test("only Active games show colored elapsed time badges alongside the score and
     { name: "One week", at: timestamp(168), text: "7d 0h ago", color: "red" },
     { name: "Date only", at: "2026-06-05", text: null },
     { name: "Empty history", at: undefined, text: null },
-    { name: "Partial history", at: timestamp(7.5), text: "7h ago", color: "blue", partial: true },
+    { name: "Partial history", at: timestamp(7.5), text: "7h 30m ago", color: "blue", partial: true },
   ];
   for (const { name, at, partial } of cases) {
     const initial = { ...game(), id: name, name };

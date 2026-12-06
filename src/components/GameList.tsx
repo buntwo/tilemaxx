@@ -63,7 +63,7 @@ function GameListValues({ game, now }: { game: GameSummary; now: number }) {
   const elapsed = !Number.isFinite(totalMinutes) ? undefined
     : totalMinutes < 1 ? "<1m ago"
     : totalHours < 1 ? `${totalMinutes}m ago`
-    : days < 1 ? `${totalHours}h ago`
+    : days < 1 ? `${totalHours}h ${totalMinutes % 60}m ago`
     : `${days}d ${totalHours % 24}h ago`;
   const ageColor = days < 1 ? "blue"
     : days < 3 ? "green"
