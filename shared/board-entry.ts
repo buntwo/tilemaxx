@@ -62,9 +62,12 @@ export function projectOpponentEntry(
       .filter((word) => word.direction !== direction)
       .map(({ word }) => ({ index, word })),
   );
+  const placement = issue ? null : scorePlacement(base, board, template, direction);
+  const extension = placement?.words.find((word) =>
+    word.direction === direction && word.touchesExisting,
+  );
   return {
-    direction, board, tiles, crossings, issue,
-    placement: issue ? null : scorePlacement(base, board, template, direction),
+    direction, board, tiles, crossings, extension, issue, placement,
   };
 }
 

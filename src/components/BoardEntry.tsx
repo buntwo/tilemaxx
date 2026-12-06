@@ -558,7 +558,7 @@ export function BoardInput({
 
   useImperativeHandle(ref, () => ({
     commitOpponentEntry(waitForWordList) {
-      if (waitForWordList && opponent.checking && opponent.active) {
+      if (waitForWordList && opponent.checking && opponent.active && !opponent.active.direction) {
         setQueuedOpponentEntry(opponent.active);
         return false;
       }
@@ -598,7 +598,7 @@ export function BoardInput({
     if (opponent.error)
       return <>{start}{draft.direction && ` · ${label}`} · <span className="opponent-entry-error">{opponent.error}</span></>;
     if (pendingBlank) return `${start} · Type a blank’s letter`;
-    if (!draft.letters.length) return `${start}${label ? ` · ${label}` : ""} · Type new tiles`;
+    if (!draft.letters.length) return `${start} · ${label || "Auto"} · Type new tiles`;
     if (opponent.checking) return `${start} · Checking word list…`;
     if (opponent.unavailable)
       return `${start} · Word list unavailable · ${draft.direction ? label : "Choose direction"}`;
@@ -709,6 +709,9 @@ export function BoardInput({
       if (locating || i !== opponent.active?.anchor) {
         opponent.begin(i);
         setPendingBlank(false);
+      } else if (!opponent.active.letters.length && i === selectionBeforeTap) {
+        const direction = opponent.active.direction;
+        opponent.choose(!direction ? "across" : direction === "across" ? "down" : undefined);
       }
       setSelected(i);
       setAtEnd(false);

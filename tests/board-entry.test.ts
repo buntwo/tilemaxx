@@ -51,6 +51,8 @@ test("opponent projections skip played tiles without changing them and respect b
   assert.deepEqual(automatic.board, manual.board);
   assert.deepEqual(automatic.tiles, [{ index: 111, letter: "c" }, { index: 113, letter: "T" }]);
   assert.equal(automatic.placement?.word, "CAT");
+  assert.equal(automatic.extension?.word, "CAT");
+  assert.deepEqual(automatic.extension?.cells, [111, 112, 113]);
   const mismatch = projectOpponentEntry(board, template, 111, [..."CXT"], "across", false);
   assert.equal(mismatch.board[112], "A");
   assert.equal(mismatch.placement, null);

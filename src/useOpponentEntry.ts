@@ -19,7 +19,7 @@ type Draft = {
 export type OpponentEntryTile = Placement & {
   tone: "ghost" | "solid" | "invalid";
   directions: Direction[];
-  invalidCrossings: string[];
+  invalidWords: string[];
 };
 
 const directions: Direction[] = ["across", "down"];
@@ -145,6 +145,10 @@ export function useOpponentEntry(
     const invalidCrossings = path.crossings.filter(({ word }) =>
       missing.has(word),
     );
+    const invalidExtension =
+      path.extension && missing.has(path.extension.word)
+        ? path.extension
+        : undefined;
     const invalidWords = [
       ...new Set(
         path.placement?.words
@@ -152,8 +156,15 @@ export function useOpponentEntry(
           .filter((word) => missing.has(word)),
       ),
     ];
-    const blocked = !!path.issue || invalidCrossings.length > 0;
-    return { ...path, invalidCrossings, invalidWords, blocked };
+    const blocked =
+      !!path.issue || invalidCrossings.length > 0 || !!invalidExtension;
+    return {
+      ...path,
+      invalidCrossings,
+      invalidExtension,
+      invalidWords,
+      blocked,
+    };
   });
   const possible = evaluated.filter((path) => !path.blocked);
   const failed = evaluated.length > 0 && !possible.length;
@@ -169,16 +180,14 @@ export function useOpponentEntry(
         path.tiles.length === 1 &&
         path.tiles[0].index === legal[0].tiles[0].index,
     );
-  const target =
-    !checking &&
-    (manual
-      ? legal.includes(manual)
-        ? manual
-        : undefined
-      : legal.length === 1 || single
-        ? legal[0]
-        : undefined);
-  const visible = failed ? evaluated : selected ? [selected] : possible;
+  // A chosen path can be recorded even if the word list rejects it.
+  // Auto still needs a single unambiguous legal placement.
+  const target = manual?.tiles.length
+    ? manual
+    : !manual && !checking && (legal.length === 1 || single)
+      ? legal[0]
+      : undefined;
+  const visible = selected ? [selected] : failed ? evaluated : possible;
   const marks = new Map<number, OpponentEntryTile>();
   for (const path of visible) {
     for (const { index, letter } of path.tiles) {
@@ -186,11 +195,12 @@ export function useOpponentEntry(
       const errors = path.invalidCrossings
         .filter((tile) => tile.index === index)
         .map(({ word }) => word);
-      const invalidCrossings = [
-        ...(previous?.invalidCrossings ?? []),
-        ...errors,
+      if (path.invalidExtension?.cells.includes(index))
+        errors.push(path.invalidExtension.word);
+      const invalidWords = [
+        ...new Set([...(previous?.invalidWords ?? []), ...errors]),
       ];
-      const tone = invalidCrossings.length
+      const tone = invalidWords.length
         ? "invalid"
         : failed || path.blocked
           ? "ghost"
@@ -201,19 +211,28 @@ export function useOpponentEntry(
         index,
         letter,
         tone,
-        invalidCrossings,
+        invalidWords,
         directions: [...(previous?.directions ?? []), path.direction],
       });
     }
   }
-  const blocked = failed ? evaluated : manual?.blocked ? [manual] : [];
-  const invalidCrossings = [
-    ...new Set(
-      blocked.flatMap((path) => path.invalidCrossings.map(({ word }) => word)),
-    ),
-  ];
-  const issue = invalidCrossings.length
-    ? `Invalid crossing${invalidCrossings.length > 1 ? "s" : ""} ${invalidCrossings.join(" · ")}`
+  const blocked = (manual ? [manual] : failed ? evaluated : []).filter(
+    (path) => path.blocked,
+  );
+  const crossings = blocked.flatMap((path) =>
+    path.invalidCrossings.map(({ word }) => word),
+  );
+  const extensions = blocked.flatMap((path) =>
+    path.invalidExtension ? [path.invalidExtension.word] : [],
+  );
+  const invalid = [...new Set([...crossings, ...extensions])];
+  const issueLabel = extensions.length
+    ? crossings.some((word) => !extensions.includes(word))
+      ? "word"
+      : "extension"
+    : "crossing";
+  const issue = invalid.length
+    ? `Invalid ${issueLabel}${invalid.length > 1 ? "s" : ""} ${invalid.join(" · ")}`
     : blocked.find((path) => path.issue)?.issue;
   const invalidWords = [
     ...new Set(
@@ -236,7 +255,7 @@ export function useOpponentEntry(
     );
   }
 
-  function choose(direction: Direction) {
+  function choose(direction: Direction | undefined) {
     if (!active) return;
     setAttempted(false);
     setDraft({ ...active, direction });

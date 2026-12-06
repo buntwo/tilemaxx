@@ -2667,7 +2667,7 @@ function boardDirection() {
 }
 
 function opponentEntryWorker(defer?: (reply: () => void) => void) {
-  const words = new Set(["CAT", "TEAM", "AT", "TE", "ART"]);
+  const words = new Set(["CAT", "CATER", "TEAM", "AT", "TE", "ART"]);
   vi.stubGlobal("Worker", class extends SolverWorker {
     postMessage(request: SolverRequest | WordListBatchRequest) {
       if (!("words" in request)) return super.postMessage(request);
@@ -2686,16 +2686,23 @@ test("an ambiguous opponent opening stays a preview until a phone tap chooses a 
   const user = await start(390);
   await waitFor(() => expect(current().firstPlayer).toBe("opponent"));
   const square = (index: number) => document.querySelector<HTMLButtonElement>(`.board-entry [data-cell="${index}"]`)!;
+  const tap = (index: number) => {
+    touch(square(index), "pointerdown");
+    touch(square(index), "pointerup");
+    act(() => entry().blur());
+    fireEvent.click(square(index));
+  };
   await user.click(square(112));
   expect(square(112).dataset.entryIndicator).toBe("both");
+  for (const direction of ["across", "down", "both"]) {
+    tap(112);
+    expect(square(112).dataset.entryIndicator).toBe(direction);
+  }
   await user.keyboard("CAT{Enter}");
   await waitFor(() => expect(square(113).dataset.entryPreview).toBe("ghost"));
   expect(square(127).dataset.entryPreview).toBe("ghost");
   expect(current().board.every(tile => !tile)).toBe(true);
-  touch(square(127), "pointerdown");
-  touch(square(127), "pointerup");
-  act(() => entry().blur());
-  fireEvent.click(square(127));
+  tap(127);
   expect(document.activeElement).toBe(entry());
   expect(square(113).dataset.entryPreview).toBeUndefined();
   expect(square(127).dataset.entryPreview).toBe("solid");
@@ -2706,7 +2713,7 @@ test("an ambiguous opponent opening stays a preview until a phone tap chooses a 
   expect(current().board.every(tile => !tile)).toBe(true);
 });
 
-test("arrow keys override inferred opponent direction even when the override makes an invalid cross", async () => {
+test("Enter records the arrow-selected opponent path even when it makes an invalid cross", async () => {
   const initial = { ...game(), rack: "ART", revision: 1 };
   initial.board.splice(112, 4, ..."TEAM");
   remote.games[0] = recordBoardlessTurn(initial, "you", { kind: "pass" });
@@ -2727,33 +2734,71 @@ test("arrow keys override inferred opponent direction even when the override mak
   expect(square(111).dataset.entryPreview).toBe("invalid");
   expect(square(126).dataset.entryPreview).toBe("ghost");
   expect(square(98).dataset.entryPreview).toBeUndefined();
-  await user.keyboard("{Enter}");
   expect(current().board[96]).toBe("");
   await typeRack(user, "TAR");
   await act(() => store.flush());
   expect(square(111).dataset.entryPreview).toBe("invalid");
   await user.click(square(96));
-  await user.keyboard("{ArrowRight}{Enter}");
-  expect(current().board.slice(96, 99)).toEqual([..."CAT"]);
-  expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "CAT", score: 14 });
+  await user.keyboard("{ArrowRight}");
+  expect(square(98).dataset.entryPreview).toBe("solid");
+  await user.keyboard("{ArrowDown}{Enter}");
+  expect([96, 111, 126].map(index => current().board[index])).toEqual([..."CAT"]);
+  expect(current().board.slice(97, 99)).toEqual(["", ""]);
+  expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "CAT" });
   expect(current().past.at(-1)?.recordedOnSearch).toBe(true);
   expect(await screen.findByRole("button", { name: "Close possible moves" })).toBeTruthy();
 });
 
-test("Enter waits for the current opponent spelling check and ignores earlier results", async () => {
+test("Auto waits for the current opponent spelling check and ignores earlier results", async () => {
+  remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
+  const replies: (() => void)[] = [];
+  opponentEntryWorker(reply => replies.push(reply));
+  const user = await start();
+  await waitFor(() => expect(current().firstPlayer).toBe("opponent"));
+  await user.click(cell("H7: empty"));
+  await user.keyboard("CAT{Enter}");
+  expect(replies).toHaveLength(2);
+  expect(current().board[112]).toBe("");
+  act(replies[0]);
+  expect(current().board[112]).toBe("");
+  await act(async () => replies[1]());
+  expect([97, 112, 127].map(index => current().board[index])).toEqual([..."CAT"]);
+});
+
+test("opponent preview checks the full extension as more letters are entered", async () => {
+  const initial = { ...game(), revision: 1 };
+  initial.board.splice(112, 3, ..."CAT");
+  remote.games[0] = recordBoardlessTurn(initial, "you", { kind: "pass" });
+  opponentEntryWorker();
+  const user = await start();
+  await screen.findByRole("button", { name: /^J8: T/ });
+  await user.click(cell("K8: empty"));
+  await user.keyboard("{ArrowRight}E");
+  const invalid = await screen.findByRole("button", { name: /K8: E.*invalid word CATE/ });
+  expect(invalid.dataset.entryPreview).toBe("invalid");
+  expect(current().board[115]).toBe("");
+
+  await user.keyboard("R");
+  const valid = await screen.findByRole("button", { name: "K8: E, across preview" });
+  await waitFor(() => expect(valid.dataset.entryPreview).toBe("solid"));
+  await user.keyboard("{Enter}");
+  expect(current().board.slice(112, 117).join("")).toBe("CATER");
+  expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "CATER" });
+});
+
+test("a manually selected opponent path records before the dictionary responds", async () => {
   remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
   const replies: (() => void)[] = [];
   opponentEntryWorker(reply => replies.push(reply));
   const user = await start();
   await waitFor(() => expect(current().firstPlayer).toBe("opponent"));
   await user.click(cell("H8: DW, start"));
-  await user.keyboard("{ArrowRight}CAT{Enter}");
-  expect(replies).toHaveLength(2);
-  expect(current().board[112]).toBe("");
-  act(replies[0]);
-  expect(current().board[112]).toBe("");
-  await act(async () => replies[1]());
-  expect(current().board.slice(112, 115)).toEqual([..."CAT"]);
+  await user.keyboard("{ArrowDown}XYZ{Enter}");
+  expect(replies.length).toBeGreaterThan(0);
+  expect([112, 127, 142].map(index => current().board[index])).toEqual([..."XYZ"]);
+  expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "XYZ" });
+  act(() => replies.forEach(reply => reply()));
+  expect(current().trackedMoves).toHaveLength(1);
 });
 
 function replayFixture(opponentBlank = false, ownRack = "CATEINS") {
