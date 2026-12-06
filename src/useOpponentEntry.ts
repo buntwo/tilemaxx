@@ -17,6 +17,10 @@ type Draft = {
   letters: string[];
   mode: EntryMode;
   choice?: Direction;
+  previousPreview?: {
+    direction?: Direction;
+    tiles: ReadonlyMap<number, OpponentEntryTile>;
+  };
 };
 export type OpponentEntryTile = Placement & {
   tone: "ghost" | "solid" | "invalid" | "ghost-invalid";
@@ -198,7 +202,12 @@ export function useOpponentEntry(
     : !chosen && !checking && (legal.length === 1 || single)
       ? legal[0]
       : undefined;
-  const selectedCells = new Set(selected?.tiles.map(({ index }) => index));
+  // Keep the visible emphasis while the worker validates the edited placement.
+  const previousPreview = checking ? active?.previousPreview : undefined;
+  const previewPath = checking
+    ? chosen ?? evaluated.find((path) => path.direction === previousPreview?.direction)
+    : selected;
+  const selectedCells = new Set(previewPath?.tiles.map(({ index }) => index));
   const marks = new Map<number, OpponentEntryTile>();
   for (const path of evaluated) {
     for (const { index, letter } of path.tiles) {
@@ -206,7 +215,7 @@ export function useOpponentEntry(
       const selectedCell = selectedCells.has(index);
       const errors: string[] = [];
       // A shared square reflects the selected path when the directions disagree.
-      if (path === selected || !selectedCell) {
+      if (path === previewPath || !selectedCell) {
         for (const crossing of path.invalidCrossings) {
           if (crossing.index === index) errors.push(crossing.word);
         }
@@ -215,11 +224,14 @@ export function useOpponentEntry(
           errors.push(path.invalidMain.word);
         }
       }
-      const invalidWords = [
-        ...new Set([...(previous?.invalidWords ?? []), ...errors]),
-      ];
+      const previousTile = previousPreview?.tiles.get(index);
+      const keepWarnings = previousTile?.letter === letter &&
+        (previousTile.directions.length === 1 || previousPreview?.direction === previewPath?.direction);
+      const invalidWords = keepWarnings
+        ? previousTile.invalidWords
+        : [...new Set([...(previous?.invalidWords ?? []), ...errors])];
       const tone = invalidWords.length
-        ? selected && !selectedCell
+        ? previewPath && !selectedCell
           ? "ghost-invalid"
           : "invalid"
         : selectedCell
@@ -234,6 +246,7 @@ export function useOpponentEntry(
       });
     }
   }
+  const preview = { direction: previewPath?.direction, tiles: marks };
   const blocked = chosen?.blocked ? [chosen] : failed ? evaluated : [];
   const crossings = blocked.flatMap((path) =>
     path.invalidCrossings.map(({ word }) => word),
@@ -294,14 +307,14 @@ export function useOpponentEntry(
       }
     }
     setAttempted(false);
-    setDraft({ ...active, letters });
+    setDraft({ ...active, letters, previousPreview: preview });
     return pendingBlank;
   }
 
   function erase() {
     if (!active?.letters.length) return;
     setAttempted(false);
-    setDraft({ ...active, letters: active.letters.slice(0, -1) });
+    setDraft({ ...active, letters: active.letters.slice(0, -1), previousPreview: preview });
   }
 
   function clear() {

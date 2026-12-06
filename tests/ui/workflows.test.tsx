@@ -2843,6 +2843,36 @@ test("Auto waits for the current opponent spelling check and ignores earlier res
   expect([97, 112, 127].map(index => current().board[index])).toEqual([..."CAT"]);
 });
 
+test("Auto keeps existing preview colors while it checks the next letter", async () => {
+  const initial = { ...game(), revision: 1 };
+  initial.board.splice(112, 4, ..."TEAM");
+  remote.games[0] = recordBoardlessTurn(initial, "you", { kind: "pass" });
+  const replies: (() => void)[] = [];
+  opponentEntryWorker(reply => replies.push(reply));
+  const user = await start();
+  await screen.findByRole("button", { name: /^H8: T/ });
+  const square = (index: number) => document.querySelector<HTMLButtonElement>(`.board-entry [data-cell="${index}"]`)!;
+  await user.click(square(96));
+  await user.keyboard("CAT");
+  await act(async () => replies.at(-1)!());
+  const across = square(98);
+  const down = square(111);
+  expect(across.dataset.entryPreview).toBe("solid");
+  expect(down.dataset.entryPreview).toBe("ghost-invalid");
+
+  await user.keyboard("E");
+  expect(screen.getByText("G7 · Checking word list…")).toBeTruthy();
+  expect(square(98)).toBe(across);
+  expect(across.dataset.entryPreview).toBe("solid");
+  expect(down.dataset.entryPreview).toBe("ghost-invalid");
+  expect(square(99).dataset.entryPreview).toBe("solid");
+
+  await act(async () => replies.at(-1)!());
+  expect(across.dataset.entryPreview).toBe("ghost");
+  expect(down.dataset.entryPreview).toBe("invalid");
+  expect(square(99).dataset.entryPreview).toBe("invalid");
+});
+
 test("Auto keeps a viable extension of preceding tiles pending until Enter", async () => {
   const initial = { ...game(), revision: 1 };
   initial.board.splice(112, 3, ..."CAT");
