@@ -1060,6 +1060,14 @@ export function BoardInput({
                 ownPlay.cancel();
                 break;
               }
+              if (opponent.active?.mode === "auto") {
+                if (e.repeat) break;
+                if (opponent.active.letters.length) {
+                  setEntryMode("auto");
+                  setPendingBlank(false);
+                  break;
+                }
+              }
               setSelected(null);
               opponent.clear();
               setPendingBlank(false);

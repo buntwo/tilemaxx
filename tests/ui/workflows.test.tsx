@@ -2924,7 +2924,7 @@ test.each([
   expect(current().trackedMoves).toHaveLength(1);
 });
 
-test("choosing Down before typing still uses the Auto preview", async () => {
+test("Escape clears the Auto preview before deselecting the starting square", async () => {
   remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
   opponentEntryWorker();
   const user = await start();
@@ -2936,6 +2936,18 @@ test("choosing Down before typing still uses the Auto preview", async () => {
   expect(cell("I8: A, across preview").dataset.entryPreview).toBe("ghost");
   expect(current().board.every(letter => !letter)).toBe(true);
   await user.keyboard("{Escape}");
+  expect(document.querySelector("[data-entry-preview]")).toBeNull();
+  expect(selectedCell()).toBe("112");
+  expect(cell("H8: DW, start").dataset.entryIndicator).toBe("both");
+  expect(document.activeElement).toBe(entry());
+
+  fireEvent.keyDown(entry(), { key: "Escape", repeat: true });
+  expect(selectedCell()).toBe("112");
+  await user.keyboard("CAT");
+  expect(cell("I8: A, across preview").dataset.entryPreview).toBe("ghost");
+  expect(cell("H9: A, down preview").dataset.entryPreview).toBe("ghost");
+  await user.keyboard("{Escape}{Escape}");
+  expect(selectedCell()).toBeUndefined();
   expect(document.querySelector("[data-entry-preview]")).toBeNull();
   expect(current().board.every(letter => !letter)).toBe(true);
 });
