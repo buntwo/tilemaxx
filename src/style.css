@@ -6323,6 +6323,11 @@ label + label {
 .has-move-results .icon-button:is(.move-search-toggle[aria-expanded="true"], .move-all-toggle[aria-pressed="true"]) {
   background: var(--soft);
 }
+@media (hover: hover) {
+  .has-move-results .icon-button.move-search-toggle:hover:not(:disabled) {
+    background: var(--soft);
+  }
+}
 .move-all-toggle-text {
   width: auto;
   padding-inline: 6px;
