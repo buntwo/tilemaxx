@@ -8,13 +8,15 @@ import type {
 } from "./word-list-checker.worker";
 
 type Direction = Move["direction"];
+type EntryMode = Direction | "auto";
 type Draft = {
   base: Board;
   rules: BoardTemplate["rules"];
   dictionary: string;
   anchor: number;
   letters: string[];
-  direction?: Direction;
+  mode: EntryMode;
+  choice?: Direction;
 };
 export type OpponentEntryTile = Placement & {
   tone: "ghost" | "solid" | "invalid";
@@ -77,7 +79,7 @@ export function useOpponentEntry(
     [
       ...new Set(
         paths.flatMap((path) =>
-          path.mainWord && !path.extension && path.canExtend
+          path.mainWord && !path.hasPlayedSuffix && path.canExtend
             ? [path.mainWord.word]
             : [],
         ),
@@ -163,7 +165,9 @@ export function useOpponentEntry(
     const invalidMain =
       path.mainWord &&
       missing.has(path.mainWord.word) &&
-      (path.extension || attempted || !continuations.has(path.mainWord.word))
+      (path.hasPlayedSuffix ||
+        attempted ||
+        !continuations.has(path.mainWord.word))
         ? path.mainWord
         : undefined;
     const blocked =
@@ -179,7 +183,8 @@ export function useOpponentEntry(
   const possible = evaluated.filter((path) => !path.blocked);
   const failed = evaluated.length > 0 && !possible.length;
   const legal = possible.filter((path) => path.placement && !path.mainMissing);
-  const selected = possible.length === 1 ? possible[0] : undefined;
+  const chosen = evaluated.find((path) => path.direction === active?.choice);
+  const selected = chosen ?? (possible.length === 1 ? possible[0] : undefined);
   const single =
     legal.length > 0 &&
     legal.every(
@@ -187,8 +192,11 @@ export function useOpponentEntry(
         path.tiles.length === 1 &&
         path.tiles[0].index === legal[0].tiles[0].index,
     );
-  const target =
-    !checking && (legal.length === 1 || single) ? legal[0] : undefined;
+  const target = chosen?.tiles.length
+    ? chosen
+    : !chosen && !checking && (legal.length === 1 || single)
+      ? legal[0]
+      : undefined;
   const visible = selected ? [selected] : failed ? evaluated : possible;
   const marks = new Map<number, OpponentEntryTile>();
   for (const path of visible) {
@@ -222,7 +230,7 @@ export function useOpponentEntry(
       });
     }
   }
-  const blocked = failed ? evaluated : [];
+  const blocked = chosen?.blocked ? [chosen] : failed ? evaluated : [];
   const crossings = blocked.flatMap((path) =>
     path.invalidCrossings.map(({ word }) => word),
   );
@@ -244,7 +252,7 @@ export function useOpponentEntry(
       ? "Place one connected word"
       : undefined;
 
-  function begin(anchor: number, direction?: Direction) {
+  function begin(anchor: number, mode: EntryMode = "auto") {
     setAttempted(false);
     setDraft(
       source && !board[anchor]
@@ -254,16 +262,16 @@ export function useOpponentEntry(
             dictionary: source,
             anchor,
             letters: [],
-            direction,
+            mode,
           }
         : undefined,
     );
   }
 
-  function choose(direction: Direction | undefined) {
-    if (!active) return;
+  function choose(direction: Direction) {
+    if (active?.mode !== "auto") return;
     setAttempted(false);
-    setDraft({ ...active, direction });
+    setDraft({ ...active, choice: direction });
   }
 
   function type(text: string, pendingBlank: boolean) {

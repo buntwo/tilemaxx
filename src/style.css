@@ -4958,27 +4958,6 @@ label + label {
   height: 100%;
 }
 .entry-arrow-outline { color: #000; }
-.entry-arrow-both { color: var(--primary); }
-.entry-arrow-both > span {
-  position: absolute;
-  inset: calc(50% - 1px) auto auto calc(50% - 1px);
-  width: 40%;
-  height: 2px;
-  border-radius: 2px;
-  background: currentColor;
-  transform-origin: 1px 1px;
-}
-.entry-arrow-both > span:last-child { transform: rotate(90deg); }
-.entry-arrow-both > span::after {
-  content: "";
-  position: absolute;
-  inset: 50% 0 auto auto;
-  width: 38%;
-  aspect-ratio: 1;
-  border: solid currentColor;
-  border-width: 1.5px 1.5px 0 0;
-  transform: translateY(-50%) rotate(45deg);
-}
 .square.selected[data-entry-indicator="both"]:not(:focus-visible) {
   outline: 1px solid var(--primary);
   outline-offset: -1px;

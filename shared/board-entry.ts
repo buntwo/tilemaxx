@@ -67,8 +67,10 @@ export function projectOpponentEntry(
     ? boardWordsThrough(board, size, tiles[0].index).find((word) => word.direction === direction)
     : undefined;
   const extension = mainWord?.cells.some((cell) => base[cell]) ? mainWord : undefined;
+  const lastEntered = tiles.at(-1)?.index ?? anchor;
   return {
     direction, board, tiles, crossings, mainWord, extension, issue, placement,
+    hasPlayedSuffix: mainWord?.cells.some((cell) => cell > lastEntered && base[cell]) ?? false,
     canExtend: index < end && tiles.length < rackSize,
   };
 }

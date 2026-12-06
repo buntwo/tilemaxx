@@ -561,7 +561,7 @@ export function BoardInput({
 
   useImperativeHandle(ref, () => ({
     commitOpponentEntry(waitForWordList) {
-      if (waitForWordList && opponent.checking && opponent.active) {
+      if (waitForWordList && opponent.checking && opponent.active && !opponent.active.choice) {
         setQueuedOpponentEntry(opponent.active);
         return false;
       }
@@ -596,17 +596,18 @@ export function BoardInput({
   function opponentStatus() {
     const draft = opponent.active!;
     const start = coordinate(draft.anchor, n);
-    const choice = opponent.selected?.direction ?? draft.direction;
+    const choice = draft.mode === "auto" ? draft.choice ?? opponent.selected?.direction : draft.mode;
     const label = choice === "across" ? "Across" : choice === "down" ? "Down" : "";
+    const mode = draft.mode === "auto" && label ? `Auto · ${label}` : label || "Auto";
     if (opponent.error)
-      return <>{start}{draft.direction && ` · ${label}`} · <span className="opponent-entry-error">{opponent.error}</span></>;
+      return <>{start} · {mode} · <span className="opponent-entry-error">{opponent.error}</span></>;
     if (pendingBlank) return `${start} · Type a blank’s letter`;
-    if (!draft.letters.length) return `${start} · ${label || "Auto"} · Type new tiles`;
+    if (!draft.letters.length) return `${start} · ${mode} · Type new tiles`;
     if (opponent.checking) return `${start} · Checking word list…`;
     if (opponent.unavailable)
-      return `${start} · Word list unavailable · ${draft.direction ? label : "Choose direction"}`;
+      return `${start} · Word list unavailable · ${draft.choice ? label : "Choose direction"}`;
     if (opponent.single && !label) return `${start} · Single tile`;
-    if (label) return `${start} · ${label}`;
+    if (label) return `${start} · ${mode}`;
     return `${start} · ${phoneLayout ? "Tap a preview tile" : "Tap a tile or press → / ↓"}`;
   }
 
@@ -707,14 +708,14 @@ export function BoardInput({
     setCoordinateQuery(null);
     const candidate = !locating && opponent.marks.get(i);
     if (opponent.active && candidate && i !== opponent.active.anchor && candidate.directions.length === 1) {
-      chooseOpponentDirection(candidate.directions[0]);
+      opponent.choose(candidate.directions[0]);
     } else if (opponentDictionary && !board[i]) {
       if (locating || i !== opponent.active?.anchor) {
-        opponent.begin(i, !locating && selectionBeforeTap !== null ? opponent.active?.direction : undefined);
+        opponent.begin(i, !locating && selectionBeforeTap !== null ? opponent.active?.mode : undefined);
         setPendingBlank(false);
       } else if (!opponent.active.letters.length && i === selectionBeforeTap) {
-        const direction = opponent.active.direction;
-        chooseOpponentDirection(!direction ? "across" : direction === "across" ? "down" : undefined);
+        const mode = opponent.active.mode;
+        setEntryMode(mode === "auto" ? "across" : mode === "across" ? "down" : "auto");
       }
       setSelected(i);
       setAtEnd(false);
@@ -731,28 +732,16 @@ export function BoardInput({
     // Synchronous focus within the tap is needed to open the iPhone keyboard.
     focus();
   }
-  function chooseOpponentDirection(next?: Direction) {
-    if (!opponent.active) return;
-    if (next) setDirection(next);
-    if (next && opponent.active.letters.length) {
-      resetHistory();
-      const text = opponent.active.letters.map(letter =>
-        letter !== letter.toUpperCase() ? ` ${letter}` : letter,
-      ).join("");
-      enterDirect(text, false, next, true);
-      if (pendingBlank) setPendingBlank(true);
-    } else {
-      opponent.choose(next);
-    }
+  function setEntryMode(mode: Direction | "auto") {
+    if (opponent.active) opponent.begin(opponent.active.anchor, mode);
+    if (mode !== "auto") setDirection(mode);
+    setAtEnd(false);
   }
   function toggleDirection() {
     resetHistory();
-    if (opponent.active) {
-      chooseOpponentDirection((opponent.active.direction ?? opponent.selected?.direction) === "across" ? "down" : "across");
-      return;
-    }
-    setDirection((d) => (d === "across" ? "down" : "across"));
-    setAtEnd(false);
+    if (opponent.active?.mode === "auto")
+      opponent.choose((opponent.active.choice ?? opponent.selected?.direction) === "across" ? "down" : "across");
+    else setEntryMode(direction === "across" ? "down" : "across");
   }
   function neighbor(i: number, dr: number, dc: number) {
     const r = Math.floor(i / n) + dr,
@@ -765,16 +754,16 @@ export function BoardInput({
     const next = neighbor(selected, dr, dc);
     if (next !== null) {
       setSelected(next);
-      if (opponent.active) opponent.begin(next, opponent.active.direction);
+      if (opponent.active) opponent.begin(next, opponent.active.mode);
       setPendingBlank(false);
       setAtEnd(false);
     }
   }
-  function save(next: string[], kind: EditKind, nextDirection = direction) {
+  function save(next: string[], kind: EditKind) {
     if (!readOnly && next.some((letter, i) => letter !== board[i])) {
       if (directOpponentBoard.current === board || (kind === "enter" && opponent.active))
         directOpponentBoard.current = next;
-      onChange(next, kind, nextDirection);
+      onChange(next, kind, direction);
     }
   }
   function erase(backspace = false) {
@@ -784,7 +773,7 @@ export function BoardInput({
       setPendingBlank(false);
       return;
     }
-    if (opponent.active && !opponent.active.direction) {
+    if (opponent.active?.mode === "auto") {
       opponent.erase();
       return;
     }
@@ -811,20 +800,16 @@ export function BoardInput({
   }
   function enter(text: string, assignBlank = pendingBlank) {
     if (selected === null) return;
-    if (opponent.active && !opponent.active.direction) {
+    if (opponent.active?.mode === "auto") {
       setPendingBlank(opponent.type(text, assignBlank));
       return;
     }
-    enterDirect(text, assignBlank, opponent.active?.direction ?? direction);
-  }
-  function enterDirect(text: string, assignBlank: boolean, entryDirection: Direction, fromPreview = false) {
-    if (selected === null) return;
     let i = selected,
       blank = assignBlank,
       end = atEnd;
     const nextBoard = [...board];
-    const dr = entryDirection === "down" ? 1 : 0;
-    const dc = entryDirection === "across" ? 1 : 0;
+    const dr = direction === "down" ? 1 : 0;
+    const dc = direction === "across" ? 1 : 0;
     let advanced = false;
     for (const char of text.normalize("NFC")) {
       if (char === " ") {
@@ -832,11 +817,11 @@ export function BoardInput({
         continue;
       }
       if (end) continue;
-      const existing = ownPlay?.base[i] ?? (fromPreview ? board[i] : undefined);
+      const existing = ownPlay?.base[i];
       if (char !== ".") {
         const letter = tileInputLetter(char, template.rules);
         if (!letter || letter === "?") continue;
-        if (ownPlay && existing && existing.toUpperCase() !== letter) continue;
+        if (existing && existing.toUpperCase() !== letter) continue;
         if (!existing) {
           const placed = blank ? letter.toLowerCase() : letter;
           if (!boardTile(placed, template.rules)) continue;
@@ -858,7 +843,7 @@ export function BoardInput({
       }
     }
     if (advanced && opponent.active) opponent.clear();
-    save(nextBoard, "enter", entryDirection);
+    save(nextBoard, "enter");
     setSelected(i);
     setPendingBlank(blank);
     setAtEnd(end);
@@ -933,8 +918,8 @@ export function BoardInput({
           resetHistory();
           togglePlacedBlank(index);
         }}
-        entryDirection={showingOpponentEntry
-          ? opponent.active?.letters.length ? undefined : opponent.active?.direction ?? "both"
+        entryDirection={showingOpponentEntry && opponent.active?.mode === "auto"
+          ? opponent.active.letters.length ? undefined : opponent.active.choice ?? "both"
           : direction}
         entryTiles={showingOpponentEntry ? opponent.marks : undefined}
         pendingBlank={pendingBlank && !(showingOpponentEntry && opponent.active?.letters.length)}
@@ -1026,19 +1011,17 @@ export function BoardInput({
           coordinatePrefix.current = null;
           switch (e.key) {
             case "ArrowRight":
-              if (opponent.active) chooseOpponentDirection("across");
+              if (opponent.active?.mode === "auto") opponent.choose("across");
               else if (direction === "down") {
                 resetHistory();
-                setDirection("across");
-                setAtEnd(false);
+                setEntryMode("across");
               } else move(0, 1);
               break;
             case "ArrowDown":
-              if (opponent.active) chooseOpponentDirection("down");
+              if (opponent.active?.mode === "auto") opponent.choose("down");
               else if (direction === "across") {
                 resetHistory();
-                setDirection("down");
-                setAtEnd(false);
+                setEntryMode("down");
               } else move(1, 0);
               break;
             case "ArrowLeft":

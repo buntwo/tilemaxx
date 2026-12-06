@@ -37,12 +37,17 @@ const premiumNames: Record<Exclude<Premium, "">, string> = {
 };
 
 function EntryArrow({ direction }: { direction: "across" | "down" | "both" }) {
-  if (direction === "both") return (
-    <span className="entry-arrow entry-arrow-both" aria-hidden="true">
-      <span />
-      <span />
-    </span>
-  );
+  if (direction === "both") {
+    const shape = "M12 21V12h9M17 8l4 4-4 4M8 17l4 4 4-4";
+    return (
+      <span className="entry-arrow entry-arrow-both" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+          <path className="entry-arrow-outline" d={shape} strokeWidth={5} />
+          <path d={shape} strokeWidth={2.5} />
+        </svg>
+      </span>
+    );
+  }
   const Arrow = direction === "across" ? ArrowRight : ArrowDown;
   return (
     <span className="entry-arrow" aria-hidden="true">

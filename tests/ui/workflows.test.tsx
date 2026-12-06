@@ -2686,7 +2686,7 @@ function opponentEntryWorker(defer?: (reply: () => void) => void) {
   });
 }
 
-test("an ambiguous opponent opening stays a preview until a phone tap chooses a path", async () => {
+test("a phone tap chooses a path in Auto and keeps the opening in preview until Enter", async () => {
   remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
   opponentEntryWorker();
   const user = await start(390);
@@ -2711,8 +2711,8 @@ test("an ambiguous opponent opening stays a preview until a phone tap chooses a 
   tap(127);
   expect(document.activeElement).toBe(entry());
   expect(square(113).dataset.entryPreview).toBeUndefined();
-  expect(square(127).dataset.entryPreview).toBeUndefined();
-  expect([112, 127, 142].map(index => current().board[index])).toEqual([..."CAT"]);
+  expect(square(127).dataset.entryPreview).toBe("solid");
+  expect(current().board.every(tile => !tile)).toBe(true);
   expect(current().trackedMoves ?? []).toHaveLength(0);
   await user.keyboard("{Enter}");
   expect([112, 127, 142].map(index => current().board[index])).toEqual([..."CAT"]);
@@ -2721,7 +2721,7 @@ test("an ambiguous opponent opening stays a preview until a phone tap chooses a 
   expect(current().board.every(tile => !tile)).toBe(true);
 });
 
-test("switching from Auto to Down lands the typed tiles even when they make an invalid cross", async () => {
+test("arrow keys choose an Auto preview and Enter places the chosen path even with an invalid cross", async () => {
   const initial = { ...game(), rack: "ART", revision: 1 };
   initial.board.splice(112, 4, ..."TEAM");
   remote.games[0] = recordBoardlessTurn(initial, "you", { kind: "pass" });
@@ -2740,15 +2740,22 @@ test("switching from Auto to Down lands the typed tiles even when they make an i
   expect(square(111).dataset.entryPreview).toBeUndefined();
   expect(current().board[96]).toBe("");
   await user.keyboard("{ArrowDown}");
-  expect(square(111).dataset.entryPreview).toBeUndefined();
-  expect([96, 111, 126].map(index => current().board[index])).toEqual([..."CAT"]);
-  expect(current().board.slice(97, 99)).toEqual(["", ""]);
-  expect(selectedCell()).toBe("141");
+  expect(square(111).dataset.entryPreview).toBe("invalid");
+  expect(square(126).dataset.entryPreview).toBe("ghost");
+  expect(square(98).dataset.entryPreview).toBeUndefined();
+  expect(current().board[96]).toBe("");
+  expect(selectedCell()).toBe("96");
   expect(current().trackedMoves).toHaveLength(1);
   await typeRack(user, "TAR");
   await act(() => store.flush());
-  await user.click(square(141));
-  await user.keyboard("{Enter}");
+  expect(square(111).dataset.entryPreview).toBe("invalid");
+  await user.click(square(96));
+  await user.keyboard("{ArrowRight}");
+  expect(square(98).dataset.entryPreview).toBe("solid");
+  expect(current().board[96]).toBe("");
+  await user.keyboard("{ArrowDown}{Enter}");
+  expect([96, 111, 126].map(index => current().board[index])).toEqual([..."CAT"]);
+  expect(current().board.slice(97, 99)).toEqual(["", ""]);
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "CAT" });
   expect(current().past.at(-1)?.recordedOnSearch).toBe(true);
   expect(await screen.findByRole("button", { name: "Close possible moves" })).toBeTruthy();
@@ -2770,7 +2777,7 @@ test("Auto waits for the current opponent spelling check and ignores earlier res
   expect([97, 112, 127].map(index => current().board[index])).toEqual([..."CAT"]);
 });
 
-test("opponent preview checks the full extension as more letters are entered", async () => {
+test("Auto keeps a viable extension of preceding tiles pending until Enter", async () => {
   const initial = { ...game(), revision: 1 };
   initial.board.splice(112, 3, ..."CAT");
   remote.games[0] = recordBoardlessTurn(initial, "you", { kind: "pass" });
@@ -2779,6 +2786,10 @@ test("opponent preview checks the full extension as more letters are entered", a
   await screen.findByRole("button", { name: /^J8: T/ });
   await user.click(cell("K8: empty"));
   await user.keyboard("E");
+  const pending = await screen.findByRole("button", { name: "K8: E, across preview" });
+  await waitFor(() => expect(pending.dataset.entryPreview).toBe("solid"));
+  expect(current().board[115]).toBe("");
+  await user.keyboard("{Enter}");
   const invalid = await screen.findByRole("button", { name: /K8: E.*invalid word CATE/ });
   expect(invalid.dataset.entryPreview).toBe("invalid");
   expect(current().board[115]).toBe("");
@@ -2792,16 +2803,19 @@ test("opponent preview checks the full extension as more letters are entered", a
 });
 
 test.each([
-  ["ArrowRight", [112, 113, 114]],
-  ["ArrowDown", [112, 127, 142]],
-])("opponent %s places real tiles as you type an invalid word", async (key, cells) => {
+  ["across", 1, [112, 113, 114]],
+  ["down", 2, [112, 127, 142]],
+] as const)("explicit opponent %s mode places real tiles as you type an invalid word", async (mode, taps, cells) => {
   remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
   const replies: (() => void)[] = [];
   opponentEntryWorker(reply => replies.push(reply));
   const user = await start();
   await waitFor(() => expect(current().firstPlayer).toBe("opponent"));
-  await user.click(cell("H8: DW, start"));
-  await user.keyboard(`{${key}}X`);
+  const anchor = cell("H8: DW, start");
+  await user.click(anchor);
+  for (let i = 0; i < taps; i++) await user.click(anchor);
+  expect(anchor.dataset.entryIndicator).toBe(mode);
+  await user.keyboard("X");
   expect(current().board[112]).toBe("X");
   expect(document.querySelector("[data-entry-preview]")).toBeNull();
   await user.keyboard(" YZ");
@@ -2810,6 +2824,40 @@ test.each([
   await user.keyboard("{Enter}");
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "XYZ" });
   expect(current().trackedMoves).toHaveLength(1);
+});
+
+test("choosing Down before typing still uses the Auto preview", async () => {
+  remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
+  opponentEntryWorker();
+  const user = await start();
+  await waitFor(() => expect(current().firstPlayer).toBe("opponent"));
+  await user.click(cell("H8: DW, start"));
+  await user.keyboard("{ArrowDown}CAT");
+  const tile = await screen.findByRole("button", { name: "H9: A, down preview" });
+  expect(tile.dataset.entryPreview).toBe("solid");
+  expect(current().board.every(letter => !letter)).toBe(true);
+  await user.keyboard("{Escape}");
+  expect(document.querySelector("[data-entry-preview]")).toBeNull();
+  expect(current().board.every(letter => !letter)).toBe(true);
+});
+
+test("Auto flags an invalid extension into a played tile ahead even when it has a dictionary continuation", async () => {
+  const initial = { ...game(), revision: 1 };
+  initial.board[117] = "A";
+  remote.games[0] = recordBoardlessTurn(initial, "you", { kind: "pass" });
+  opponentEntryWorker();
+  const user = await start();
+  await screen.findByRole("button", { name: /^M8: A/ });
+  await user.click(cell("L8: DL"));
+  await user.keyboard("C");
+  const invalid = await screen.findByRole("button", { name: /L8: C.*invalid word CA/ });
+  expect(invalid.dataset.entryPreview).toBe("invalid");
+  expect(current().board[116]).toBe("");
+  await user.keyboard("T");
+  const valid = await screen.findByRole("button", { name: "N8: T, across preview" });
+  await waitFor(() => expect(valid.dataset.entryPreview).toBe("solid"));
+  await user.keyboard("{Enter}");
+  expect(current().board.slice(116, 119)).toEqual([..."CAT"]);
 });
 
 test("Auto checks a new word before Enter and leaves a viable prefix pending while typing", async () => {
