@@ -395,6 +395,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const compactGame = workspace === "games" && !narrowLayout;
   const solver = useSolver(signature, game);
   const [findMovesRequest, setFindMovesRequest] = useState(0);
+  const [searchAfterEntry, setSearchAfterEntry] = useState<{ from: string; to: string; reload: boolean }>();
   const { busy, warnings, searchResults } = solver;
   const searchId = searchResults?.searchId;
   const calculating = useGameCalculating();
@@ -791,16 +792,37 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     }
   }
   function solve(reload = false) {
-    if (!game || !hasPlayableRack) return;
+    if (!game || !hasPlayableRack) return false;
+    const entered = boardEntry.current?.commitOpponentEntry(true);
+    if (entered === false) return false;
     gameReplay.hideRecorded();
     setOwnPlay(undefined);
-    const position = recordOpponentPlayForSearch(game);
+    const position = recordOpponentPlayForSearch(entered ?? game);
     if (position !== game) updateAfterTurn(position);
-    if (position.scoring?.end && !position.archived) return;
+    if (position.scoring?.end && !position.archived) return true;
+    if (entered) {
+      // The solver resets when the saved board changes. Start the search after
+      // it has switched to the board with the opponent's play.
+      setSearchAfterEntry({ from: signature, to: positionSignature(position), reload });
+    } else {
+      findMoves(position, reload);
+    }
+    return true;
+  }
+  function findMoves(position: Game, reload: boolean) {
     setFindMovesRequest((request) => request + 1);
     if (narrowLayout) moveReview.open();
     if (solver.solve(position, reload)) setPreview(null);
   }
+  useEffect(() => {
+    if (!searchAfterEntry) return;
+    if (workspace !== "games" || !game || (signature !== searchAfterEntry.from && signature !== searchAfterEntry.to)) {
+      setSearchAfterEntry(undefined);
+    } else if (signature === searchAfterEntry.to && !busy) {
+      setSearchAfterEntry(undefined);
+      findMoves(game, searchAfterEntry.reload);
+    }
+  }, [searchAfterEntry, signature, game, workspace, busy]);
   function editPosition() {
     gameReplay.hideRecorded();
     if (moveReview.showing) moveReview.dismiss();
@@ -832,10 +854,16 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   }
   function startOwnPlay() {
     if (!canEnterOwnPlay) return;
+    const entered = boardEntry.current?.commitOpponentEntry();
+    if (entered === false) return;
+    if (entered) {
+      updateAfterTurn(entered);
+      if (entered.scoring?.end) return;
+    }
     editPosition();
     setError("");
     draft.current = undefined;
-    setOwnPlay({ gameId: game.id, board: game.board.join(".") });
+    setOwnPlay({ gameId: game.id, board: (entered ?? game).board.join(".") });
     boardPanel.current?.scrollIntoView?.({ block: "nearest" });
   }
   function cancelOwnPlay() {
@@ -1611,6 +1639,8 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                     editPosition();
                   }}
                   onSolve={hasPlayableRack && !activeFlight ? solve : undefined}
+                  opponentTurn={!historical && !game.archived && !gameOver && !game.solo &&
+                    tracksScores(game) && boardTurns.player === "opponent" && !game.scoring?.pendingBase}
                   storedDraft={draft}
                   ownPlay={enteringOwnPlay ? {
                     onPlay: (move) => play(move, { useRackMarks: false }),

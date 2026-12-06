@@ -12,6 +12,11 @@ export type WordListCheckReply = { id: number } & (
   | { found: boolean }
   | { error: string }
 );
+export type WordListBatchRequest = Omit<WordListCheckRequest, "word"> & { words: string[] };
+export type WordListBatchReply = { id: number } & (
+  | { missing: string[] }
+  | { error: string }
+);
 
 let words: Promise<Set<string>> | undefined;
 
@@ -30,12 +35,16 @@ async function readWords(source: WordListSource, rules?: string) {
 
 // Each worker serves one list and parses it only once.
 self.onmessage = async ({
-  data: { id, word, source, rules },
-}: MessageEvent<WordListCheckRequest>) => {
+  data,
+}: MessageEvent<WordListCheckRequest | WordListBatchRequest>) => {
+  const { id, source, rules } = data;
   const pending = (words ??= readWords(source, rules));
-  let reply: WordListCheckReply;
+  let reply: WordListCheckReply | WordListBatchReply;
   try {
-    reply = { id, found: (await pending).has(word) };
+    const list = await pending;
+    reply = "words" in data
+      ? { id, missing: data.words.filter((word) => !list.has(word)) }
+      : { id, found: list.has(data.word) };
   } catch (error) {
     if (words === pending) words = undefined;
     reply = { id, error: (error as Error).message };

@@ -44,7 +44,7 @@ import { moveRowHeight } from "../../src/useMoveResults";
 import type { ReplayStyleRequest, SolverMessage, SolverRequest } from "../../src/solver-messages";
 import { styleCandidate } from "../../shared/style-explanation";
 import type { PracticeRequest } from "../../src/practice.worker";
-import type { WordListCheckRequest } from "../../src/word-list-checker.worker";
+import type { WordListBatchRequest, WordListCheckRequest } from "../../src/word-list-checker.worker";
 import type { EndgamePrecomputeRequest } from "../../src/useEndgameLines";
 import { simulateExchange } from "../../shared/exchange";
 import { getTileCounts, TILE_SYMBOLS } from "../../shared/tile-pool";
@@ -2666,6 +2666,96 @@ function boardDirection() {
   if (arrow?.classList.contains("lucide-arrow-down")) return "Down";
 }
 
+function opponentEntryWorker(defer?: (reply: () => void) => void) {
+  const words = new Set(["CAT", "TEAM", "AT", "TE", "ART"]);
+  vi.stubGlobal("Worker", class extends SolverWorker {
+    postMessage(request: SolverRequest | WordListBatchRequest) {
+      if (!("words" in request)) return super.postMessage(request);
+      const respond = () => this.onmessage?.({
+        data: { id: request.id, missing: request.words.filter(word => !words.has(word)) },
+      });
+      if (defer && request.words.length) defer(respond);
+      else queueMicrotask(respond);
+    }
+  });
+}
+
+test("an ambiguous opponent opening stays a preview until a phone tap chooses a path", async () => {
+  remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
+  opponentEntryWorker();
+  const user = await start(390);
+  await waitFor(() => expect(current().firstPlayer).toBe("opponent"));
+  const square = (index: number) => document.querySelector<HTMLButtonElement>(`.board-entry [data-cell="${index}"]`)!;
+  await user.click(square(112));
+  expect(square(112).dataset.entryIndicator).toBe("both");
+  await user.keyboard("CAT{Enter}");
+  await waitFor(() => expect(square(113).dataset.entryPreview).toBe("ghost"));
+  expect(square(127).dataset.entryPreview).toBe("ghost");
+  expect(current().board.every(tile => !tile)).toBe(true);
+  touch(square(127), "pointerdown");
+  touch(square(127), "pointerup");
+  act(() => entry().blur());
+  fireEvent.click(square(127));
+  expect(document.activeElement).toBe(entry());
+  expect(square(113).dataset.entryPreview).toBeUndefined();
+  expect(square(127).dataset.entryPreview).toBe("solid");
+  await user.keyboard("{Enter}");
+  expect([112, 127, 142].map(index => current().board[index])).toEqual([..."CAT"]);
+  expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "CAT", score: 10 });
+  await user.click(cell("Undo"));
+  expect(current().board.every(tile => !tile)).toBe(true);
+});
+
+test("arrow keys override inferred opponent direction even when the override makes an invalid cross", async () => {
+  const initial = { ...game(), rack: "ART", revision: 1 };
+  initial.board.splice(112, 4, ..."TEAM");
+  remote.games[0] = recordBoardlessTurn(initial, "you", { kind: "pass" });
+  opponentEntryWorker();
+  const user = await start();
+  await waitFor(() => expect(current().rack).toBe("ART"));
+  const square = (index: number) => document.querySelector<HTMLButtonElement>(`.board-entry [data-cell="${index}"]`)!;
+  await user.click(square(96));
+  await user.keyboard("CXT");
+  await waitFor(() => expect(square(111).dataset.entryPreview).toBe("invalid"));
+  expect(square(97).dataset.entryPreview).toBe("invalid");
+  expect(square(98).dataset.entryPreview).toBe("ghost");
+  expect(square(126).dataset.entryPreview).toBe("ghost");
+  await user.keyboard("{Backspace}{Backspace}AT");
+  await waitFor(() => expect(square(98).dataset.entryPreview).toBe("solid"));
+  expect(square(111).dataset.entryPreview).toBeUndefined();
+  await user.keyboard("{ArrowDown}");
+  expect(square(111).dataset.entryPreview).toBe("invalid");
+  expect(square(126).dataset.entryPreview).toBe("ghost");
+  expect(square(98).dataset.entryPreview).toBeUndefined();
+  await user.keyboard("{Enter}");
+  expect(current().board[96]).toBe("");
+  await typeRack(user, "TAR");
+  await act(() => store.flush());
+  expect(square(111).dataset.entryPreview).toBe("invalid");
+  await user.click(square(96));
+  await user.keyboard("{ArrowRight}{Enter}");
+  expect(current().board.slice(96, 99)).toEqual([..."CAT"]);
+  expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "CAT", score: 14 });
+  expect(current().past.at(-1)?.recordedOnSearch).toBe(true);
+  expect(await screen.findByRole("button", { name: "Close possible moves" })).toBeTruthy();
+});
+
+test("Enter waits for the current opponent spelling check and ignores earlier results", async () => {
+  remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
+  const replies: (() => void)[] = [];
+  opponentEntryWorker(reply => replies.push(reply));
+  const user = await start();
+  await waitFor(() => expect(current().firstPlayer).toBe("opponent"));
+  await user.click(cell("H8: DW, start"));
+  await user.keyboard("{ArrowRight}CAT{Enter}");
+  expect(replies).toHaveLength(2);
+  expect(current().board[112]).toBe("");
+  act(replies[0]);
+  expect(current().board[112]).toBe("");
+  await act(async () => replies[1]());
+  expect(current().board.slice(112, 115)).toEqual([..."CAT"]);
+});
+
 function replayFixture(opponentBlank = false, ownRack = "CATEINS") {
   const base = { ...game(), rack: ownRack };
   const move = solve(new Lexicon(["CAT"]), base.board, base.rack, base.template)
@@ -3589,6 +3679,7 @@ test("the footer opens the dictionary credits", async () => {
 });
 
 test("board hover shows both word scores on a shared ending and keeps them across tile gaps", async () => {
+  opponentEntryWorker();
   const user = await start();
   await typeRack(user, "CAT");
   await user.click(screen.getByText("Rack tools", { selector: "summary" }));
@@ -3597,7 +3688,8 @@ test("board hover shows both word scores on a shared ending and keeps them acros
   await user.keyboard("CAT{Enter}");
   await waitFor(() => expect(current().board[113]).toBe("T"));
   await user.click(cell("I6: empty"));
-  await user.keyboard("{ArrowDown}AR");
+  await user.keyboard("{ArrowDown}AR{Enter}");
+  await waitFor(() => expect(current().board[83]).toBe("A"));
   const end = cell("I8: T");
   const grid = end.closest(".board-grid")!;
   const mouseOver = (element: Element) => {
@@ -7484,11 +7576,11 @@ test.each([
   fixture.revision++;
   fixture.board.splice(fixture.template.start, 3, "C", "A", "T");
   fixture.trackedMoves = [
-    { word: "CAT", player: "you", score: 10, bingo: false, at: "2026-11-20T10:00:00Z" },
+    { word: "CAT", player: "opponent", score: 10, bingo: false, at: "2026-11-20T10:00:00Z" },
   ];
   fixture.scoring = {
     ...emptyScoring(),
-    you: { points: 10, moves: 1, best: 10, bingos: 0 },
+    opponent: { points: 10, moves: 1, best: 10, bingos: 0 },
   };
   const user = await start(width);
   const board = screen.getByRole("region", { name: "Game board" });

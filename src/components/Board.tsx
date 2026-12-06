@@ -24,6 +24,7 @@ import { canHoverWithMouse } from "../move-preview";
 import { BoardZoomPreview } from "./LayoutThumbnail";
 import TileFace from "./TileFace";
 import type { BoardZoom } from "./useBoardZoom";
+import type { OpponentEntryTile } from "../useOpponentEntry";
 
 const TILE_HOLD_MS = 450;
 const premiumNames: Record<Exclude<Premium, "">, string> = {
@@ -35,7 +36,13 @@ const premiumNames: Record<Exclude<Premium, "">, string> = {
   QW: "quadruple word",
 };
 
-function EntryArrow({ direction }: { direction: "across" | "down" }) {
+function EntryArrow({ direction }: { direction: "across" | "down" | "both" }) {
+  if (direction === "both") return (
+    <span className="entry-arrow entry-arrow-both" aria-hidden="true">
+      <span />
+      <span />
+    </span>
+  );
   const Arrow = direction === "across" ? ArrowRight : ArrowDown;
   return (
     <span className="entry-arrow" aria-hidden="true">
@@ -63,6 +70,7 @@ export default function Board({
   paint,
   compact = false,
   entryDirection,
+  entryTiles,
   pendingBlank = false,
   keepInputFocus = false,
   uncertain,
@@ -93,7 +101,8 @@ export default function Board({
   onTileHold?: (index: number) => void;
   paint?: boolean;
   compact?: boolean;
-  entryDirection?: "across" | "down";
+  entryDirection?: "across" | "down" | "both";
+  entryTiles?: ReadonlyMap<number, OpponentEntryTile>;
   pendingBlank?: boolean;
   keepInputFocus?: boolean;
   uncertain?: ReadonlySet<number>;
@@ -162,7 +171,8 @@ export default function Board({
   ));
 
   function renderSquare(i: number) {
-    const tile = board[i] || placed.get(i) || "",
+    const entryTile = entryTiles?.get(i);
+    const tile = board[i] || entryTile?.letter || placed.get(i) || "",
       trial = trialTiles?.has(i),
       draft = draftTiles?.has(i),
       missing = missingRackTiles?.get(i),
@@ -180,7 +190,8 @@ export default function Board({
         type="button"
         key={i}
         data-cell={i}
-        data-entry-indicator={(selected === i && !!entryDirection) || undefined}
+        data-entry-indicator={selected === i ? entryDirection : undefined}
+        data-entry-preview={entryTile?.tone}
         data-draft-tile={draft || undefined}
         data-missing-rack={!!missing || undefined}
         data-defined-word={definedWordCells?.has(i) || undefined}
@@ -188,7 +199,7 @@ export default function Board({
         disabled={disabled || (defining && !board[i])}
         tabIndex={compact && !overlay ? -1 : undefined}
         className={`square ${bonus.toLowerCase()} ${tile ? "occupied" : ""} ${tile || awaitingBlank ? "tile-face" : ""} ${ghost ? "ghost" : ""} ${archiveEdit ? "archive-edit" : ""} ${trial ? "trial-tile" : ""} ${selected === i ? "selected" : ""} ${tile && tile === tile.toLowerCase() ? "blank" : ""} ${awaitingBlank ? "pending-blank" : ""}${highlight === i ? " defense-square" : ""}${wordTiles.has(i) ? " word-hover" : ""}${marked ? " move-filter-square" : ""}`}
-        aria-label={`${coordinate(i, n)}${tile ? `: ${tile.toUpperCase()}${tile === tile.toLowerCase() ? " blank" : ""}` : bonus ? `: ${bonus}` : ": empty"}${revealedPremium ? `, ${premiumNames[revealedPremium]}` : ""}${i === template.start ? ", start" : ""}${archiveEdit ? ", edited after archiving" : ""}${trial ? ", trial tile" : ""}${overlay ? `, ${overlay.label}` : ""}${marked && !selectingSquares ? ", required for move filter" : ""}${missing ? `, missing ${missing} from rack` : draft ? ", draft tile" : ""}`}
+        aria-label={`${coordinate(i, n)}${tile ? `: ${tile.toUpperCase()}${tile === tile.toLowerCase() ? " blank" : ""}` : bonus ? `: ${bonus}` : ": empty"}${revealedPremium ? `, ${premiumNames[revealedPremium]}` : ""}${i === template.start ? ", start" : ""}${archiveEdit ? ", edited after archiving" : ""}${trial ? ", trial tile" : ""}${overlay ? `, ${overlay.label}` : ""}${marked && !selectingSquares ? ", required for move filter" : ""}${missing ? `, missing ${missing} from rack` : draft ? ", draft tile" : ""}${entryTile ? `, ${entryTile.directions.join(" or ")} preview` : ""}${entryTile?.invalidCrossings.length ? `, invalid crossing ${entryTile.invalidCrossings.join(", ")}` : ""}`}
         aria-pressed={
           cellOverlay
             ? overlay
@@ -325,6 +336,7 @@ export default function Board({
         {selected === i && entryDirection && (
           <EntryArrow direction={entryDirection} />
         )}
+        {entryTile?.tone === "invalid" && <span className="opponent-entry-cross-mark" aria-hidden="true">!</span>}
       </button>
     );
   }

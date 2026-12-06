@@ -5,15 +5,68 @@ import {
   type Board,
   type BoardTemplate,
   type Game,
+  type Move,
+  type Placement,
 } from "./model";
 import {
+  boardWordsThrough,
   recordOpponentRackOut,
   reopenSearchRecordedOpponentPlay,
+  scorePlacement,
   trackBoardEdit,
   trackReenteredTiles,
 } from "./game-scoring";
 
 type EditKind = keyof typeof BOARD_EDIT_LABELS;
+
+export function projectOpponentEntry(
+  base: Board,
+  template: BoardTemplate,
+  anchor: number,
+  input: readonly string[],
+  direction: Move["direction"],
+  skipPlayedTiles: boolean,
+) {
+  const { size, rackSize } = template;
+  const step = direction === "across" ? 1 : size;
+  const end = direction === "across"
+    ? anchor - anchor % size + size
+    : base.length;
+  const board = base.slice();
+  const tiles: Placement[] = [];
+  let index = anchor;
+  let skippedEmpty = false;
+  let issue: string | undefined;
+  for (const letter of input) {
+    if (index >= end) {
+      issue ??= "Board edge";
+      break;
+    }
+    if (letter === ".") {
+      skippedEmpty ||= !base[index];
+    } else if (base[index]) {
+      if (base[index].toUpperCase() !== letter.toUpperCase())
+        issue ??= "Letter conflicts with a played tile";
+    } else {
+      if (skippedEmpty) issue ??= "Gap between tiles";
+      board[index] = letter;
+      tiles.push({ index, letter });
+    }
+    index += step;
+    if (skipPlayedTiles)
+      while (index < end && base[index]) index += step;
+  }
+  if (tiles.length > rackSize) issue ??= `Use at most ${rackSize} tiles`;
+  const crossings = tiles.flatMap(({ index }) =>
+    boardWordsThrough(board, size, index)
+      .filter((word) => word.direction !== direction)
+      .map(({ word }) => ({ index, word })),
+  );
+  return {
+    direction, board, tiles, crossings, issue,
+    placement: issue ? null : scorePlacement(base, board, template, direction),
+  };
+}
 
 export function inferBoardEntryDirection(
   board: readonly string[],

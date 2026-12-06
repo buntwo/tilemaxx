@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BoardEditHistory, inferBoardEntryDirection } from "../shared/board-entry";
+import { BoardEditHistory, inferBoardEntryDirection, projectOpponentEntry } from "../shared/board-entry";
 import { emptyBoard, undo, redo, type Game } from "../shared/model";
 import { PRESETS } from "../shared/presets";
 
@@ -31,6 +31,33 @@ function write(
   return history.apply(game, board, letter ? "enter" : "erase");
 }
 const layout = { size: 5, start: 12 };
+
+test("opponent projections keep later letters and identify each fixed crossing", () => {
+  const { board, template } = fixture();
+  board.splice(112, 4, ..."TEAM");
+  const across = projectOpponentEntry(board, template, 96, [..."CXQ"], "across", true);
+  assert.deepEqual(across.crossings, [{ index: 97, word: "XT" }, { index: 98, word: "QE" }]);
+  const down = projectOpponentEntry(board, template, 96, [..."CXQ"], "down", true);
+  assert.deepEqual(down.crossings, [{ index: 111, word: "XTEAM" }]);
+  assert.equal(down.board[126], "Q");
+  assert.equal(board[126], "");
+});
+
+test("opponent projections skip played tiles without changing them and respect board edges", () => {
+  const { board, template } = fixture();
+  board[112] = "A";
+  const automatic = projectOpponentEntry(board, template, 111, ["c", "T"], "across", true);
+  const manual = projectOpponentEntry(board, template, 111, ["c", ".", "T"], "across", false);
+  assert.deepEqual(automatic.board, manual.board);
+  assert.deepEqual(automatic.tiles, [{ index: 111, letter: "c" }, { index: 113, letter: "T" }]);
+  assert.equal(automatic.placement?.word, "CAT");
+  const mismatch = projectOpponentEntry(board, template, 111, [..."CXT"], "across", false);
+  assert.equal(mismatch.board[112], "A");
+  assert.equal(mismatch.placement, null);
+  const edge = projectOpponentEntry(board, template, 119, [..."CAT"], "across", true);
+  assert.deepEqual(edge.tiles, [{ index: 119, letter: "C" }]);
+  assert.equal(edge.issue, "Board edge");
+});
 
 test("across wins even when down has a more direct connection", () => {
   const board = emptyBoard(5);

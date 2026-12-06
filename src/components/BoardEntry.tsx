@@ -25,11 +25,12 @@ import {
   BoardEditHistory,
   inferBoardEntryDirection,
 } from "../../shared/board-entry";
-import { boardWordsAt, boardWordsThrough } from "../../shared/game-scoring";
+import { boardWordsAt, boardWordsThrough, recordOpponentPlay } from "../../shared/game-scoring";
 import { definitionLanguageForRules, type DefinitionLanguage } from "../../shared/definitions";
 import { moveLocation } from "../../shared/notation";
 import { missingRackLabel, prepareOwnPlay, type OwnPlayRackCorrection } from "../../shared/own-play";
 import { rackLetters } from "../../shared/rack-entry";
+import { useOpponentEntry } from "../useOpponentEntry";
 import {
   coordinate,
   type Board as BoardState,
@@ -57,10 +58,12 @@ type MoveReviewStrip = (controls: {
 export type BoardEntryHandle = {
   toggleCoordinateOverlay: () => "opened" | "closed" | false;
   changeDraftHistory: (action: "undo" | "redo") => void;
+  commitOpponentEntry: (waitForWordList?: boolean) => Game | false | undefined;
 };
 
 type BoardInputHandle = Pick<BoardEntryHandle, "toggleCoordinateOverlay"> & {
   focusStartSquare: () => void;
+  commitOpponentEntry: (waitForWordList?: boolean) => BoardState | false | undefined;
 };
 
 type Draft = { board: BoardState; direction: Direction };
@@ -92,6 +95,7 @@ export default function BoardEntry({
   onChange,
   onSelect,
   onSolve,
+  opponentTurn,
   ownPlay,
   storedDraft,
   moveFilter,
@@ -118,7 +122,8 @@ export default function BoardEntry({
   renderMoveReviewStrip?: MoveReviewStrip;
   onChange: (game: Game) => void;
   onSelect: () => void;
-  onSolve?: () => void;
+  onSolve?: () => boolean;
+  opponentTurn?: boolean;
   ownPlay?: {
     onPlay: (move: Move) => void;
     onRecordAnyway: (correction: OwnPlayRackCorrection) => void;
@@ -170,7 +175,23 @@ export default function BoardEntry({
   useImperativeHandle(ref, () => ({
     toggleCoordinateOverlay: () => input.current?.toggleCoordinateOverlay() ?? false,
     changeDraftHistory,
+    commitOpponentEntry,
   }));
+
+  function commitOpponentEntry(waitForWordList = false) {
+    const board = input.current?.commitOpponentEntry(waitForWordList);
+    if (!board) return board;
+    history.current.reset();
+    return history.current.apply(game, board, "enter");
+  }
+
+  function submitOpponentEntry() {
+    if (onSolve) return onSolve();
+    const next = commitOpponentEntry(true);
+    if (!next) return false;
+    onChange(recordOpponentPlay(next));
+    return true;
+  }
 
   const wordScores = useCallback(
     (index: number) => boardWordsAt(game, index),
@@ -227,6 +248,8 @@ export default function BoardEntry({
         definitionLanguage={displayBoard ? undefined : definitionLanguageForRules(game.template.rules)}
         onSelect={onSelect}
         onSolve={onSolve}
+        opponentDictionary={opponentTurn && !ownPlay && !displayBoard && !readOnly ? game.dictionaryId : undefined}
+        onSubmitOpponentEntry={submitOpponentEntry}
         moveFilter={moveFilter}
         historyControls={ownPlay ? (
           <BoardHistoryControls
@@ -325,6 +348,8 @@ export function BoardInput({
   onChange,
   onSelect,
   onSolve,
+  opponentDictionary,
+  onSubmitOpponentEntry,
   onBreak,
   onCursorChange,
   directionForSquare,
@@ -362,6 +387,8 @@ export function BoardInput({
   onChange: (board: BoardState, kind: EditKind, direction: Direction) => void;
   onSelect?: () => void;
   onSolve?: () => void;
+  opponentDictionary?: string;
+  onSubmitOpponentEntry?: () => boolean;
   onBreak?: () => void;
   onCursorChange?: (index: number | null) => void;
   directionForSquare?: (index: number) => Direction;
@@ -400,6 +427,17 @@ export function BoardInput({
   const input = useRef<HTMLInputElement>(null);
   const focusing = useRef(false);
   const shiftHeld = useRef(false);
+  const opponent = useOpponentEntry(board, template, opponentDictionary, skipPlayedTiles);
+  const [queuedOpponentEntry, setQueuedOpponentEntry] = useState<typeof opponent.active>();
+  useEffect(() => {
+    if (!queuedOpponentEntry) return;
+    if (queuedOpponentEntry !== opponent.active) {
+      setQueuedOpponentEntry(undefined);
+    } else if (!opponent.checking) {
+      setQueuedOpponentEntry(undefined);
+      if (onSubmitOpponentEntry?.()) input.current?.blur();
+    }
+  }, [queuedOpponentEntry, opponent.active, opponent.checking, onSubmitOpponentEntry]);
   const breakHistory = useRef(onBreak);
   breakHistory.current = onBreak;
   const resetHistory = () => {
@@ -450,6 +488,7 @@ export function BoardInput({
   const locating = coordinateQuery !== null && !readOnly && !toggleMark;
   const boardSelection =
     !readOnly && !preview && !toggleMark && !locating && !defining ? selected : null;
+  const showingOpponentEntry = !!opponent.active && boardSelection !== null;
   const lookupLanguage = readOnly || toggleMark || locating ? undefined : definitionLanguage;
   const definitionBoard = useMemo(() => {
     if (!definePreview || !preview) return board;
@@ -506,6 +545,8 @@ export function BoardInput({
       ? coordinateStatus()
       : readOnly
         ? "Board locked"
+        : opponent.active && !toggleMark && !preview
+          ? opponentStatus()
         : missing
           ? <>{cursor && `${cursor} · `}<span className="board-rack-warning">Missing {missing}</span></>
           : cursor
@@ -516,6 +557,19 @@ export function BoardInput({
   const help = <BoardEntryHelp id={helpId} hidden={hideHelp} />;
 
   useImperativeHandle(ref, () => ({
+    commitOpponentEntry(waitForWordList) {
+      if (waitForWordList && opponent.checking && opponent.active) {
+        setQueuedOpponentEntry(opponent.active);
+        return false;
+      }
+      const result = opponent.commit();
+      if (result === false && !opponent.checking) focus();
+      if (result) {
+        setSelected(null);
+        setPendingBlank(false);
+      }
+      return result;
+    },
     focusStartSquare() {
       entry.current?.querySelector<HTMLButtonElement>(`[data-cell="${template.start}"]`)
         ?.focus({ preventScroll: true });
@@ -535,6 +589,23 @@ export function BoardInput({
       return "opened";
     },
   }));
+
+  function opponentStatus() {
+    const draft = opponent.active!;
+    const start = coordinate(draft.anchor, n);
+    const choice = opponent.selected?.direction ?? draft.direction;
+    const label = choice === "across" ? "Across" : choice === "down" ? "Down" : "";
+    if (opponent.error)
+      return <>{start}{draft.direction && ` · ${label}`} · <span className="opponent-entry-error">{opponent.error}</span></>;
+    if (pendingBlank) return `${start} · Type a blank’s letter`;
+    if (!draft.letters.length) return `${start}${label ? ` · ${label}` : ""} · Type new tiles`;
+    if (opponent.checking) return `${start} · Checking word list…`;
+    if (opponent.unavailable)
+      return `${start} · Word list unavailable · ${draft.direction ? label : "Choose direction"}`;
+    if (opponent.single && !label) return `${start} · Single tile`;
+    if (label) return `${start} · ${label}`;
+    return `${start} · ${phoneLayout ? "Tap a preview tile" : "Tap a tile or press → / ↓"}`;
+  }
 
   useEffect(() => {
     if (readOnly || toggleMark) {
@@ -631,8 +702,19 @@ export function BoardInput({
   function select(i: number, selectionBeforeTap = focused ? boardSelection : null) {
     resetHistory();
     setCoordinateQuery(null);
-    if (!locating && i === selectionBeforeTap) toggleDirection();
+    const candidate = !locating && opponent.marks.get(i);
+    if (opponent.active && candidate && i !== opponent.active.anchor && candidate.directions.length === 1) {
+      opponent.choose(candidate.directions[0]);
+    } else if (opponentDictionary && !board[i]) {
+      if (locating || i !== opponent.active?.anchor) {
+        opponent.begin(i);
+        setPendingBlank(false);
+      }
+      setSelected(i);
+      setAtEnd(false);
+    } else if (!locating && i === selectionBeforeTap) toggleDirection();
     else {
+      opponent.clear();
       if (selectionBeforeTap === null && directionForSquare)
         setDirection(directionForSquare(i));
       setSelected(i);
@@ -645,6 +727,10 @@ export function BoardInput({
   }
   function toggleDirection() {
     resetHistory();
+    if (opponent.active) {
+      opponent.choose((opponent.active.direction ?? opponent.selected?.direction) === "across" ? "down" : "across");
+      return;
+    }
     setDirection((d) => (d === "across" ? "down" : "across"));
     setAtEnd(false);
   }
@@ -659,6 +745,7 @@ export function BoardInput({
     const next = neighbor(selected, dr, dc);
     if (next !== null) {
       setSelected(next);
+      if (opponent.active) opponent.begin(next);
       setPendingBlank(false);
       setAtEnd(false);
     }
@@ -672,6 +759,10 @@ export function BoardInput({
     if (selected === null) return;
     if (pendingBlank) {
       setPendingBlank(false);
+      return;
+    }
+    if (opponent.active) {
+      opponent.erase();
       return;
     }
     let i = selected;
@@ -696,6 +787,10 @@ export function BoardInput({
   }
   function enter(text: string, assignBlank = pendingBlank) {
     if (selected === null) return;
+    if (opponent.active) {
+      setPendingBlank(opponent.type(text, assignBlank));
+      return;
+    }
     let i = selected,
       blank = assignBlank,
       end = atEnd;
@@ -799,7 +894,7 @@ export function BoardInput({
         preview={preview}
         previewPlayer={previewPlayer}
         disabled={readOnly}
-        selected={focused || onCursorChange ? boardSelection : null}
+        selected={focused || onCursorChange || (showingOpponentEntry && opponent.active?.letters.length) ? boardSelection : null}
         markedSquares={moveFilter?.marks}
         selectingSquares={!!toggleMark}
         onSelect={toggleMark ?? select}
@@ -807,8 +902,11 @@ export function BoardInput({
           resetHistory();
           togglePlacedBlank(index);
         }}
-        entryDirection={direction}
-        pendingBlank={pendingBlank}
+        entryDirection={showingOpponentEntry
+          ? opponent.active?.letters.length ? undefined : opponent.active?.direction ?? "both"
+          : direction}
+        entryTiles={showingOpponentEntry ? opponent.marks : undefined}
+        pendingBlank={pendingBlank && !(showingOpponentEntry && opponent.active?.letters.length)}
         uncertain={uncertain}
         wordScores={readOnly || toggleMark || locating || defining || definedWordCells ? undefined : wordScores}
         definedWordCells={definedWordCells}
@@ -833,12 +931,14 @@ export function BoardInput({
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"
-        enterKeyHint={ownPlay ? "done" : onSolve ? "search" : undefined}
+        enterKeyHint={ownPlay || opponentDictionary ? "done" : onSolve ? "search" : undefined}
         spellCheck={false}
         onFocus={() => {
           setFocused(true);
-          if (selected === null && !focusing.current)
+          if (selected === null && !focusing.current) {
             setSelected(template.start);
+            opponent.begin(template.start);
+          }
           onSelect?.();
         }}
         onBlur={() => {
@@ -895,24 +995,26 @@ export function BoardInput({
           coordinatePrefix.current = null;
           switch (e.key) {
             case "ArrowRight":
-              if (direction === "down") {
+              if (opponent.active) opponent.choose("across");
+              else if (direction === "down") {
                 resetHistory();
                 setDirection("across");
                 setAtEnd(false);
               } else move(0, 1);
               break;
             case "ArrowDown":
-              if (direction === "across") {
+              if (opponent.active) opponent.choose("down");
+              else if (direction === "across") {
                 resetHistory();
                 setDirection("down");
                 setAtEnd(false);
               } else move(1, 0);
               break;
             case "ArrowLeft":
-              move(0, -1);
+              if (!opponent.active?.letters.length) move(0, -1);
               break;
             case "ArrowUp":
-              move(-1, 0);
+              if (!opponent.active?.letters.length) move(-1, 0);
               break;
             case "Backspace":
               erase(true);
@@ -926,7 +1028,9 @@ export function BoardInput({
               if (e.shiftKey && shiftHeld.current) toggleDirection();
               else if (!hadCoordinatePrefix) {
                 if (ownPlay) ownPlay.confirm();
-                else if (onSolve) {
+                else if (opponent.active?.letters.length) {
+                  if (onSubmitOpponentEntry?.()) input.current?.blur();
+                } else if (onSolve) {
                   e.currentTarget.blur();
                   onSolve();
                 }
@@ -938,6 +1042,7 @@ export function BoardInput({
                 break;
               }
               setSelected(null);
+              opponent.clear();
               setPendingBlank(false);
               setAtEnd(false);
               input.current?.blur();
@@ -964,6 +1069,7 @@ export function BoardInput({
         )}
       {renderMoveReviewStrip ? renderMoveReviewStrip({ defineButton, defineHint, premiumsButton }) : <div
         className={`direct-entry-tools${historyControls ? " with-board-history" : ""}`}
+        data-opponent-entry={showingOpponentEntry || undefined}
       >
         {statusAction}
         <div className="direct-entry-status" role="status" data-missing-rack={!!missing || undefined}>
