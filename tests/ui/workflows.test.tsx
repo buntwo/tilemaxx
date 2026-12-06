@@ -881,6 +881,46 @@ test("phone analysis taps preview and select a move without offering Play", asyn
   ).toBe(false);
 });
 
+test.each([1200, 390])("found moves can be previewed but require your turn to play at %ipx", async (width) => {
+  const phone = width === 390;
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: !phone && query === "(any-hover: hover)",
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  const user = await start(width);
+  if (phone) await user.click(cell("Your turn. Switch active player"));
+  else await chooseBoardTurn(user, "Pass");
+  await typeRack(user, "CATS");
+
+  const findMove = async () => (await screen.findAllByRole("button", { name: /^CATS, / }))[0];
+  const warning = () => document.querySelector(".board-warnings");
+  const previewMove = async (move: HTMLElement) => {
+    if (phone) await user.pointer([{ keys: "[TouchA]", target: move }, { keys: "[/TouchA]" }]);
+    else await user.hover(move);
+    expect(document.querySelectorAll(".board-entry .ghost")).toHaveLength(4);
+  };
+  const playMove = (move: HTMLElement) => user.click(phone ? cell("Play") : move);
+
+  const before = current();
+  await user.click(screen.getAllByRole("button", { name: "Find moves" })[0]);
+  const move = await findMove();
+  await previewMove(move);
+  expect(warning()).toBeNull();
+  await playMove(move);
+  expect(warning()?.textContent).toContain("It’s your opponent’s turn. Record their move, pass, or exchange before playing.");
+  expect(document.querySelectorAll(".board-entry .ghost")).toHaveLength(4);
+  expect(current()).toMatchObject({ board: before.board, rack: before.rack, past: before.past });
+
+  await chooseBoardTurn(user, "Pass");
+  expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", action: { kind: "pass" } });
+  expect(warning()).toBeNull();
+  const nextMove = await findMove();
+  await previewMove(nextMove);
+  await playMove(nextMove);
+  expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "you", word: "CATS" });
+});
+
 test("Analyze keeps one set of move controls while the list scrolls", async () => {
   const user = await start();
   await typeRack(user, "CATS?");

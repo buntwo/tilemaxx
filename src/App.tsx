@@ -396,7 +396,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const solver = useSolver(signature, game);
   const [findMovesRequest, setFindMovesRequest] = useState(0);
   const [searchAfterEntry, setSearchAfterEntry] = useState<{ from: string; to: string; reload: boolean }>();
-  const { busy, warnings, searchResults } = solver;
+  const { busy, warnings: solverWarnings, searchResults } = solver;
   const searchId = searchResults?.searchId;
   const calculating = useGameCalculating();
   const replyAnalysis = useReplyAnalysis(
@@ -419,7 +419,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     ? solver.styleChoice(exchangeSearch, exchangeProfile, replyAnalysis.bagSize, exchangeSeed, styleSample, replyAnalysis.scorelessTurns)
     : undefined;
   const styleExchange = useStyleExchange(
-    workspace === "games" && !game?.solo && !gameOver && !busy && !solver.error && !warnings.length && !replyAnalysis.invalid ? game : undefined,
+    workspace === "games" && !game?.solo && !gameOver && !busy && !solver.error && !solverWarnings.length && !replyAnalysis.invalid ? game : undefined,
     signature,
     exchangeSearch,
     exchangeProfile,
@@ -531,6 +531,12 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     commitBoardTurn,
     fitBoard,
   );
+  const opponentToMove = boardTurns.player === "opponent";
+  const [blockedPlay, setBlockedPlay] = useState(false);
+  const warnings = blockedPlay && opponentToMove
+    ? ["It’s your opponent’s turn. Record their move, pass, or exchange before playing.", ...solverWarnings]
+    : solverWarnings;
+  useEffect(() => setBlockedPlay(false), [signature, opponentToMove]);
   useLayoutEffect(() => {
     if (!flight) return;
     if (!activeFlight) {
@@ -920,6 +926,10 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     } = {},
   ) {
     if (!game || activeFlight || boardLocked) return;
+    if (opponentToMove) {
+      setBlockedPlay(true);
+      return;
+    }
     try {
       const corrected = correction && playOwnMoveWithRackCorrection(
         game, correction, replyAnalysis.bagConfirmed ? replyAnalysis.bagSize : undefined,
