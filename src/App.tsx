@@ -393,7 +393,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const signature = game ? positionSignature(game) : "";
   const gameOver = !!game && (game.archived ? isFinishedArchivePosition(game) : !!game.scoring?.end);
   const compactGame = workspace === "games" && !narrowLayout;
-  const solver = useSolver(signature, game);
+  const solver = useSolver(signature, game, workspace === "games");
   const [findMovesRequest, setFindMovesRequest] = useState(0);
   const [searchAfterEntry, setSearchAfterEntry] = useState<{ from: string; to: string; reload: boolean }>();
   const { busy, warnings: solverWarnings, searchResults } = solver;

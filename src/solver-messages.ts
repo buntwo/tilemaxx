@@ -44,6 +44,7 @@ export type ReplayStyleResult = {
 export type SolverRequest =
   | ({ kind: "bingo-hunter"; id: number; searchId: number } & HunterOptions)
   | { kind: "cancel-bingo-hunter"; id: number }
+  | { kind: "prepare-dictionary"; dictionaryId: string; rules: string }
   | (PositionRequest & { kind: "solve"; solo?: true })
   | ReplayStyleRequest
   | (PositionRequest & {

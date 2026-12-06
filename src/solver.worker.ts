@@ -64,9 +64,16 @@ let models: {
 } | undefined;
 let activeSolve: { id: number; abort: AbortController } | undefined;
 let activeEndgame: { id: number; abort: AbortController } | undefined;
-let dictionary:
-  | { id: string; lexicon: Lexicon; bingo: RackBingoIndex; words: readonly string[] }
-  | undefined;
+type DictionaryIndex = { key: string; lexicon: Lexicon; bingo: RackBingoIndex; words: readonly string[] };
+type DictionaryJob = {
+  key: string;
+  foreground: boolean;
+  downloading?: boolean;
+  report?: (status: string) => void;
+  ready: Promise<DictionaryIndex | undefined>;
+};
+let dictionary: DictionaryIndex | undefined;
+let pendingDictionary: DictionaryJob | undefined;
 
 const post = (message: SolverMessage) => self.postMessage(message);
 const yieldToQueries = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -74,6 +81,54 @@ const yieldToQueries = () => new Promise((resolve) => setTimeout(resolve, 0));
 const ENDGAME_ESTIMATE_TIME_MS = 2_500;
 const ENDGAME_ESTIMATE_MOVES = 4_000;
 const ENDGAME_ESTIMATE_MOVE_MS = 80;
+
+async function prepareDictionary(
+  dictionaryId: string,
+  rules: string,
+  background: boolean,
+  report?: (status: string) => void,
+) {
+  const key = JSON.stringify([dictionaryId, alphabetFor(rules).rules]);
+  if (dictionary?.key === key) {
+    if (background) pendingDictionary = undefined;
+    return { index: dictionary };
+  }
+
+  const started = performance.now();
+  const downloading = "Downloading word list…";
+  let job = pendingDictionary;
+  if (job?.key !== key) {
+    const next: DictionaryJob = {
+      key,
+      foreground: !background,
+      report,
+      ready: loadWordList(dictionaryUrl(dictionaryId), {
+        onDownload: () => {
+          next.downloading = true;
+          next.report?.(downloading);
+        },
+      }).then(({ text }) => {
+        // A newer list can take over while an earlier one is being read.
+        if (pendingDictionary !== next && !next.foreground) return;
+        next.report?.("Indexing word list…");
+        const words = parseWords(text, rules);
+        const index = { key, words, lexicon: new Lexicon(words, rules), bingo: new RackBingoIndex(words) };
+        if (pendingDictionary === next) dictionary = index;
+        return index;
+      }).finally(() => {
+        if (pendingDictionary === next) pendingDictionary = undefined;
+      }),
+    };
+    job = pendingDictionary = next;
+  } else if (!background) {
+    job.foreground = true;
+    if (report) {
+      job.report = report;
+      if (job.downloading) report(downloading);
+    }
+  }
+  return { index: await job.ready, elapsed: performance.now() - started };
+}
 
 async function prepareProfile(
   result: SolverResult,
@@ -279,7 +334,7 @@ function prepareHunter(result: SolverResult, style: SimulatedStyle,
 
 async function analyzeReplayStyle(
   request: ReplayStyleRequest,
-  { lexicon, bingo, words }: NonNullable<typeof dictionary>,
+  { lexicon, bingo, words }: DictionaryIndex,
 ): Promise<ReplayStyleResult> {
   const { style, recorded, bagSize, template } = request;
   const moves = solvePosition(lexicon, request, template);
@@ -391,6 +446,9 @@ async function hunt(request: Extract<SolverRequest, { kind: "bingo-hunter" }>) {
 self.onmessage = async (event: MessageEvent<SolverRequest>) => {
   const request = event.data;
   switch (request.kind) {
+    case "prepare-dictionary":
+      await prepareDictionary(request.dictionaryId, request.rules, true).catch(() => {});
+      return;
     case "bingo-hunter":
       return hunt(request);
     case "cancel-bingo-hunter":
@@ -430,28 +488,13 @@ self.onmessage = async (event: MessageEvent<SolverRequest>) => {
     activeEndgame = { id, abort };
   }
   try {
-    let index = dictionary;
-    let dictionaryElapsed: number | undefined;
-    if (index?.id !== dictionaryId || index.lexicon.alphabet !== alphabetFor(template.rules)) {
-      const started = performance.now();
-      const { text } = await loadWordList(dictionaryUrl(dictionaryId), {
-        onDownload: () => {
-          if (request.kind === "solve" && !abort?.signal.aborted)
-            post({ id, kind: "solve-status", status: "Downloading word list…" });
-        },
-      });
-      if (abort?.signal.aborted) return;
-      if (request.kind === "solve")
-        post({ id, kind: "solve-status", status: "Indexing word list…" });
-      const words = parseWords(text, template.rules);
-      dictionary = index = {
-        id: dictionaryId,
-        words,
-        lexicon: new Lexicon(words, template.rules),
-        bingo: new RackBingoIndex(words),
-      };
-      dictionaryElapsed = performance.now() - started;
-    }
+    const { index, elapsed: dictionaryElapsed } = await prepareDictionary(
+      dictionaryId, template.rules, false,
+      request.kind === "solve" ? (status) => {
+        if (!abort?.signal.aborted) post({ id, kind: "solve-status", status });
+      } : undefined,
+    );
+    if (!index || abort?.signal.aborted) return;
     const { lexicon, bingo } = index;
     if (request.kind === "replay-style") {
       post({ id, kind: "replay-style", result: await analyzeReplayStyle(request, index) });

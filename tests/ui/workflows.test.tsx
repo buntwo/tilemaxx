@@ -7138,6 +7138,45 @@ test("Word list checker shows lookup progress and defines only words found in a 
   expect(requests()).toHaveLength(2);
 });
 
+test("the active word list is prepared on the Find moves worker when it changes", async () => {
+  remote.games[0].rack = "CATS";
+  remote.games[0].revision++;
+  remote.games.push({ ...game(), id: "second", name: "Second game", dictionaryId: "club", rack: "CATS" });
+  remote.dictionaries.push({
+    id: "club", name: "Club words", count: 4, builtin: false, description: "Imported word list",
+  });
+  const preparations: string[] = [];
+  const preparedBy = new Map<string, SolverWorker>();
+  const solves: { dictionaryId: string; worker: SolverWorker }[] = [];
+  vi.stubGlobal("Worker", class extends SolverWorker {
+    postMessage(request: SolverRequest) {
+      if (request.kind === "prepare-dictionary") {
+        preparations.push(request.dictionaryId);
+        preparedBy.set(request.dictionaryId, this);
+      } else if (request.kind === "solve") {
+        solves.push({ dictionaryId: request.dictionaryId, worker: this });
+      }
+      super.postMessage(request);
+    }
+  });
+
+  const user = await start();
+  await act(() => store.refresh());
+  expect(preparations).toEqual(["test"]);
+  await user.click(cell("Switch game"));
+  await user.click(await screen.findByRole("menuitemradio", { name: /^Second game/ }));
+  await screen.findByRole("heading", { name: /^Second game/ });
+  expect(preparations).toEqual(["test", "club"]);
+
+  const options = await openGameOptions(user);
+  await user.selectOptions(options.getByRole("combobox", { name: "Game dictionary" }), "test");
+  await waitFor(() => expect(preparations).toEqual(["test", "club", "test"]));
+  expect(solves).toHaveLength(0);
+  await user.click(options.getByRole("button", { name: "Close dialog" }));
+  await user.click(screen.getAllByRole("button", { name: "Find moves" })[0]);
+  expect(solves).toEqual([{ dictionaryId: "test", worker: preparedBy.get("test") }]);
+});
+
 test("word lists can assign and change a language on the server", async () => {
   const fixture = {
     id: "club", name: "Club words", count: 4, builtin: false, description: "Imported word list",

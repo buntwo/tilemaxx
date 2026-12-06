@@ -1,6 +1,7 @@
 import { isSimulatedStyle } from "../shared/simulated-styles";
 import type { HunterProgress } from "./parallel-bingo-hunter";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { alphabetFor } from "../shared/alphabet";
 import type { Game, Move } from "../shared/model";
 import type { BoardOddsResult, RackOdds } from "../shared/bingo-odds";
 import type { DefenseResults } from "../shared/premium-defense";
@@ -57,7 +58,7 @@ export type RunBingoHunter = (
 ) => Promise<Extract<SolverMessage, { kind: "bingo-hunter" }> | undefined>;
 export type BoardOddsProgress = Omit<BoardOddsResult, "byMove">;
 
-export function useSolver(positionKey: string, game: Game | undefined) {
+export function useSolver(positionKey: string, game: Game | undefined, prepareWordList: boolean) {
   const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot);
   const [snapshotKey, setSnapshotKey] = useState(positionKey);
   const [resultsClosed, setResultsClosed] = useState(false);
@@ -310,6 +311,7 @@ export function useSolver(positionKey: string, game: Game | undefined) {
     };
     active.onerror = () => {
       if (worker.current !== active) return;
+      const hadSearch = solving.current !== undefined || visibleSearch.current !== undefined;
       active.terminate();
       worker.current = null;
       solving.current = visibleSearch.current = undefined;
@@ -319,10 +321,23 @@ export function useSolver(positionKey: string, game: Game | undefined) {
       setBusy("");
       setRackOddsPending(false);
       setDefenseProgress(undefined);
-      setError("The solver stopped unexpectedly. Try again.");
+      if (hadSearch) setError("The solver stopped unexpectedly. Try again.");
     };
     return active;
   }
+
+  const dictionaryId = game?.dictionaryId;
+  const dictionaryRules = alphabetFor(game?.template.rules).rules;
+  useEffect(() => {
+    if (!prepareWordList || !dictionaryId) return;
+    try {
+      startWorker().postMessage({
+        kind: "prepare-dictionary", dictionaryId, rules: dictionaryRules,
+      } satisfies SolverRequest);
+    } catch {
+      // An explicit search can retry worker setup and display a failure.
+    }
+  }, [prepareWordList, dictionaryId, dictionaryRules]);
 
   function solve(game: Game, reload = false) {
     if (
