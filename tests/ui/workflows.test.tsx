@@ -34,7 +34,7 @@ import { Lexicon } from "../../shared/lexicon";
 import { inspectBoard, solve, solvePositionWithBaseline } from "../../shared/solver";
 import { analyzeMoves, type AnalysisRequest } from "../../shared/move-analysis";
 import { REPLY_LIMIT, REPLY_SAMPLES, replyEndgameLine, type ReplyDistribution, type ReplyRequest, type ReplyWorkerMessage } from "../../shared/reply-analysis";
-import { MoveResultIndex } from "../../shared/move-results";
+import { countMoveCoverage, MoveResultIndex } from "../../shared/move-results";
 import { createPlayerProfiles } from "../../shared/player-profiles";
 import { isSoloSimulatedStyle } from "../../shared/simulated-styles";
 import { createSoloStyleSearch } from "../../shared/solo-styles";
@@ -166,7 +166,7 @@ class SolverWorker {
           kind: "moves",
           solo: request.solo,
           id: request.id,
-          results: result.summary(request.id, topScore),
+          results: { ...result.summary(request.id, topScore), squareCoverage: countMoveCoverage(moves, request.template.size) },
           warnings: this.boardWarnings(lexicon, request),
           stages: { moves: 1, indexing: 0.5 },
           exchange: this.exchangeRequest(request),
@@ -8085,6 +8085,42 @@ test.each(["phone", "desktop"])("%s square selection filters moves without editi
   await user.keyboard("A");
   expect(current().board[112]).toBe("A");
   expect(document.querySelector(".board-entry .move-filter-square")).toBeNull();
+});
+
+test.each([390, 1200])("the Possible moves heatmap enables square filtering at %s px", async (width) => {
+  const user = await start(width);
+  await typeRack(user, "CATS");
+  await user.keyboard("{Enter}");
+  const original = await screen.findAllByRole("button", { name: /^CAT, / });
+  await chooseMoveOption(user, "Heatmap");
+  const options = await openMoveOptions(user);
+  expect(options.getByRole("button", { name: "Heatmap", pressed: true })).toBeTruthy();
+  expect(options.getByRole("button", { name: "Mark squares", pressed: true })).toBeTruthy();
+  const center = screen.getByRole("button", { name: /^H8:.*\b[1-9]\d* possible moves/ });
+  const covered = screen.getByRole("button", { name: /^I8:.*\b[1-9]\d* possible moves/ });
+  const dimmed = screen.getByRole("button", { name: /^A1:.*\b0 possible moves/ });
+  const opacity = (square: HTMLElement) => Number(square.querySelector<HTMLElement>(".board-cell-overlay")?.style.getPropertyValue("--heat-opacity"));
+  expect(opacity(center)).toBeGreaterThan(opacity(covered));
+  expect(dimmed.querySelector("[data-dimmed]")).toBeTruthy();
+  expect(covered.querySelector("[data-dimmed]")).toBeNull();
+
+  await user.click(covered);
+  expect(covered.getAttribute("aria-pressed")).toBe("true");
+  const matches = await screen.findAllByRole("button", { name: /^CAT, .*across/ });
+  expect(matches.length).toBeLessThan(original.length);
+  expect(screen.queryByRole("button", { name: /^CAT, .*down/ })).toBeNull();
+  await user.click(dimmed);
+  expect(await screen.findByRole("heading", { name: "No matching words" })).toBeTruthy();
+  await user.click(dimmed);
+  await user.click(cell("Done"));
+  expect(document.querySelector(".move-heatmap-board")).toBeNull();
+  expect(cell("I8: empty, required for move filter")).toBeTruthy();
+  expect(current().board.every((letter) => !letter)).toBe(true);
+
+  await chooseMoveOption(user, "Heatmap");
+  await user.click(cell("Close possible moves"));
+  expect(document.querySelector(".move-heatmap-board")).toBeNull();
+  expect((entry() as HTMLInputElement).disabled).toBe(false);
 });
 
 function finishFixture(out: "you" | "opponent") {

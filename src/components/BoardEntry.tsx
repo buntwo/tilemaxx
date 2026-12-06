@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
@@ -47,6 +48,7 @@ type Direction = "across" | "down";
 type EditKind = "enter" | "erase" | "blank";
 type MoveFilterSelection = {
   marks: ReadonlySet<number>;
+  coverage?: Uint32Array;
   onToggle?: (index: number) => void;
 };
 type MoveReviewStrip = (controls: {
@@ -488,6 +490,8 @@ export function BoardInput({
     ? moveLocation({ row: Math.floor(selected / n), col: selected % n, direction })
     : "";
   const toggleMark = readOnly ? undefined : moveFilter?.onToggle;
+  const coverage = toggleMark ? moveFilter?.coverage : undefined;
+  const peakCoverage = coverage ? Math.max(...coverage) : 0;
   const locating = coordinateQuery !== null && !readOnly && !toggleMark;
   const boardSelection =
     !readOnly && !preview && !toggleMark && !locating && !defining ? selected : null;
@@ -898,7 +902,7 @@ export function BoardInput({
   return (
     <div
       ref={entry}
-      className={`board-entry${toggleMark ? " selecting-move-squares" : ""}`}
+      className={`board-entry${toggleMark ? " selecting-move-squares" : ""}${coverage ? " move-heatmap-board" : ""}`}
     >
       <Board
         template={template}
@@ -913,6 +917,17 @@ export function BoardInput({
         selected={focused || onCursorChange || (showingOpponentEntry && opponent.active?.letters.length) ? boardSelection : null}
         markedSquares={moveFilter?.marks}
         selectingSquares={!!toggleMark}
+        cellOverlay={coverage && ((index) => {
+          const count = coverage[index];
+          return {
+            style: {
+              "--heat-opacity": count ? 0.22 + 0.60 * Math.sqrt(count / peakCoverage) : 0.72,
+              "--heat-color": count ? "var(--move-heat-color)" : "var(--surface)",
+            } as CSSProperties,
+            label: `${count.toLocaleString()} ${count === 1 ? "possible move" : "possible moves"}`,
+            dimmed: count === 0,
+          };
+        })}
         onSelect={toggleMark ?? select}
         onTileHold={readOnly || toggleMark || locating || defining ? undefined : (index) => {
           resetHistory();

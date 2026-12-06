@@ -3,19 +3,23 @@ import type { Game } from "../../shared/model";
 import type { RequiredSquares } from "../../shared/move-results";
 
 const noSquares: readonly number[] = [];
+type SquareSelectionMode = "mark" | "heatmap";
 
-export function useMoveSquareFilter(game: Game | undefined) {
+export function useMoveSquareFilter(game: Game | undefined, searchId: number | undefined) {
   const size = game?.template.size ?? 0;
   const key = game && JSON.stringify([game.id, size, game.board]);
   const [selection, setSelection] = useState({
     key,
     indices: noSquares,
-    selecting: false,
+    mode: undefined as SquareSelectionMode | undefined,
+    heatmapSearchId: undefined as number | undefined,
   });
   if (selection.key !== key)
-    setSelection({ key, indices: noSquares, selecting: false });
+    setSelection({ key, indices: noSquares, mode: undefined, heatmapSearchId: undefined });
+  else if (selection.mode === "heatmap" && selection.heatmapSearchId !== searchId)
+    setSelection({ ...selection, mode: undefined, heatmapSearchId: undefined });
 
-  const { indices, selecting } = selection;
+  const { indices, mode } = selection;
   const marks = useMemo(() => new Set(indices), [indices]);
   const requiredSquares = useMemo<RequiredSquares | undefined>(
     () => (indices.length ? { size, indices } : undefined),
@@ -25,9 +29,10 @@ export function useMoveSquareFilter(game: Game | undefined) {
   return {
     marks,
     requiredSquares,
-    selecting,
-    setSelecting(selecting: boolean) {
-      setSelection((current) => ({ ...current, selecting }));
+    selecting: mode !== undefined,
+    heatmap: mode === "heatmap",
+    setMode(mode?: SquareSelectionMode) {
+      setSelection((current) => ({ ...current, mode, heatmapSearchId: mode === "heatmap" ? searchId : undefined }));
     },
     toggle(index: number) {
       setSelection((current) => ({
@@ -45,11 +50,13 @@ export function useMoveSquareFilter(game: Game | undefined) {
 
 export function MoveSquareFilterControls({
   count,
+  heatmap,
   onClear,
   onDone,
   historyControls,
 }: {
   count: number;
+  heatmap?: boolean;
   onClear: () => void;
   onDone: () => void;
   historyControls?: ReactNode;
@@ -59,16 +66,18 @@ export function MoveSquareFilterControls({
       <span
         role="status"
         aria-label={
-          !count && historyControls
+          !heatmap && !count && historyControls
             ? "Mark squares a word must cover"
             : undefined
         }
       >
         {count
           ? `${count} ${count === 1 ? "square" : "squares"} selected`
-          : historyControls
-            ? "Mark squares"
-            : "Mark squares a word must cover"}
+          : heatmap
+            ? "Heatmap · Tap to filter"
+            : historyControls
+              ? "Mark squares"
+              : "Mark squares a word must cover"}
       </span>
       <button
         className="text-button"

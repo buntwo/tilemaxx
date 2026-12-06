@@ -138,7 +138,7 @@ export const guideFigures: GuideFigure[] = [
         x: 182,
         y: 75,
         name: "Move filters",
-        hint: "Search and All moves are in the results header. Shortlist and Mark squares are under Options.",
+        hint: "Search and All moves are in the results header. Shortlist, Mark squares, and Heatmap are under Options.",
       },
       {
         x: 464,

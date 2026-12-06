@@ -384,7 +384,6 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       <ZoomOut size={15} aria-hidden="true" />
     </button>
   );
-  const squareFilter = useMoveSquareFilter(workspace === "games" ? game : undefined);
   const editProfile = data?.profiles.find((p) => p.id === editProfileId);
   const openId = workspace === "games" ? selectedGame?.id : undefined;
   useEffect(() => {
@@ -438,6 +437,12 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       : undefined;
   const gameFinish = useGameFinish(workspace === "games" && !historical ? savedGame : undefined, !!activeFlight);
   const boardLocked = !!gameFinish.current || boardUnavailable;
+  const coverage = workspace === "games" && !busy && !solver.error && !boardLocked && !activeFlight
+    ? solver.results?.squareCoverage : undefined;
+  const squareFilter = useMoveSquareFilter(
+    workspace === "games" ? game : undefined,
+    coverage ? solver.results?.searchId : undefined,
+  );
   const canReplayGame = gameReplay.available && !boardLocked && !activeFlight;
   const [liveOwnPlay, setLiveOwnPlay] = useState<{ gameId: string; board: string }>();
   const [trialOwnPlay, setTrialOwnPlay] = useState<typeof liveOwnPlay>();
@@ -834,7 +839,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     setBlockedPlay(false);
     gameReplay.hideRecorded();
     if (moveReview.showing) moveReview.dismiss();
-    if (squareFilter.selecting) squareFilter.setSelecting(false);
+    if (squareFilter.selecting) squareFilter.setMode();
     setPreview(null);
   }
   function commitBoardTurn(player: Player, action: BoardlessTurn) {
@@ -880,7 +885,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     rackPanel.current?.querySelector<HTMLElement>(".rack-tools summary")?.focus();
   }
   function finishSquareSelection() {
-    squareFilter.setSelecting(false);
+    squareFilter.setMode();
     moveOptionsButton.current?.focus({ preventScroll: true });
   }
   function toggleSquareSelection() {
@@ -888,9 +893,16 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       finishSquareSelection();
       return;
     }
+    startSquareSelection("mark");
+  }
+  function toggleMoveHeatmap() {
+    if (squareFilter.heatmap) finishSquareSelection();
+    else if (coverage) startSquareSelection("heatmap");
+  }
+  function startSquareSelection(mode: "mark" | "heatmap") {
     if (!game) return;
     setOwnPlay(undefined);
-    squareFilter.setSelecting(true);
+    squareFilter.setMode(mode);
     setPreview(null);
     if (narrowLayout) {
       moveReview.open();
@@ -1717,6 +1729,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   }
                   moveFilter={{
                     marks: squareFilter.marks,
+                    coverage: squareFilter.heatmap ? coverage : undefined,
                     onToggle: squareFilter.selecting ? (index) => {
                       squareFilter.toggle(index);
                       setPreview(null);
@@ -1726,6 +1739,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                 {squareFilter.selecting ? (
                   <MoveSquareFilterControls
                     count={squareFilter.marks.size}
+                    heatmap={squareFilter.heatmap}
                     onDone={finishSquareSelection}
                     onClear={() => {
                       squareFilter.clear();
@@ -1858,6 +1872,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                     active: squareFilter.selecting,
                     disabled: boardLocked,
                     onToggle: toggleSquareSelection,
+                    heatmap: coverage ? { active: squareFilter.heatmap, onToggle: toggleMoveHeatmap } : undefined,
                   }}
                   optionsButtonRef={moveOptionsButton}
                   onPreview={previewMove}

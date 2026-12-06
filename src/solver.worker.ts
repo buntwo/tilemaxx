@@ -25,7 +25,7 @@ import { computeWorkerLimit } from "./compute-workers";
 import { checkPremiumDefense } from "../shared/premium-defense";
 import { extraReplyCandidates } from "../shared/reply-candidates";
 import { REPLY_LIMIT } from "../shared/reply-analysis";
-import { MOVE_CACHE_LIMIT, MoveResultIndex, profileQueryKey, type MoveQuery } from "../shared/move-results";
+import { MOVE_CACHE_LIMIT, MoveResultIndex, countMoveCoverage, profileQueryKey, type MoveQuery } from "../shared/move-results";
 import { exchangeAdvicePlays } from "../shared/exchange-advice";
 import {
   prepareEndgameEstimate,
@@ -533,7 +533,7 @@ self.onmessage = async (event: MessageEvent<SolverRequest>) => {
       id,
       kind: "moves",
       ...(request.solo && { solo: request.solo }),
-      results: result.summary(id, topScore),
+      results: { ...result.summary(id, topScore), squareCoverage: countMoveCoverage(moves, template.size) },
       warnings,
       replyCandidatesPending,
       stages: {

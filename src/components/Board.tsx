@@ -114,7 +114,7 @@ export default function Board({
   highlight?: number;
   cellOverlay?: (
     index: number,
-  ) => { style: CSSProperties; label: string } | undefined;
+  ) => { style: CSSProperties; label: string; dimmed?: boolean } | undefined;
   coordinateSelection?: CoordinateSelection;
   overlay?: ReactNode;
   wordScores?: (index: number) => ReturnType<typeof boardWordsAt>;
@@ -203,15 +203,14 @@ export default function Board({
         data-revealed-premium={revealedPremium || undefined}
         disabled={disabled || (defining && !board[i])}
         tabIndex={compact && !overlay ? -1 : undefined}
+        title={selectingSquares ? overlay?.label : undefined}
         className={`square ${bonus.toLowerCase()} ${tile ? "occupied" : ""} ${tile || awaitingBlank ? "tile-face" : ""} ${ghost ? "ghost" : ""} ${archiveEdit ? "archive-edit" : ""} ${trial ? "trial-tile" : ""} ${selected === i ? "selected" : ""} ${tile && tile === tile.toLowerCase() ? "blank" : ""} ${awaitingBlank ? "pending-blank" : ""}${highlight === i ? " defense-square" : ""}${wordTiles.has(i) ? " word-hover" : ""}${marked ? " move-filter-square" : ""}`}
         aria-label={`${coordinate(i, n)}${tile ? `: ${tile.toUpperCase()}${tile === tile.toLowerCase() ? " blank" : ""}` : bonus ? `: ${bonus}` : ": empty"}${revealedPremium ? `, ${premiumNames[revealedPremium]}` : ""}${i === template.start ? ", start" : ""}${archiveEdit ? ", edited after archiving" : ""}${trial ? ", trial tile" : ""}${overlay ? `, ${overlay.label}` : ""}${marked && !selectingSquares ? ", required for move filter" : ""}${missing ? `, missing ${missing} from rack` : draft ? ", draft tile" : ""}${entryTile ? `, ${entryTile.directions.join(" or ")} preview` : ""}${entryTile?.invalidWords.length ? `, invalid word ${entryTile.invalidWords.join(", ")}` : ""}`}
         aria-pressed={
-          cellOverlay
-            ? overlay
-              ? highlight === i
-              : undefined
-            : selectingSquares
-              ? !!marked
+          selectingSquares
+            ? !!marked
+            : cellOverlay
+              ? overlay ? highlight === i : undefined
               : selected === i
         }
         onPointerDown={(e) => {
@@ -299,6 +298,7 @@ export default function Board({
           <span
             className="board-cell-overlay"
             style={overlay.style}
+            data-dimmed={overlay.dimmed || undefined}
             aria-hidden="true"
           />
         )}

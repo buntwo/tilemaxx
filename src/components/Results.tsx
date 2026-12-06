@@ -32,6 +32,7 @@ import {
   ChartNoAxesCombined,
   Check,
   Focus,
+  Grid2X2,
   List,
   ListChecks,
   SlidersHorizontal,
@@ -309,6 +310,7 @@ export default function Results({
     active: boolean;
     disabled: boolean;
     onToggle: () => void;
+    heatmap?: { active: boolean; onToggle: () => void };
   };
   optionsButtonRef?: Ref<HTMLElement>;
   onPreview: (
@@ -1401,6 +1403,21 @@ export default function Results({
                   {markedSquares > 0 && (
                     <span className="move-list-option-count" aria-hidden="true">{markedSquares}</span>
                   )}
+                </button>
+              )}
+              {squareFilter?.heatmap && (
+                <button
+                  type="button"
+                  className="move-list-option"
+                  aria-pressed={squareFilter.heatmap.active}
+                  title="Show how many legal moves cover each square"
+                  onClick={() => {
+                    closeMoveOptions(false);
+                    squareFilter.heatmap?.onToggle();
+                  }}
+                >
+                  <Grid2X2 size={16} aria-hidden="true" />
+                  Heatmap
                 </button>
               )}
               {solveEndgame}

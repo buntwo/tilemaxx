@@ -43,6 +43,7 @@ export interface MoveResults {
   // The best score with rack marks cleared. Null means the reference search timed out or hit a work limit.
   topScore: number | null;
   head: Move[];
+  squareCoverage?: Uint32Array;
 }
 
 export interface RequiredSquares {
@@ -137,6 +138,18 @@ export function coversRequiredSquares(
       position < start + move.word.length
     );
   });
+}
+
+export function countMoveCoverage(moves: readonly Move[], size: number) {
+  const counts = new Uint32Array(size * size);
+  for (const { row, col, direction, word } of moves) {
+    const start = row * size + col;
+    const step = direction === "across" ? 1 : size;
+    for (let letter = 0; letter < word.length; letter++) {
+      counts[start + letter * step]++;
+    }
+  }
+  return counts;
 }
 
 export type ShortlistOptions = Parameters<typeof shortlistMoves>[1];

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Lexicon } from "../shared/lexicon";
 import { emptyBoard, type Move } from "../shared/model";
-import { MoveResultIndex, MOVE_PAGE_SIZE } from "../shared/move-results";
+import { countMoveCoverage, coversRequiredSquares, MoveResultIndex, MOVE_PAGE_SIZE } from "../shared/move-results";
 import { PRESETS } from "../shared/presets";
 import { solve } from "../shared/solver";
 import { compileMoveWordFilter } from "../shared/move-word-filter";
@@ -53,6 +53,25 @@ test("the worker index keeps all placements while sending bounded windows", () =
   );
   assert.equal(index.page({ ...query, filter: "ZZZ" }).total, 0);
   assert.deepEqual(index.shortlist({})[0]?.move, moves[0]);
+});
+
+test("move coverage matches the square filter across every placement, including reused tiles", () => {
+  const template = PRESETS[0];
+  const { size, start } = template;
+  const board = emptyBoard(size);
+  board[start] = "A";
+  const lexicon = new Lexicon(["AT", "CAT", "CATS", "CAST", "ACT", "SAT"]);
+  const moves = solve(lexicon, board, "CATS??", template);
+  assert.ok(moves.length > MOVE_PAGE_SIZE);
+  assert.ok(moves.some(({ direction }) => direction === "across"));
+  assert.ok(moves.some(({ direction }) => direction === "down"));
+  const counts = countMoveCoverage(moves, size);
+  assert.deepEqual([...counts], board.map((_, index) =>
+    moves.filter((move) => coversRequiredSquares(move, { size, indices: [index] })).length,
+  ));
+  assert.ok(counts[start] > 0);
+  assert.equal(counts[0], 0);
+  assert.ok(moves.every((move) => move.tiles.every(({ index }) => index !== start)));
 });
 
 test("reply-adjusted sorting keeps moves without a checked reply below ranked moves", () => {
