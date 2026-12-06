@@ -2666,8 +2666,10 @@ function boardDirection() {
   if (arrow?.classList.contains("lucide-arrow-down")) return "Down";
 }
 
-function opponentEntryWorker(defer?: (reply: () => void) => void) {
-  const words = new Set(["CAT", "CATER", "TEAM", "AT", "TE", "ART"]);
+function opponentEntryWorker(
+  defer?: (reply: () => void) => void,
+  words = new Set(["CAT", "CATER", "TEAM", "AT", "TE", "ART"]),
+) {
   vi.stubGlobal("Worker", class extends SolverWorker {
     postMessage(request: SolverRequest | WordListBatchRequest) {
       if (!("words" in request)) return super.postMessage(request);
@@ -2710,8 +2712,12 @@ test("a phone tap chooses a path in Auto and keeps the opening in preview until 
   expect(current().board.every(tile => !tile)).toBe(true);
   tap(127);
   expect(document.activeElement).toBe(entry());
-  expect(square(113).dataset.entryPreview).toBeUndefined();
+  expect(square(113).dataset.entryPreview).toBe("solid");
+  expect(square(127).dataset.entryPreview).toBe("ghost");
+  tap(113);
+  expect(square(113).dataset.entryPreview).toBe("ghost");
   expect(square(127).dataset.entryPreview).toBe("solid");
+  tap(127);
   expect(current().board.every(tile => !tile)).toBe(true);
   expect(current().trackedMoves ?? []).toHaveLength(0);
   await user.keyboard("{Enter}");
@@ -2719,6 +2725,39 @@ test("a phone tap chooses a path in Auto and keeps the opening in preview until 
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "CAT", score: 10 });
   await user.click(cell("Undo"));
   expect(current().board.every(tile => !tile)).toBe(true);
+});
+
+test("phone Auto keeps an unfinished direction visible past a played tile", async () => {
+  const initial = { ...game(), revision: 1 };
+  initial.board[23] = "F";
+  initial.board[38] = "O";
+  initial.board[39] = "R";
+  remote.games[0] = recordBoardlessTurn(initial, "you", { kind: "pass" });
+  opponentEntryWorker(undefined, new Set(["FO", "OR", "FU", "UR", "FUI", "URIN"]));
+  const user = await start(390);
+  await screen.findByRole("button", { name: /^J3: R/ });
+  await user.click(screen.getByRole("button", { name: /^J2:/ }));
+  await user.keyboard("UI");
+  const anchor = cell("J2: U, across or down preview");
+  const across = cell("K2: I, across preview");
+  const down = cell("J4: I, down preview");
+  await waitFor(() => expect(down.dataset.entryPreview).toBe("solid"));
+  expect(anchor.dataset.entryPreview).toBe("ghost");
+  expect(across.dataset.entryPreview).toBe("ghost");
+
+  touch(down, "pointerdown");
+  touch(down, "pointerup");
+  act(() => entry().blur());
+  fireEvent.click(down);
+  expect(document.activeElement).toBe(entry());
+  expect(down.dataset.entryPreview).toBe("ghost");
+  expect(across.dataset.entryPreview).toBe("solid");
+  expect(current().board[24]).toBe("");
+
+  await user.keyboard("N{Enter}");
+  expect([24, 39, 54, 69].map(index => current().board[index])).toEqual([..."URIN"]);
+  expect(current().board[25]).toBe("");
+  expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "URIN" });
 });
 
 test("arrow keys choose an Auto preview and Enter places the chosen path even with an invalid cross", async () => {
@@ -2736,13 +2775,13 @@ test("arrow keys choose an Auto preview and Enter places the chosen path even wi
   expect(square(98).dataset.entryPreview).toBe("ghost");
   expect(square(126).dataset.entryPreview).toBe("ghost");
   await user.keyboard("{Backspace}{Backspace}AT");
-  await waitFor(() => expect(square(98).dataset.entryPreview).toBe("solid"));
-  expect(square(111).dataset.entryPreview).toBeUndefined();
+  await waitFor(() => expect(square(111).dataset.entryPreview).toBe("invalid"));
+  expect(square(98).dataset.entryPreview).toBe("ghost");
   expect(current().board[96]).toBe("");
   await user.keyboard("{ArrowDown}");
   expect(square(111).dataset.entryPreview).toBe("invalid");
   expect(square(126).dataset.entryPreview).toBe("ghost");
-  expect(square(98).dataset.entryPreview).toBeUndefined();
+  expect(square(98).dataset.entryPreview).toBe("solid");
   expect(current().board[96]).toBe("");
   expect(selectedCell()).toBe("96");
   expect(current().trackedMoves).toHaveLength(1);
@@ -2751,7 +2790,7 @@ test("arrow keys choose an Auto preview and Enter places the chosen path even wi
   expect(square(111).dataset.entryPreview).toBe("invalid");
   await user.click(square(96));
   await user.keyboard("{ArrowRight}");
-  expect(square(98).dataset.entryPreview).toBe("solid");
+  expect(square(98).dataset.entryPreview).toBe("ghost");
   expect(current().board[96]).toBe("");
   await user.keyboard("{ArrowDown}{Enter}");
   expect([96, 111, 126].map(index => current().board[index])).toEqual([..."CAT"]);
@@ -2786,8 +2825,9 @@ test("Auto keeps a viable extension of preceding tiles pending until Enter", asy
   await screen.findByRole("button", { name: /^J8: T/ });
   await user.click(cell("K8: empty"));
   await user.keyboard("E");
-  const pending = await screen.findByRole("button", { name: "K8: E, across preview" });
-  await waitFor(() => expect(pending.dataset.entryPreview).toBe("solid"));
+  const pending = await screen.findByRole("button", { name: "K8: E, across or down preview" });
+  await waitFor(() => expect(screen.queryByText("K8 · Checking word list…")).toBeNull());
+  expect(pending.dataset.entryPreview).toBe("ghost");
   expect(current().board[115]).toBe("");
   await user.keyboard("{Enter}");
   const invalid = await screen.findByRole("button", { name: /K8: E.*invalid word CATE/ });
@@ -2795,8 +2835,9 @@ test("Auto keeps a viable extension of preceding tiles pending until Enter", asy
   expect(current().board[115]).toBe("");
 
   await user.keyboard("R");
-  const valid = await screen.findByRole("button", { name: "K8: E, across preview" });
-  await waitFor(() => expect(valid.dataset.entryPreview).toBe("solid"));
+  const valid = await screen.findByRole("button", { name: "K8: E, across or down preview" });
+  await waitFor(() => expect(screen.queryByText("K8 · Checking word list…")).toBeNull());
+  expect(valid.dataset.entryPreview).toBe("ghost");
   await user.keyboard("{Enter}");
   expect(current().board.slice(112, 117).join("")).toBe("CATER");
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "CATER" });
@@ -2834,7 +2875,8 @@ test("choosing Down before typing still uses the Auto preview", async () => {
   await user.click(cell("H8: DW, start"));
   await user.keyboard("{ArrowDown}CAT");
   const tile = await screen.findByRole("button", { name: "H9: A, down preview" });
-  expect(tile.dataset.entryPreview).toBe("solid");
+  expect(tile.dataset.entryPreview).toBe("ghost");
+  expect(cell("I8: A, across preview").dataset.entryPreview).toBe("solid");
   expect(current().board.every(letter => !letter)).toBe(true);
   await user.keyboard("{Escape}");
   expect(document.querySelector("[data-entry-preview]")).toBeNull();
@@ -2855,7 +2897,8 @@ test("Auto flags an invalid extension into a played tile ahead even when it has 
   expect(current().board[116]).toBe("");
   await user.keyboard("T");
   const valid = await screen.findByRole("button", { name: "N8: T, across preview" });
-  await waitFor(() => expect(valid.dataset.entryPreview).toBe("solid"));
+  await waitFor(() => expect(screen.queryByText("L8 · Checking word list…")).toBeNull());
+  expect(valid.dataset.entryPreview).toBe("ghost");
   await user.keyboard("{Enter}");
   expect(current().board.slice(116, 119)).toEqual([..."CAT"]);
 });

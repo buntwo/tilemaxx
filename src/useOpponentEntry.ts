@@ -184,7 +184,8 @@ export function useOpponentEntry(
   const failed = evaluated.length > 0 && !possible.length;
   const legal = possible.filter((path) => path.placement && !path.mainMissing);
   const chosen = evaluated.find((path) => path.direction === active?.choice);
-  const selected = chosen ?? (possible.length === 1 ? possible[0] : undefined);
+  const inferred = !checking && !unavailable && legal.length === 1 ? legal[0] : undefined;
+  const selected = chosen ?? inferred ?? (possible.length === 1 ? possible[0] : undefined);
   const single =
     legal.length > 0 &&
     legal.every(
@@ -197,30 +198,30 @@ export function useOpponentEntry(
     : !chosen && !checking && (legal.length === 1 || single)
       ? legal[0]
       : undefined;
-  const visible = selected ? [selected] : failed ? evaluated : possible;
+  const selectedCells = new Set(selected?.tiles.map(({ index }) => index));
   const marks = new Map<number, OpponentEntryTile>();
-  for (const path of visible) {
+  for (const path of evaluated) {
     for (const { index, letter } of path.tiles) {
       const previous = marks.get(index);
-      const errors = path.invalidCrossings
-        .filter((tile) => tile.index === index)
-        .map(({ word }) => word);
-      // Specific crossings locate the error more precisely than a whole word.
-      if (
-        !path.invalidCrossings.length &&
-        path.invalidMain?.cells.includes(index)
-      )
-        errors.push(path.invalidMain.word);
+      const errors: string[] = [];
+      // A shared square reflects the selected path when the directions disagree.
+      if (path === selected || !selectedCells.has(index)) {
+        for (const crossing of path.invalidCrossings) {
+          if (crossing.index === index) errors.push(crossing.word);
+        }
+        // Specific crossings locate the error more precisely than a whole word.
+        if (!path.invalidCrossings.length && path.invalidMain?.cells.includes(index)) {
+          errors.push(path.invalidMain.word);
+        }
+      }
       const invalidWords = [
         ...new Set([...(previous?.invalidWords ?? []), ...errors]),
       ];
       const tone = invalidWords.length
         ? "invalid"
-        : failed || path.blocked
-          ? "ghost"
-          : selected || (single && !checking && !unavailable)
-            ? "solid"
-            : "ghost";
+        : selected && !selectedCells.has(index) && !path.blocked
+          ? "solid"
+          : "ghost";
       marks.set(index, {
         index,
         letter,
