@@ -816,6 +816,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     return true;
   }
   function findMoves(position: Game, reload: boolean) {
+    setBlockedPlay(false);
     setFindMovesRequest((request) => request + 1);
     if (narrowLayout) moveReview.open();
     if (solver.solve(position, reload)) setPreview(null);
@@ -830,6 +831,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     }
   }, [searchAfterEntry, signature, game, workspace, busy]);
   function editPosition() {
+    setBlockedPlay(false);
     gameReplay.hideRecorded();
     if (moveReview.showing) moveReview.dismiss();
     if (squareFilter.selecting) squareFilter.setSelecting(false);

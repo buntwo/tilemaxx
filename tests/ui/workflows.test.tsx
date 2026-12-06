@@ -881,7 +881,7 @@ test("phone analysis taps preview and select a move without offering Play", asyn
   ).toBe(false);
 });
 
-test.each([1200, 390])("found moves can be previewed but require your turn to play at %ipx", async (width) => {
+test.each([1200, 390])("found moves show a dismissible warning when played on the opponent’s turn at %ipx", async (width) => {
   const phone = width === 390;
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: !phone && query === "(any-hover: hover)",
@@ -894,6 +894,7 @@ test.each([1200, 390])("found moves can be previewed but require your turn to pl
   await typeRack(user, "CATS");
 
   const findMove = async () => (await screen.findAllByRole("button", { name: /^CATS, / }))[0];
+  const searchMoves = () => user.click(screen.getAllByRole("button", { name: "Find moves" })[0]);
   const warning = () => document.querySelector(".board-warnings");
   const previewMove = async (move: HTMLElement) => {
     if (phone) await user.pointer([{ keys: "[TouchA]", target: move }, { keys: "[/TouchA]" }]);
@@ -901,17 +902,27 @@ test.each([1200, 390])("found moves can be previewed but require your turn to pl
     expect(document.querySelectorAll(".board-entry .ghost")).toHaveLength(4);
   };
   const playMove = (move: HTMLElement) => user.click(phone ? cell("Play") : move);
+  const tryPlay = async () => {
+    const before = current();
+    const move = await findMove();
+    await previewMove(move);
+    expect(warning()).toBeNull();
+    await playMove(move);
+    expect(warning()?.textContent).toContain("It’s your opponent’s turn. Record their move, pass, or exchange before playing.");
+    expect(document.querySelectorAll(".board-entry .ghost")).toHaveLength(4);
+    expect(current()).toMatchObject({ board: before.board, rack: before.rack, past: before.past });
+  };
 
-  const before = current();
-  await user.click(screen.getAllByRole("button", { name: "Find moves" })[0]);
-  const move = await findMove();
-  await previewMove(move);
+  await searchMoves();
+  await tryPlay();
+  await user.click(cell("Close possible moves"));
   expect(warning()).toBeNull();
-  await playMove(move);
-  expect(warning()?.textContent).toContain("It’s your opponent’s turn. Record their move, pass, or exchange before playing.");
-  expect(document.querySelectorAll(".board-entry .ghost")).toHaveLength(4);
-  expect(current()).toMatchObject({ board: before.board, rack: before.rack, past: before.past });
+  await searchMoves();
+  await tryPlay();
+  await user.click(cell("A1: TW"));
+  expect(warning()).toBeNull();
 
+  await tryPlay();
   await chooseBoardTurn(user, "Pass");
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", action: { kind: "pass" } });
   expect(warning()).toBeNull();
