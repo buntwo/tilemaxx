@@ -341,7 +341,7 @@ export default function Board({
         {selected === i && entryDirection && (
           <EntryArrow direction={entryDirection} />
         )}
-        {entryTile?.tone === "invalid" && <span className="opponent-entry-cross-mark" aria-hidden="true">!</span>}
+        {!!entryTile?.invalidWords.length && <span className="opponent-entry-cross-mark" aria-hidden="true">!</span>}
       </button>
     );
   }

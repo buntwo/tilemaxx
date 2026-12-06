@@ -5012,15 +5012,18 @@ label + label {
   box-shadow: inset 0 var(--tile-face-shadow-offset) var(--preview-edge);
   -webkit-tap-highlight-color: transparent;
 }
-.square[data-entry-preview="ghost"] {
+.square:is([data-entry-preview="invalid"], [data-entry-preview="ghost-invalid"]) {
+  --entry-preview: light-dark(#c65e53, #df786c);
+  --preview-edge: #8e342c;
+  color: #260c0b;
+}
+.square:is([data-entry-preview="ghost"], [data-entry-preview="ghost-invalid"]) {
   background: color-mix(in srgb, var(--entry-preview) 49%, var(--cell));
   box-shadow: inset 0 var(--tile-face-shadow-offset) color-mix(in srgb, var(--preview-edge) 49%, transparent);
   color: light-dark(#254733, #e1f1e4);
 }
-.square[data-entry-preview="invalid"] {
-  background: light-dark(#c65e53, #df786c);
-  box-shadow: inset 0 var(--tile-face-shadow-offset) #8e342c;
-  color: #260c0b;
+.square[data-entry-preview="ghost-invalid"] {
+  color: light-dark(#622323, #fae5e2);
 }
 .opponent-entry-cross-mark {
   position: absolute;

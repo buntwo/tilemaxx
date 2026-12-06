@@ -19,7 +19,7 @@ type Draft = {
   choice?: Direction;
 };
 export type OpponentEntryTile = Placement & {
-  tone: "ghost" | "solid" | "invalid";
+  tone: "ghost" | "solid" | "invalid" | "ghost-invalid";
   directions: Direction[];
   invalidWords: string[];
 };
@@ -203,9 +203,10 @@ export function useOpponentEntry(
   for (const path of evaluated) {
     for (const { index, letter } of path.tiles) {
       const previous = marks.get(index);
+      const selectedCell = selectedCells.has(index);
       const errors: string[] = [];
       // A shared square reflects the selected path when the directions disagree.
-      if (path === selected || !selectedCells.has(index)) {
+      if (path === selected || !selectedCell) {
         for (const crossing of path.invalidCrossings) {
           if (crossing.index === index) errors.push(crossing.word);
         }
@@ -218,8 +219,10 @@ export function useOpponentEntry(
         ...new Set([...(previous?.invalidWords ?? []), ...errors]),
       ];
       const tone = invalidWords.length
-        ? "invalid"
-        : selected && !selectedCells.has(index) && !path.blocked
+        ? selected && !selectedCell
+          ? "ghost-invalid"
+          : "invalid"
+        : selectedCell && !failed
           ? "solid"
           : "ghost";
       marks.set(index, {
