@@ -140,9 +140,11 @@ export function coversRequiredSquares(
   });
 }
 
-export function countMoveCoverage(moves: readonly Move[], size: number) {
+export function countMoveCoverage(moves: readonly Move[], size: number, requiredSquares?: RequiredSquares) {
   const counts = new Uint32Array(size * size);
-  for (const { row, col, direction, word } of moves) {
+  for (const move of moves) {
+    if (requiredSquares && !coversRequiredSquares(move, requiredSquares)) continue;
+    const { row, col, direction, word } = move;
     const start = row * size + col;
     const step = direction === "across" ? 1 : size;
     for (let letter = 0; letter < word.length; letter++) {

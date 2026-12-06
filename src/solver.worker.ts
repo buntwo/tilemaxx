@@ -468,6 +468,12 @@ self.onmessage = async (event: MessageEvent<SolverRequest>) => {
       return;
     case "page":
       return fetchPage(request);
+    case "move-coverage": {
+      const result = results.get(request.searchId);
+      const coverage = result && countMoveCoverage(result.moves, result.position.template.size, request.squares);
+      post({ id: request.id, kind: request.kind, coverage });
+      return;
+    }
     case "shortlist":
       post({
         id: request.id,

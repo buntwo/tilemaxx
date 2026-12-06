@@ -72,6 +72,15 @@ test("move coverage matches the square filter across every placement, including 
   assert.ok(counts[start] > 0);
   assert.equal(counts[0], 0);
   assert.ok(moves.every((move) => move.tiles.every(({ index }) => index !== start)));
+
+  const required = { size, indices: [start, start + 1] };
+  const matching = moves.filter((move) => coversRequiredSquares(move, required));
+  const filtered = countMoveCoverage(moves, size, required);
+  assert.ok(matching.length > 0 && matching.length < counts[start]);
+  assert.deepEqual(filtered, countMoveCoverage(matching, size));
+  assert.equal(filtered[start], matching.length);
+  assert.equal(filtered[start + size], 0);
+  assert.deepEqual(countMoveCoverage(moves, size, { size, indices: [0, start] }), new Uint32Array(size * size));
 });
 
 test("reply-adjusted sorting keeps moves without a checked reply below ranked moves", () => {

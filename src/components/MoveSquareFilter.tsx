@@ -1,12 +1,17 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Game } from "../../shared/model";
-import type { RequiredSquares } from "../../shared/move-results";
+import type { MoveResults, RequiredSquares } from "../../shared/move-results";
 
 const noSquares: readonly number[] = [];
 type SquareSelectionMode = "mark" | "heatmap";
 
-export function useMoveSquareFilter(game: Game | undefined, searchId: number | undefined) {
+export function useMoveSquareFilter(
+  game: Game | undefined,
+  results: MoveResults | undefined,
+  fetchCoverage: (searchId: number, squares: RequiredSquares) => Promise<Uint32Array | undefined>,
+) {
   const size = game?.template.size ?? 0;
+  const searchId = results?.searchId;
   const key = game && JSON.stringify([game.id, size, game.board]);
   const [selection, setSelection] = useState({
     key,
@@ -25,12 +30,27 @@ export function useMoveSquareFilter(game: Game | undefined, searchId: number | u
     () => (indices.length ? { size, indices } : undefined),
     [size, indices],
   );
+  const heatmap = mode === "heatmap";
+  const squares = heatmap ? requiredSquares : undefined;
+  const [filtered, setFiltered] = useState<{ searchId: number; squares: RequiredSquares; counts?: Uint32Array }>();
+  useEffect(() => {
+    if (searchId === undefined || !squares) return;
+    let current = true;
+    void fetchCoverage(searchId, squares).then((counts) => {
+      if (current) setFiltered({ searchId, squares, counts });
+    });
+    return () => { current = false; };
+  }, [searchId, squares, fetchCoverage]);
+  const coverage = squares
+    ? filtered?.searchId === searchId && filtered?.squares === squares ? filtered.counts : undefined
+    : results?.squareCoverage;
 
   return {
     marks,
     requiredSquares,
     selecting: mode !== undefined,
-    heatmap: mode === "heatmap",
+    heatmap,
+    coverage: heatmap ? coverage : undefined,
     setMode(mode?: SquareSelectionMode) {
       setSelection((current) => ({ ...current, mode, heatmapSearchId: mode === "heatmap" ? searchId : undefined }));
     },

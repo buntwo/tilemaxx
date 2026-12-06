@@ -2351,12 +2351,27 @@ label + label {
   opacity: var(--heat-opacity);
   pointer-events: none;
 }
-:is(.reply-heat-board, .move-heatmap-board) .square > :not(.board-cell-overlay) { z-index: 1; }
-.move-heatmap-board { --move-heat-color: light-dark(#5dacf2, #65a8f2); }
+:is(.reply-heat-board, .move-heatmap-board) .square > :not(.board-cell-overlay, .board-cell-outline) { z-index: 1; }
+.move-heatmap-board {
+  --move-heat-color: light-dark(#50ad76, #64bc82);
+  --move-heat-outline-color: light-dark(#195538, #a4e9b7);
+  --move-heat-outline-width: 2px;
+}
+.board-cell-outline {
+  position: absolute;
+  z-index: 2;
+  inset: calc((var(--board-gap) + var(--move-heat-outline-width)) / -2);
+  border: 0 solid var(--move-heat-outline-color);
+  pointer-events: none;
+}
+.board-cell-outline[data-edges~="top"] { border-top-width: var(--move-heat-outline-width); }
+.board-cell-outline[data-edges~="right"] { border-right-width: var(--move-heat-outline-width); }
+.board-cell-outline[data-edges~="bottom"] { border-bottom-width: var(--move-heat-outline-width); }
+.board-cell-outline[data-edges~="left"] { border-left-width: var(--move-heat-outline-width); }
 .move-heatmap-board .square:has(> .board-cell-overlay[data-dimmed]) > :is(.premium-label, .start-bonus, .center-star) {
   color: var(--muted);
 }
-.move-heatmap-board .square.move-filter-square::after { z-index: 2; }
+.move-heatmap-board .square.move-filter-square::after { z-index: 3; }
 .reply-heat-board .square.defense-square {
   outline: 2px solid var(--text);
   z-index: 2;

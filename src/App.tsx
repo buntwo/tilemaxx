@@ -437,11 +437,12 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       : undefined;
   const gameFinish = useGameFinish(workspace === "games" && !historical ? savedGame : undefined, !!activeFlight);
   const boardLocked = !!gameFinish.current || boardUnavailable;
-  const coverage = workspace === "games" && !busy && !solver.error && !boardLocked && !activeFlight
-    ? solver.results?.squareCoverage : undefined;
+  const heatmapResults = workspace === "games" && !busy && !solver.error && !boardLocked && !activeFlight && solver.results?.squareCoverage
+    ? solver.results : undefined;
   const squareFilter = useMoveSquareFilter(
     workspace === "games" ? game : undefined,
-    coverage ? solver.results?.searchId : undefined,
+    heatmapResults,
+    solver.moveCoverage,
   );
   const canReplayGame = gameReplay.available && !boardLocked && !activeFlight;
   const [liveOwnPlay, setLiveOwnPlay] = useState<{ gameId: string; board: string }>();
@@ -897,7 +898,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   }
   function toggleMoveHeatmap() {
     if (squareFilter.heatmap) finishSquareSelection();
-    else if (coverage) startSquareSelection("heatmap");
+    else if (heatmapResults) startSquareSelection("heatmap");
   }
   function startSquareSelection(mode: "mark" | "heatmap") {
     if (!game) return;
@@ -1729,7 +1730,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   }
                   moveFilter={{
                     marks: squareFilter.marks,
-                    coverage: squareFilter.heatmap ? coverage : undefined,
+                    coverage: squareFilter.coverage,
                     onToggle: squareFilter.selecting ? (index) => {
                       squareFilter.toggle(index);
                       setPreview(null);
@@ -1872,7 +1873,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                     active: squareFilter.selecting,
                     disabled: boardLocked,
                     onToggle: toggleSquareSelection,
-                    heatmap: coverage ? { active: squareFilter.heatmap, onToggle: toggleMoveHeatmap } : undefined,
+                    heatmap: heatmapResults ? { active: squareFilter.heatmap, onToggle: toggleMoveHeatmap } : undefined,
                   }}
                   optionsButtonRef={moveOptionsButton}
                   onPreview={previewMove}

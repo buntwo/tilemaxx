@@ -14,6 +14,7 @@ import type {
   MovePage,
   MoveQuery,
   MoveResults,
+  RequiredSquares,
   ShortlistOptions,
 } from "../shared/move-results";
 import { MOVE_CACHE_LIMIT, profileQueryKey, styleScorelessTurns } from "../shared/move-results";
@@ -44,7 +45,7 @@ const styleChoiceKey = (searchId: number, profile: PlayerProfile, bag: number, s
 const emptySnapshot: Snapshot = { results: null, warnings: [] };
 type QueryReply = Extract<
   SolverMessage,
-  { kind: "page" | "shortlist" | "endgame" | "bingo-hunter" }
+  { kind: "page" | "move-coverage" | "shortlist" | "endgame" | "bingo-hunter" }
 >;
 export type RankEndgame = (
   searchId: number,
@@ -241,6 +242,7 @@ export function useSolver(positionKey: string, game: Game | undefined, prepareWo
       if (
         message.kind === "bingo-hunter" ||
         message.kind === "page" ||
+        message.kind === "move-coverage" ||
         message.kind === "shortlist" ||
         message.kind === "endgame"
       ) {
@@ -466,6 +468,7 @@ export function useSolver(positionKey: string, game: Game | undefined, prepareWo
     (
       request:
         | Omit<Extract<SolverRequest, { kind: "page" }>, "id">
+        | Omit<Extract<SolverRequest, { kind: "move-coverage" }>, "id">
         | Omit<Extract<SolverRequest, { kind: "shortlist" }>, "id">
         | Omit<Extract<SolverRequest, { kind: "endgame" }>, "id">
         | Omit<Extract<SolverRequest, { kind: "bingo-hunter" }>, "id">,
@@ -537,6 +540,10 @@ export function useSolver(positionKey: string, game: Game | undefined, prepareWo
     },
     [query],
   );
+  const moveCoverage = useCallback(async (searchId: number, squares: RequiredSquares) => {
+    const result = await query({ kind: "move-coverage", searchId, squares });
+    return result?.kind === "move-coverage" ? result.coverage : undefined;
+  }, [query]);
   const rankEndgame = useCallback<RankEndgame>(
     async (searchId, game, settings, signal) => {
       const { dictionaryId, board, rack, template } = game;
@@ -655,6 +662,7 @@ export function useSolver(positionKey: string, game: Game | undefined, prepareWo
       else replaceResults();
     },
     page,
+    moveCoverage,
     styleChoice(searchId: number, profile: PlayerProfile, bag: number, seed: number, sample: number, scorelessTurns?: number) {
       return styleChoices.get(styleChoiceKey(searchId, profile, bag, seed, sample, scorelessTurns));
     },

@@ -138,6 +138,12 @@ class SolverWorker {
       this.results.delete(request.searchId);
       return;
     }
+    if (request.kind === "move-coverage") {
+      const result = this.results.get(request.searchId);
+      const coverage = result && countMoveCoverage(result.moves, request.squares.size, request.squares);
+      queueMicrotask(() => this.onmessage?.({ data: { kind: request.kind, id: request.id, coverage } }));
+      return;
+    }
     if (request.kind === "page" || request.kind === "shortlist") {
       const result = this.results.get(request.searchId);
       const data =
@@ -8087,7 +8093,7 @@ test.each(["phone", "desktop"])("%s square selection filters moves without editi
   expect(document.querySelector(".board-entry .move-filter-square")).toBeNull();
 });
 
-test.each([390, 1200])("the Possible moves heatmap enables square filtering at %s px", async (width) => {
+test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves covering every marked square at %s px", async (width) => {
   const user = await start(width);
   await typeRack(user, "CATS");
   await user.keyboard("{Enter}");
@@ -8101,6 +8107,7 @@ test.each([390, 1200])("the Possible moves heatmap enables square filtering at %
   const dimmed = screen.getByRole("button", { name: /^A1:.*\b0 possible moves/ });
   const opacity = (square: HTMLElement) => Number(square.querySelector<HTMLElement>(".board-cell-overlay")?.style.getPropertyValue("--heat-opacity"));
   expect(opacity(center)).toBeGreaterThan(opacity(covered));
+  expect(center.querySelector(".board-cell-outline")).toBeNull();
   expect(dimmed.querySelector("[data-dimmed]")).toBeTruthy();
   expect(covered.querySelector("[data-dimmed]")).toBeNull();
 
@@ -8109,9 +8116,26 @@ test.each([390, 1200])("the Possible moves heatmap enables square filtering at %
   const matches = await screen.findAllByRole("button", { name: /^CAT, .*across/ });
   expect(matches.length).toBeLessThan(original.length);
   expect(screen.queryByRole("button", { name: /^CAT, .*down/ })).toBeNull();
+  await screen.findByRole("button", { name: /^H9:.*\b0 possible moves/ });
+  const singleMarkedCount = center.title;
+  expect(singleMarkedCount).toEqual(covered.title);
+  expect(center.querySelector(".board-cell-outline")?.getAttribute("data-edges")).toBe("top bottom");
+  const further = screen.getByRole("button", { name: /^K8:.*\b[1-9]\d* possible moves?/ });
+  await user.click(further);
+  await screen.findByRole("button", { name: /^G8:.*\b0 possible moves/ });
+  expect(parseInt(center.title)).toBeLessThan(parseInt(singleMarkedCount));
+  expect(center.querySelector(".board-cell-outline")?.getAttribute("data-edges")).toBe("top bottom left");
+  expect(further.querySelector(".board-cell-outline")?.getAttribute("data-edges")).toBe("top right bottom");
   await user.click(dimmed);
   expect(await screen.findByRole("heading", { name: "No matching words" })).toBeTruthy();
+  await screen.findByRole("button", { name: /^H8:.*\b0 possible moves/ });
+  expect(document.querySelector(".move-heatmap-board .board-cell-outline")).toBeNull();
   await user.click(dimmed);
+  await screen.findByRole("button", { name: /^H8:.*\b[1-9]\d* possible moves?/ });
+  await user.click(cell("Clear"));
+  expect(center.querySelector(".board-cell-outline")).toBeNull();
+  expect(await screen.findAllByRole("button", { name: /^CAT, / })).toHaveLength(original.length);
+  await user.click(covered);
   await user.click(cell("Done"));
   expect(document.querySelector(".move-heatmap-board")).toBeNull();
   expect(cell("I8: empty, required for move filter")).toBeTruthy();
@@ -8121,6 +8145,29 @@ test.each([390, 1200])("the Possible moves heatmap enables square filtering at %
   await user.click(cell("Close possible moves"));
   expect(document.querySelector(".move-heatmap-board")).toBeNull();
   expect((entry() as HTMLInputElement).disabled).toBe(false);
+});
+
+test("a heatmap response for an older selection cannot replace the current region", async () => {
+  const replies: (() => void)[] = [];
+  vi.stubGlobal("Worker", class extends SolverWorker {
+    postMessage(request: SolverRequest) {
+      if (request.kind === "move-coverage") replies.push(() => super.postMessage(request));
+      else super.postMessage(request);
+    }
+  });
+  const user = await start();
+  await typeRack(user, "CATS");
+  await user.keyboard("{Enter}");
+  await chooseMoveOption(user, "Heatmap");
+  await user.click(screen.getByRole("button", { name: /^I8:/ }));
+  await user.click(screen.getByRole("button", { name: /^H9:/ }));
+  expect(replies).toHaveLength(2);
+
+  await act(async () => replies[1]());
+  const center = await screen.findByRole("button", { name: /^H8:.*\b0 possible moves/ });
+  await act(async () => replies[0]());
+  expect(center.title).toBe("0 possible moves");
+  expect(document.querySelector(".move-heatmap-board .board-cell-outline")).toBeNull();
 });
 
 function finishFixture(out: "you" | "opponent") {

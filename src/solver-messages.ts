@@ -8,6 +8,7 @@ import type {
   MoveQuery,
   MoveResults,
   MoveStyle,
+  RequiredSquares,
   ShortlistOptions,
 } from "../shared/move-results";
 import type { ShortlistEntry } from "../shared/move-shortlist";
@@ -58,6 +59,7 @@ export type SolverRequest =
       searchId: number;
     })
   | { kind: "page"; id: number; searchId: number; query: MoveQuery }
+  | { kind: "move-coverage"; id: number; searchId: number; squares: RequiredSquares }
   | {
       kind: "shortlist";
       id: number;
@@ -103,5 +105,6 @@ export type SolverMessage =
   | { kind: "replay-style"; id: number; error: string }
   | (SolverUpdate & { id: number })
   | { kind: "page"; id: number; page?: MovePage }
+  | { kind: "move-coverage"; id: number; coverage?: Uint32Array }
   | { kind: "shortlist"; id: number; shortlist?: ShortlistEntry[] }
   | { kind: "endgame"; id: number; ranking?: EndgameRanking };

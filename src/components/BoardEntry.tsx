@@ -919,6 +919,12 @@ export function BoardInput({
         selectingSquares={!!toggleMark}
         cellOverlay={coverage && ((index) => {
           const count = coverage[index];
+          const outlineEdges = count ? [
+            (index < n || !coverage[index - n]) && "top",
+            ((index + 1) % n === 0 || !coverage[index + 1]) && "right",
+            (index + n >= coverage.length || !coverage[index + n]) && "bottom",
+            (index % n === 0 || !coverage[index - 1]) && "left",
+          ].filter(Boolean).join(" ") : undefined;
           return {
             style: {
               "--heat-opacity": count ? 0.22 + 0.60 * Math.sqrt(count / peakCoverage) : 0.72,
@@ -926,6 +932,7 @@ export function BoardInput({
             } as CSSProperties,
             label: `${count.toLocaleString()} ${count === 1 ? "possible move" : "possible moves"}`,
             dimmed: count === 0,
+            outlineEdges,
           };
         })}
         onSelect={toggleMark ?? select}

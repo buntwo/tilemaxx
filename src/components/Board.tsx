@@ -114,7 +114,7 @@ export default function Board({
   highlight?: number;
   cellOverlay?: (
     index: number,
-  ) => { style: CSSProperties; label: string; dimmed?: boolean } | undefined;
+  ) => { style: CSSProperties; label: string; dimmed?: boolean; outlineEdges?: string } | undefined;
   coordinateSelection?: CoordinateSelection;
   overlay?: ReactNode;
   wordScores?: (index: number) => ReturnType<typeof boardWordsAt>;
@@ -301,6 +301,9 @@ export default function Board({
             data-dimmed={overlay.dimmed || undefined}
             aria-hidden="true"
           />
+        )}
+        {overlay?.outlineEdges && (
+          <span className="board-cell-outline" data-edges={overlay.outlineEdges} aria-hidden="true" />
         )}
         {uncertain?.has(i) && (
           <span
