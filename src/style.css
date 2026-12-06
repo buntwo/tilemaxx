@@ -7297,9 +7297,10 @@ label + label {
 @container board-turn-strip (max-width: 390px) {
   .board-control-label { display: none; }
   .board-define-cancel-icon { display: block; }
+  .board-turn-button { width: var(--board-define-height); }
+  .board-panel :is(.board-define, .board-premiums) { width: var(--board-strip-control-height); }
   .board-turn-button,
   .board-panel :is(.board-define, .board-premiums) {
-    width: var(--board-define-height);
     min-width: 0;
     padding-inline: 0;
   }
@@ -7481,7 +7482,7 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
   position: relative;
   isolation: isolate;
 }
-.board-strip-actions :is(.board-define, .board-premiums, .board-turn-player) {
+.board-strip-actions .board-turn-player {
   --board-highlight-size: var(--board-define-height);
 }
 .board-strip-actions :is(.board-define, .board-premiums, .board-undo, .board-redo, .board-turn-player, .board-turn-menu-trigger, .board-fit)::after {
@@ -7507,6 +7508,9 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
   --board-highlight-color: var(--soft);
 }
 @media (hover: hover) {
+  .board-strip-actions :is(.board-define, .board-premiums):hover:not(:disabled) {
+    --board-highlight-color: color-mix(in srgb, var(--soft) 60%, transparent);
+  }
   .board-strip-actions .board-turn-menu-trigger:hover {
     background: transparent;
     --board-highlight-color: var(--soft);
