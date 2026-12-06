@@ -7529,8 +7529,9 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
 }
 .board-strip-actions .board-fit:focus-visible::after { outline-color: var(--surface); }
 @container board-turn-strip (width > 390px) {
-  .board-strip-actions :is(.board-premiums, .board-define:not(:has(.board-define-cancel-icon)))::after {
-    inset-inline: calc(8px + (15px - var(--board-highlight-size)) / 2) auto;
+  .board-strip-actions :is(.board-premiums, .board-define)::after {
+    inline-size: auto;
+    block-size: auto;
   }
 }
 @container board-turn-strip (max-width: 180px) {
