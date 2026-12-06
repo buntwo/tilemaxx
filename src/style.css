@@ -4966,48 +4966,60 @@ label + label {
 .square[data-entry-indicator] > :is(.premium-label, .center-star, .start-bonus) {
   visibility: hidden;
 }
-:is(.entry-arrow, .entry-blank) {
+:is(.entry-chevrons, .entry-blank) {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
+}
+.entry-blank {
   width: 82%;
   height: 82%;
   margin: auto;
-}
-.entry-arrow { color: #fff; }
-.square.occupied > .entry-arrow {
-  z-index: 0;
-  opacity: .35;
-}
-.square.occupied[data-entry-indicator] > .tile-face-content { z-index: 1; }
-.square.pending-blank > .entry-arrow {
-  inset: -2.5% auto auto -1%;
-  width: 36%;
-  height: 36%;
-  margin: 0;
-}
-.entry-arrow svg {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.entry-arrow-outline { color: #000; }
-.square.selected[data-entry-indicator="both"]:not(:focus-visible) {
-  outline: 1px solid var(--primary);
-  outline-offset: -1px;
-}
-.entry-blank {
   max-width: 22px;
   max-height: 22px;
   fill: #000;
   font-size: 22px;
   font-weight: 800;
 }
+.entry-chevrons {
+  --entry-chevron-reach: 58%;
+  color: #fff;
+  filter: drop-shadow(0 0 0.65px #101712) drop-shadow(0 0.55px 0.4px #101712);
+}
+.square.occupied > .entry-chevrons {
+  z-index: 0;
+  opacity: .35;
+}
+.square.occupied[data-entry-indicator] > .tile-face-content { z-index: 1; }
+.square.pending-blank > .entry-chevrons {
+  inset: -2.5% auto auto -1%;
+  width: 36%;
+  height: 36%;
+  margin: 0;
+}
+.entry-chevrons > svg {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  display: block;
+  width: 68%;
+  height: 68%;
+}
+/* The tip is at 15 of 24 SVG units along its direction of travel. */
+.entry-chevrons > .lucide-chevron-right {
+  left: calc(50% + var(--entry-chevron-reach));
+  transform: translate(-62.5%, -50%);
+}
+.entry-chevrons > .lucide-chevron-down {
+  top: calc(50% + var(--entry-chevron-reach));
+  transform: translate(-50%, -62.5%);
+}
+.square.selected[data-entry-indicator]:not(.occupied, .pending-blank, :focus-visible) {
+  outline: 1px solid var(--primary);
+  outline-offset: -1px !important;
+}
 @media (forced-colors: active) {
-  .entry-arrow { forced-color-adjust: none; }
+  .entry-chevrons { forced-color-adjust: none; }
   .entry-blank { fill: ButtonText; }
   .square.selected[data-entry-indicator]:not(:focus-visible) { outline: 2px solid Highlight; }
 }

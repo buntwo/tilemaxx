@@ -2718,9 +2718,9 @@ const selectedCell = () =>
     .querySelector(".board-entry .square.selected")
     ?.getAttribute("data-cell");
 function boardDirection() {
-  const arrow = document.querySelector(".board-entry .entry-arrow svg");
-  if (arrow?.classList.contains("lucide-arrow-right")) return "Across";
-  if (arrow?.classList.contains("lucide-arrow-down")) return "Down";
+  const entry = document.querySelector<HTMLElement>(".board-entry [data-entry-indicator]");
+  if (entry?.dataset.entryIndicator === "across") return "Across";
+  if (entry?.dataset.entryIndicator === "down") return "Down";
 }
 
 function opponentEntryWorker(
@@ -2759,9 +2759,14 @@ test("a phone tap chooses a path in Auto and keeps the opening in preview until 
   };
   await user.click(square(112));
   expect(square(112).dataset.entryIndicator).toBe("both");
+  expect(square(112).querySelectorAll(".entry-chevrons > svg")).toHaveLength(2);
   for (const direction of ["across", "down", "both"]) {
     tap(112);
     expect(square(112).dataset.entryIndicator).toBe(direction);
+    const right = square(112).querySelector(".entry-chevrons .lucide-chevron-right");
+    const down = square(112).querySelector(".entry-chevrons .lucide-chevron-down");
+    expect(right?.getAttribute("stroke-width")).toBe(direction === "down" ? undefined : "2.7");
+    expect(down?.getAttribute("stroke-width")).toBe(direction === "across" ? undefined : "2.7");
   }
   await user.keyboard("CAT{Enter}");
   await waitFor(() => expect(square(113).dataset.entryPreview).toBe("ghost"));
@@ -4275,14 +4280,14 @@ test("board and rack letter buttons share one opt-in setting", async () => {
   expect(screen.queryByRole("group", { name: "Assign blank letter" })).toBeNull();
 });
 
-test("board entry keeps the outlined arrow visible while entering a blank", async () => {
+test("board entry keeps the directional chevron visible while entering a blank", async () => {
   localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({ boardEntryIndicator: "chevrons" }));
   const user = await start();
   const square = cell("H8: DW, start");
   await user.click(square);
   expect(boardDirection()).toBe("Across");
-  expect(square.querySelector(".entry-arrow-outline.lucide-arrow-right")).toBeTruthy();
-  expect(square.querySelector(".entry-arrow > .lucide-arrow-right:not(.entry-arrow-outline)")).toBeTruthy();
+  expect(square.querySelector(".entry-chevrons > .lucide-chevron-right")).toBeTruthy();
+  expect(square.querySelector(".entry-chevrons > .lucide-chevron-down")).toBeNull();
   expect(square.classList.contains("tile-face")).toBe(false);
   await user.click(square);
   expect(boardDirection()).toBe("Down");
@@ -4290,10 +4295,10 @@ test("board entry keeps the outlined arrow visible while entering a blank", asyn
   expect(square.classList.contains("pending-blank")).toBe(true);
   expect(square.classList.contains("tile-face")).toBe(true);
   expect(square.querySelector(".entry-blank text")?.textContent).toBe("?");
-  expect(square.querySelector(".entry-arrow-outline.lucide-arrow-down")).toBeTruthy();
+  expect(square.querySelector(".entry-chevrons > .lucide-chevron-down")).toBeTruthy();
   await user.click(square);
   expect(square.querySelector(".entry-blank text")?.textContent).toBe("?");
-  expect(square.querySelector(".entry-arrow-outline.lucide-arrow-right")).toBeTruthy();
+  expect(square.querySelector(".entry-chevrons > .lucide-chevron-right")).toBeTruthy();
   await user.keyboard(" ");
   expect(square.querySelector(".entry-blank")).toBeNull();
   expect(square.classList.contains("tile-face")).toBe(false);
@@ -4304,7 +4309,7 @@ test("board entry keeps the outlined arrow visible while entering a blank", asyn
   await user.click(cell("H8: C blank, start"));
   expect(square.classList.contains("occupied")).toBe(true);
   expect(square.querySelector(".tile-letter")?.textContent).toBe("C");
-  expect(square.querySelector(".entry-arrow-outline")).toBeTruthy();
+  expect(square.querySelector(".entry-chevrons")).toBeTruthy();
 
   await user.click(cell("Settings"));
   const dialog = within(screen.getByRole("dialog", { name: "Settings" }));
@@ -4593,7 +4598,7 @@ test("focus moves between board, rack and moves without leaving an inactive curs
   expect(selectedCell()).toBe("114");
   await user.click(rackTile(1));
   expect(selectedCell()).toBeUndefined();
-  expect(document.querySelector(".entry-arrow")).toBeNull();
+  expect(document.querySelector(".entry-chevrons")).toBeNull();
   expect(rackTile(1).getAttribute("aria-pressed")).toBe("true");
   await user.keyboard("CAT");
   await user.click(cell("J8: empty"));

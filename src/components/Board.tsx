@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { ArrowDown, ArrowRight, Star } from "lucide-react";
+import { ChevronDown, ChevronRight, Star } from "lucide-react";
 import type { boardWordsAt } from "../../shared/game-scoring";
 import {
   type Board as BoardState,
@@ -36,23 +36,11 @@ const premiumNames: Record<Exclude<Premium, "">, string> = {
   QW: "quadruple word",
 };
 
-function EntryArrow({ direction }: { direction: "across" | "down" | "both" }) {
-  if (direction === "both") {
-    const shape = "M12 21V12h9M17 8l4 4-4 4M8 17l4 4 4-4";
-    return (
-      <span className="entry-arrow entry-arrow-both" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
-          <path className="entry-arrow-outline" d={shape} strokeWidth={5} />
-          <path d={shape} strokeWidth={2.5} />
-        </svg>
-      </span>
-    );
-  }
-  const Arrow = direction === "across" ? ArrowRight : ArrowDown;
+function EntryChevrons({ direction }: { direction: "across" | "down" | "both" }) {
   return (
-    <span className="entry-arrow" aria-hidden="true">
-      <Arrow className="entry-arrow-outline" strokeWidth={6} />
-      <Arrow strokeWidth={3} />
+    <span className="entry-chevrons" aria-hidden="true">
+      {direction !== "down" && <ChevronRight strokeWidth={2.7} />}
+      {direction !== "across" && <ChevronDown strokeWidth={2.7} />}
     </span>
   );
 }
@@ -342,7 +330,7 @@ export default function Board({
             </span>
           ))}
         {selected === i && entryDirection && (
-          <EntryArrow direction={entryDirection} />
+          <EntryChevrons direction={entryDirection} />
         )}
       </button>
     );
