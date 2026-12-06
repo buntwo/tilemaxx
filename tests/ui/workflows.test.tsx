@@ -2802,6 +2802,31 @@ test("arrow keys choose an Auto preview and Enter places the chosen path even wi
   expect(await screen.findByRole("button", { name: "Close possible moves" })).toBeTruthy();
 });
 
+test("phone Auto emphasizes the chosen path when both directions have invalid crossings", async () => {
+  const initial = { ...game(), revision: 1 };
+  initial.board.splice(112, 4, ..."TEAM");
+  remote.games[0] = recordBoardlessTurn(initial, "you", { kind: "pass" });
+  opponentEntryWorker();
+  const user = await start(390);
+  await screen.findByRole("button", { name: /^H8: T/ });
+  const square = (index: number) => document.querySelector<HTMLButtonElement>(`.board-entry [data-cell="${index}"]`)!;
+  await user.click(square(96));
+  await user.keyboard("CXT");
+  await waitFor(() => expect(square(111).dataset.entryPreview).toBe("invalid"));
+  expect(square(97).dataset.entryPreview).toBe("invalid");
+  expect(square(98).dataset.entryPreview).toBe("ghost");
+  expect(square(126).dataset.entryPreview).toBe("ghost");
+
+  touch(square(126), "pointerdown");
+  touch(square(126), "pointerup");
+  fireEvent.click(square(126));
+  expect(square(111).dataset.entryPreview).toBe("invalid");
+  expect(square(126).dataset.entryPreview).toBe("solid");
+  expect(square(97).dataset.entryPreview).toBe("ghost-invalid");
+  expect(square(98).dataset.entryPreview).toBe("ghost");
+  expect(current().board[96]).toBe("");
+});
+
 test("Auto waits for the current opponent spelling check and ignores earlier results", async () => {
   remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
   const replies: (() => void)[] = [];

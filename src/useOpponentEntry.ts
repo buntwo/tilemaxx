@@ -222,7 +222,7 @@ export function useOpponentEntry(
         ? selected && !selectedCell
           ? "ghost-invalid"
           : "invalid"
-        : selectedCell && !failed
+        : selectedCell
           ? "solid"
           : "ghost";
       marks.set(index, {
