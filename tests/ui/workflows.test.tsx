@@ -2856,12 +2856,13 @@ test("arrow keys choose an Auto preview and Enter places the chosen path even wi
   const square = (index: number) => document.querySelector<HTMLButtonElement>(`.board-entry [data-cell="${index}"]`)!;
   await user.click(square(96));
   await user.keyboard("CXT");
-  await waitFor(() => expect(square(111).dataset.entryPreview).toBe("invalid"));
-  expect(square(97).dataset.entryPreview).toBe("invalid");
+  await waitFor(() => expect(square(111).dataset.entryPreview).toBe("ghost-invalid"));
+  expect(square(97).dataset.entryPreview).toBe("ghost-invalid");
   expect(square(98).dataset.entryPreview).toBe("ghost");
   expect(square(126).dataset.entryPreview).toBe("ghost");
   await user.keyboard("{Backspace}{Backspace}AT");
-  await waitFor(() => expect(square(111).dataset.entryPreview).toBe("ghost-invalid"));
+  await waitFor(() => expect(square(98).dataset.entryPreview).toBe("solid"));
+  expect(square(111).dataset.entryPreview).toBe("ghost-invalid");
   expect(square(111).textContent).not.toContain("!");
   expect(square(111).getAttribute("aria-label")).toContain("invalid word ATEAM");
   expect(square(98).dataset.entryPreview).toBe("solid");
@@ -2889,7 +2890,7 @@ test("arrow keys choose an Auto preview and Enter places the chosen path even wi
   expect(await screen.findByRole("button", { name: "Close possible moves" })).toBeTruthy();
 });
 
-test("phone Auto emphasizes the chosen path when both directions have invalid crossings", async () => {
+test("phone Auto keeps both invalid paths translucent until one is chosen", async () => {
   const initial = { ...game(), revision: 1 };
   initial.board.splice(112, 4, ..."TEAM");
   remote.games[0] = recordBoardlessTurn(initial, "you", { kind: "pass" });
@@ -2899,8 +2900,8 @@ test("phone Auto emphasizes the chosen path when both directions have invalid cr
   const square = (index: number) => document.querySelector<HTMLButtonElement>(`.board-entry [data-cell="${index}"]`)!;
   await user.click(square(96));
   await user.keyboard("CXT");
-  await waitFor(() => expect(square(111).dataset.entryPreview).toBe("invalid"));
-  expect(square(97).dataset.entryPreview).toBe("invalid");
+  await waitFor(() => expect(square(111).dataset.entryPreview).toBe("ghost-invalid"));
+  expect(square(97).dataset.entryPreview).toBe("ghost-invalid");
   expect(square(98).dataset.entryPreview).toBe("ghost");
   expect(square(126).dataset.entryPreview).toBe("ghost");
 
@@ -2956,8 +2957,8 @@ test("Auto keeps existing preview colors while it checks the next letter", async
 
   await act(async () => replies.at(-1)!());
   expect(across.dataset.entryPreview).toBe("ghost");
-  expect(down.dataset.entryPreview).toBe("invalid");
-  expect(square(99).dataset.entryPreview).toBe("invalid");
+  expect(down.dataset.entryPreview).toBe("ghost-invalid");
+  expect(square(99).dataset.entryPreview).toBe("ghost-invalid");
 });
 
 test("Auto keeps a viable extension of preceding tiles pending until Enter", async () => {
@@ -2975,7 +2976,7 @@ test("Auto keeps a viable extension of preceding tiles pending until Enter", asy
   expect(current().board[115]).toBe("");
   await user.keyboard("{Enter}");
   const invalid = await screen.findByRole("button", { name: /K8: E.*invalid word CATE/ });
-  expect(invalid.dataset.entryPreview).toBe("invalid");
+  expect(invalid.dataset.entryPreview).toBe("ghost-invalid");
   expect(current().board[115]).toBe("");
 
   await user.keyboard("R");
@@ -3049,7 +3050,7 @@ test("Auto flags an invalid extension into a played tile ahead even when it has 
   await user.click(cell("L8: DL"));
   await user.keyboard("C");
   const invalid = await screen.findByRole("button", { name: /L8: C.*invalid word CA/ });
-  expect(invalid.dataset.entryPreview).toBe("invalid");
+  expect(invalid.dataset.entryPreview).toBe("ghost-invalid");
   expect(current().board[116]).toBe("");
   await user.keyboard("T");
   const valid = await screen.findByRole("button", { name: "N8: T, across preview" });
@@ -3070,13 +3071,13 @@ test("Auto checks a new word before Enter and leaves a viable prefix pending whi
   await waitFor(() => expect(screen.queryByText("H8 · Checking word list…")).toBeNull());
   expect(square(113).dataset.entryPreview).toBe("ghost");
   await user.keyboard("{Enter}");
-  expect(square(113).dataset.entryPreview).toBe("invalid");
-  expect(square(127).dataset.entryPreview).toBe("invalid");
+  expect(square(113).dataset.entryPreview).toBe("ghost-invalid");
+  expect(square(127).dataset.entryPreview).toBe("ghost-invalid");
   await user.keyboard("T");
   await waitFor(() => expect(square(113).dataset.entryPreview).toBe("ghost"));
   await user.keyboard("X");
-  await waitFor(() => expect(square(115).dataset.entryPreview).toBe("invalid"));
-  expect(square(157).dataset.entryPreview).toBe("invalid");
+  await waitFor(() => expect(square(115).dataset.entryPreview).toBe("ghost-invalid"));
+  expect(square(157).dataset.entryPreview).toBe("ghost-invalid");
   expect(square(115).getAttribute("aria-label")).toContain("invalid word CATX");
   expect(current().board.every(tile => !tile)).toBe(true);
 });

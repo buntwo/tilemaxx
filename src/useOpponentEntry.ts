@@ -231,9 +231,9 @@ export function useOpponentEntry(
         ? previousTile.invalidWords
         : [...new Set([...(previous?.invalidWords ?? []), ...errors])];
       const tone = invalidWords.length
-        ? previewPath && !selectedCell
-          ? "ghost-invalid"
-          : "invalid"
+        ? selectedCell
+          ? "invalid"
+          : "ghost-invalid"
         : selectedCell
           ? "solid"
           : "ghost";
