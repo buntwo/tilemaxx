@@ -49,15 +49,20 @@ function formatMoveCount(count: number, complete = true) {
   return `${count.toLocaleString()} ${complete ? noun : `recorded ${noun}`}`;
 }
 
-function lastMoveSortTime(game: GameSummary) {
-  const time = Date.parse(game.lastMoveAt ?? "");
+function gameActivityAt(game: GameSummary) {
+  if (game.archived) return;
+  const unplayed = game.unplayed ?? game.completedMoves === 0;
+  return game.lastMoveAt ?? (unplayed ? game.startedAt : undefined);
+}
+
+function activitySortTime(game: GameSummary) {
+  const time = Date.parse(gameActivityAt(game) ?? "");
   return Number.isFinite(time) ? time : Number.MIN_SAFE_INTEGER;
 }
 
 function GameListValues({ game, now }: { game: GameSummary; now: number }) {
   const moves = describeGameMoves(game);
-  const unplayed = game.unplayed ?? game.completedMoves === 0;
-  const at = game.archived ? undefined : game.lastMoveAt ?? (unplayed ? game.startedAt : undefined);
+  const at = gameActivityAt(game);
   const totalMinutes = at ? Math.floor((now - Date.parse(at)) / 60_000) : NaN;
   const totalHours = Math.floor(totalMinutes / 60);
   const days = Math.floor(totalHours / 24);
@@ -68,8 +73,8 @@ function GameListValues({ game, now }: { game: GameSummary; now: number }) {
     : totalHours < 1 ? `${totalMinutes}m ago`
     : days < 1 ? `${totalHours}h${minutes ? ` ${minutes}m` : ""} ago`
     : `${days}d${hours ? ` ${hours}h` : ""} ago`;
-  const ageColor = days < 1 ? "blue"
-    : days < 3 ? "green"
+  const ageColor = days < 1 ? "green"
+    : days < 3 ? "blue"
     : days < 7 ? "yellow"
     : "red";
   if (!moves && !elapsed && !game.score) return null;
@@ -154,7 +159,7 @@ export default function GameList({
   if (sort !== "order") {
     results.sort(({ game: a }, { game: b }) => {
       if (sort === "turn") return Number(b.turnStatus === "you") - Number(a.turnStatus === "you");
-      if (sort === "last-move") return lastMoveSortTime(b) - lastMoveSortTime(a);
+      if (sort === "last-move") return activitySortTime(b) - activitySortTime(a);
       const date = (game: GameSummary) => (archived ? game.endedOn ?? game.startedOn : game.startedOn) ?? "";
       const byDate = date(b).localeCompare(date(a));
       const byTime = (b.archiveSortTime ?? Number.MIN_SAFE_INTEGER) -
@@ -238,7 +243,7 @@ export default function GameList({
                 value={sort}
                 onChange={(event) => onSort(event.currentTarget.value as GameListSort)}
               >
-                {!archived && <option value="last-move">Last move (newest first)</option>}
+                {!archived && <option value="last-move">Activity (newest first)</option>}
                 {!archived && <option value="order">Game order</option>}
                 <option value="date">{archived ? "Date (newest first)" : "Start date (newest first)"}</option>
                 <option value="opponent">{hasSoloGames ? "Name" : "Opponent"} (A–Z)</option>

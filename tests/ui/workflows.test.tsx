@@ -6262,22 +6262,22 @@ test("only Active games show colored elapsed time badges alongside the score and
   const now = Date.now();
   const timestamp = (hoursAgo: number) => new Date(now - hoursAgo * 3_600_000).toISOString();
   const cases = [
-    { name: "Just played", at: timestamp(0), text: "<1m ago", color: "blue" },
-    { name: "Recent play", at: timestamp(0.5), startedAt: timestamp(55), text: "30m ago", color: "blue" },
-    { name: "Almost an hour", at: timestamp(59 / 60), text: "59m ago", color: "blue" },
-    { name: "One hour", at: timestamp(1), text: "1h ago", color: "blue" },
-    { name: "Over an hour", at: timestamp(74 / 60), text: "1h 14m ago", color: "blue" },
-    { name: "Almost a day", at: timestamp(1439 / 60), text: "23h 59m ago", color: "blue" },
-    { name: "One day", at: timestamp(24), text: "1d ago", color: "green" },
-    { name: "Almost three days", at: timestamp(71.5), text: "2d 23h ago", color: "green" },
+    { name: "Just played", at: timestamp(0), text: "<1m ago", color: "green" },
+    { name: "Recent play", at: timestamp(0.5), startedAt: timestamp(55), text: "30m ago", color: "green" },
+    { name: "Almost an hour", at: timestamp(59 / 60), text: "59m ago", color: "green" },
+    { name: "One hour", at: timestamp(1), text: "1h ago", color: "green" },
+    { name: "Over an hour", at: timestamp(74 / 60), text: "1h 14m ago", color: "green" },
+    { name: "Almost a day", at: timestamp(1439 / 60), text: "23h 59m ago", color: "green" },
+    { name: "One day", at: timestamp(24), text: "1d ago", color: "blue" },
+    { name: "Almost three days", at: timestamp(71.5), text: "2d 23h ago", color: "blue" },
     { name: "Three days", at: timestamp(72), text: "3d ago", color: "yellow" },
     { name: "Almost a week", at: timestamp(167.5), text: "6d 23h ago", color: "yellow" },
     { name: "One week", at: timestamp(168), text: "7d ago", color: "red" },
     { name: "Date only", at: "2026-06-05", startedAt: timestamp(55), text: null },
-    { name: "Ready to play", startedAt: timestamp(24 + 29 / 60), text: "1d ago", color: "green" },
-    { name: "Unscored start", startedAt: timestamp(2.5), untracked: true, text: "2h 30m ago", color: "blue" },
+    { name: "Ready to play", startedAt: timestamp(24 + 29 / 60), text: "1d ago", color: "blue" },
+    { name: "Unscored start", startedAt: timestamp(2.5), untracked: true, text: "2h 30m ago", color: "green" },
     { name: "Empty history", text: null },
-    { name: "Partial history", at: timestamp(7.5), text: "7h 30m ago", color: "blue", partial: true },
+    { name: "Partial history", at: timestamp(7.5), text: "7h 30m ago", color: "green", partial: true },
   ];
   for (const { name, at, startedAt, untracked, partial } of cases) {
     const initial = { ...game(), id: name, name, startedAt, updatedAt: timestamp(0), trackScores: !untracked };
@@ -6312,30 +6312,33 @@ test("only Active games show colored elapsed time badges alongside the score and
   const row = archived.getByRole("button", { name: /^Archived with a timestamp/ });
   expect(row.querySelector(".game-list-move")?.textContent).toBe("1 move");
   expect(row.querySelector(".game-list-move-age")).toBeNull();
-  expect(archived.queryByRole("option", { name: "Last move (newest first)" })).toBeNull();
+  expect(archived.queryByRole("option", { name: "Activity (newest first)" })).toBeNull();
 });
 
-test("Active games defaults to newest moves and restores an explicit Game order on Back", async () => {
+test("Active games sorts by the last move or creation time and restores Game order on Back", async () => {
   const now = Date.now();
   const ago = (hours: number) => new Date(now - hours * 3_600_000).toISOString();
-  for (const [index, { name, at }] of [
+  for (const [index, { name, at, startedAt }] of [
+    { name: "New game", startedAt: ago(0.25) },
     { name: "Oldest move", at: ago(180) },
-    { name: "Date only", at: "2026-06-05" },
+    { name: "Date only", at: "2026-06-05", startedAt: ago(0.1) },
+    { name: "Earlier addition", startedAt: ago(6) },
     { name: "Earlier move", at: ago(5.75) },
-    { name: "Newest move", at: ago(5.25) },
+    { name: "Newest move", at: ago(5.25), startedAt: ago(200) },
   ].entries()) {
-    const played = recordBoardlessTurn({ ...game(), id: `move-sort-${index}`, name }, "you", { kind: "pass" });
-    remote.games.push({ ...played, trackedMoves: played.trackedMoves?.map((move) => ({ ...move, at })) });
+    const initial = { ...game(), id: `move-sort-${index}`, name, startedAt };
+    const played = at ? recordBoardlessTurn(initial, "you", { kind: "pass" }) : initial;
+    remote.games.push({ ...played, trackedMoves: played.trackedMoves?.map((move) => ({ ...move, at: at ?? move.at })) });
   }
   const user = await start();
   await user.click(navLink("Active games list"));
   const list = () => within(screen.getByRole("region", { name: "Active games" }));
   const sort = () => list().getByRole("combobox", { name: "Sort by" });
   const names = () => list().getAllByRole("listitem").map((row) => row.querySelector("strong")?.textContent);
-  const byLastMove = ["Newest move", "Earlier move", "Oldest move", "Date only", "First game"];
-  const byGameOrder = ["Newest move", "Earlier move", "Date only", "Oldest move", "First game"];
+  const byActivity = ["New game", "Newest move", "Earlier move", "Earlier addition", "Oldest move", "Date only", "First game"];
+  const byGameOrder = ["Newest move", "Earlier move", "Earlier addition", "Date only", "Oldest move", "New game", "First game"];
   expect(sort()).toHaveProperty("value", "last-move");
-  expect(names()).toEqual(byLastMove);
+  expect(names()).toEqual(byActivity);
   expect(new URLSearchParams(location.search).has("sort")).toBe(false);
 
   await user.selectOptions(sort(), "Game order");
@@ -6349,8 +6352,8 @@ test("Active games defaults to newest moves and restores an explicit Game order 
   expect(sort()).toHaveProperty("value", "order");
   expect(names()).toEqual(byGameOrder);
 
-  await user.selectOptions(sort(), "Last move (newest first)");
-  expect(names()).toEqual(byLastMove);
+  await user.selectOptions(sort(), "Activity (newest first)");
+  expect(names()).toEqual(byActivity);
   expect(new URLSearchParams(location.search).has("sort")).toBe(false);
 });
 
