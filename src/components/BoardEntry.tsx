@@ -185,11 +185,13 @@ export default function BoardEntry({
     return history.current.apply(game, board, "enter");
   }
 
-  function submitOpponentEntry() {
+  function submitOpponentEntry(direct = false) {
     if (onSolve) return onSolve();
     const next = commitOpponentEntry(true);
-    if (!next) return false;
-    onChange(recordOpponentPlay(next));
+    if (next === false || (!next && !direct)) return false;
+    const recorded = recordOpponentPlay(next ?? game);
+    if (recorded === game) return false;
+    onChange(recorded);
     return true;
   }
 
@@ -388,7 +390,7 @@ export function BoardInput({
   onSelect?: () => void;
   onSolve?: () => void;
   opponentDictionary?: string;
-  onSubmitOpponentEntry?: () => boolean;
+  onSubmitOpponentEntry?: (direct?: boolean) => boolean;
   onBreak?: () => void;
   onCursorChange?: (index: number | null) => void;
   directionForSquare?: (index: number) => Direction;
@@ -427,6 +429,7 @@ export function BoardInput({
   const input = useRef<HTMLInputElement>(null);
   const focusing = useRef(false);
   const shiftHeld = useRef(false);
+  const directOpponentBoard = useRef<BoardState>(undefined);
   const opponent = useOpponentEntry(board, template, opponentDictionary, skipPlayedTiles);
   const [queuedOpponentEntry, setQueuedOpponentEntry] = useState<typeof opponent.active>();
   useEffect(() => {
@@ -558,7 +561,7 @@ export function BoardInput({
 
   useImperativeHandle(ref, () => ({
     commitOpponentEntry(waitForWordList) {
-      if (waitForWordList && opponent.checking && opponent.active && !opponent.active.direction) {
+      if (waitForWordList && opponent.checking && opponent.active) {
         setQueuedOpponentEntry(opponent.active);
         return false;
       }
@@ -704,14 +707,14 @@ export function BoardInput({
     setCoordinateQuery(null);
     const candidate = !locating && opponent.marks.get(i);
     if (opponent.active && candidate && i !== opponent.active.anchor && candidate.directions.length === 1) {
-      opponent.choose(candidate.directions[0]);
+      chooseOpponentDirection(candidate.directions[0]);
     } else if (opponentDictionary && !board[i]) {
       if (locating || i !== opponent.active?.anchor) {
-        opponent.begin(i);
+        opponent.begin(i, !locating && selectionBeforeTap !== null ? opponent.active?.direction : undefined);
         setPendingBlank(false);
       } else if (!opponent.active.letters.length && i === selectionBeforeTap) {
         const direction = opponent.active.direction;
-        opponent.choose(!direction ? "across" : direction === "across" ? "down" : undefined);
+        chooseOpponentDirection(!direction ? "across" : direction === "across" ? "down" : undefined);
       }
       setSelected(i);
       setAtEnd(false);
@@ -728,10 +731,24 @@ export function BoardInput({
     // Synchronous focus within the tap is needed to open the iPhone keyboard.
     focus();
   }
+  function chooseOpponentDirection(next?: Direction) {
+    if (!opponent.active) return;
+    if (next) setDirection(next);
+    if (next && opponent.active.letters.length) {
+      resetHistory();
+      const text = opponent.active.letters.map(letter =>
+        letter !== letter.toUpperCase() ? ` ${letter}` : letter,
+      ).join("");
+      enterDirect(text, false, next, true);
+      if (pendingBlank) setPendingBlank(true);
+    } else {
+      opponent.choose(next);
+    }
+  }
   function toggleDirection() {
     resetHistory();
     if (opponent.active) {
-      opponent.choose((opponent.active.direction ?? opponent.selected?.direction) === "across" ? "down" : "across");
+      chooseOpponentDirection((opponent.active.direction ?? opponent.selected?.direction) === "across" ? "down" : "across");
       return;
     }
     setDirection((d) => (d === "across" ? "down" : "across"));
@@ -748,14 +765,17 @@ export function BoardInput({
     const next = neighbor(selected, dr, dc);
     if (next !== null) {
       setSelected(next);
-      if (opponent.active) opponent.begin(next);
+      if (opponent.active) opponent.begin(next, opponent.active.direction);
       setPendingBlank(false);
       setAtEnd(false);
     }
   }
-  function save(next: string[], kind: EditKind) {
-    if (!readOnly && next.some((letter, i) => letter !== board[i]))
-      onChange(next, kind, direction);
+  function save(next: string[], kind: EditKind, nextDirection = direction) {
+    if (!readOnly && next.some((letter, i) => letter !== board[i])) {
+      if (directOpponentBoard.current === board || (kind === "enter" && opponent.active))
+        directOpponentBoard.current = next;
+      onChange(next, kind, nextDirection);
+    }
   }
   function erase(backspace = false) {
     coordinatePrefix.current = null;
@@ -764,10 +784,11 @@ export function BoardInput({
       setPendingBlank(false);
       return;
     }
-    if (opponent.active) {
+    if (opponent.active && !opponent.active.direction) {
       opponent.erase();
       return;
     }
+    opponent.clear();
     let i = selected;
     if (backspace && !tile) {
       const from = skippedSteps.current.get(i);
@@ -790,33 +811,39 @@ export function BoardInput({
   }
   function enter(text: string, assignBlank = pendingBlank) {
     if (selected === null) return;
-    if (opponent.active) {
+    if (opponent.active && !opponent.active.direction) {
       setPendingBlank(opponent.type(text, assignBlank));
       return;
     }
+    enterDirect(text, assignBlank, opponent.active?.direction ?? direction);
+  }
+  function enterDirect(text: string, assignBlank: boolean, entryDirection: Direction, fromPreview = false) {
+    if (selected === null) return;
     let i = selected,
       blank = assignBlank,
       end = atEnd;
     const nextBoard = [...board];
-    const dr = direction === "down" ? 1 : 0;
-    const dc = direction === "across" ? 1 : 0;
+    const dr = entryDirection === "down" ? 1 : 0;
+    const dc = entryDirection === "across" ? 1 : 0;
+    let advanced = false;
     for (const char of text.normalize("NFC")) {
       if (char === " ") {
         if (!end) blank = !blank;
         continue;
       }
       if (end) continue;
-      const existing = ownPlay?.base[i];
+      const existing = ownPlay?.base[i] ?? (fromPreview ? board[i] : undefined);
       if (char !== ".") {
         const letter = tileInputLetter(char, template.rules);
         if (!letter || letter === "?") continue;
-        if (existing && existing.toUpperCase() !== letter) continue;
+        if (ownPlay && existing && existing.toUpperCase() !== letter) continue;
         if (!existing) {
           const placed = blank ? letter.toLowerCase() : letter;
           if (!boardTile(placed, template.rules)) continue;
           nextBoard[i] = placed;
         }
       }
+      advanced = true;
       blank = false;
       const adjacent = neighbor(i, dr, dc);
       let next = adjacent;
@@ -830,7 +857,8 @@ export function BoardInput({
         i = next;
       }
     }
-    save(nextBoard, "enter");
+    if (advanced && opponent.active) opponent.clear();
+    save(nextBoard, "enter", entryDirection);
     setSelected(i);
     setPendingBlank(blank);
     setAtEnd(end);
@@ -934,7 +962,7 @@ export function BoardInput({
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"
-        enterKeyHint={ownPlay || opponentDictionary ? "done" : onSolve ? "search" : undefined}
+        enterKeyHint={ownPlay || opponentDictionary || directOpponentBoard.current === board ? "done" : onSolve ? "search" : undefined}
         spellCheck={false}
         onFocus={() => {
           setFocused(true);
@@ -998,7 +1026,7 @@ export function BoardInput({
           coordinatePrefix.current = null;
           switch (e.key) {
             case "ArrowRight":
-              if (opponent.active) opponent.choose("across");
+              if (opponent.active) chooseOpponentDirection("across");
               else if (direction === "down") {
                 resetHistory();
                 setDirection("across");
@@ -1006,7 +1034,7 @@ export function BoardInput({
               } else move(0, 1);
               break;
             case "ArrowDown":
-              if (opponent.active) opponent.choose("down");
+              if (opponent.active) chooseOpponentDirection("down");
               else if (direction === "across") {
                 resetHistory();
                 setDirection("down");
@@ -1033,6 +1061,11 @@ export function BoardInput({
                 if (ownPlay) ownPlay.confirm();
                 else if (opponent.active?.letters.length) {
                   if (onSubmitOpponentEntry?.()) input.current?.blur();
+                } else if (directOpponentBoard.current === board) {
+                  if (onSubmitOpponentEntry?.(true)) {
+                    directOpponentBoard.current = undefined;
+                    input.current?.blur();
+                  }
                 } else if (onSolve) {
                   e.currentTarget.blur();
                   onSolve();

@@ -63,11 +63,13 @@ export function projectOpponentEntry(
       .map(({ word }) => ({ index, word })),
   );
   const placement = issue ? null : scorePlacement(base, board, template, direction);
-  const extension = placement?.words.find((word) =>
-    word.direction === direction && word.touchesExisting,
-  );
+  const mainWord = tiles.length
+    ? boardWordsThrough(board, size, tiles[0].index).find((word) => word.direction === direction)
+    : undefined;
+  const extension = mainWord?.cells.some((cell) => base[cell]) ? mainWord : undefined;
   return {
-    direction, board, tiles, crossings, extension, issue, placement,
+    direction, board, tiles, crossings, mainWord, extension, issue, placement,
+    canExtend: index < end && tiles.length < rackSize,
   };
 }
 

@@ -68,12 +68,23 @@ export function useOpponentEntry(
       ...new Set(
         paths.flatMap((path) => [
           ...path.crossings.map(({ word }) => word),
-          ...(path.placement?.words.map(({ word }) => word) ?? []),
+          ...(path.mainWord ? [path.mainWord.word] : []),
         ]),
       ),
     ].sort(),
   );
-  const key = JSON.stringify([source, rules, wordsKey]);
+  const prefixesKey = JSON.stringify(
+    [
+      ...new Set(
+        paths.flatMap((path) =>
+          path.mainWord && !path.extension && path.canExtend
+            ? [path.mainWord.word]
+            : [],
+        ),
+      ),
+    ].sort(),
+  );
+  const key = JSON.stringify([source, rules, wordsKey, prefixesKey]);
   const reply = check?.key === key ? check.reply : undefined;
   const checking = wordsKey !== "[]" && !reply;
 
@@ -128,6 +139,7 @@ export function useOpponentEntry(
         source,
         rules,
         words: JSON.parse(wordsKey),
+        prefixes: JSON.parse(prefixesKey),
       } satisfies WordListBatchRequest);
     } catch {
       fail();
@@ -135,44 +147,39 @@ export function useOpponentEntry(
     return () => {
       requestId.current++;
     };
-  }, [key, rules, source, wordsKey]);
+  }, [key, prefixesKey, rules, source, wordsKey]);
 
   const unavailable = !!reply && "error" in reply;
   const missing = new Set(
     reply && "missing" in reply ? reply.missing : undefined,
   );
+  const continuations = new Set(
+    reply && "prefixes" in reply ? reply.prefixes : undefined,
+  );
   const evaluated = paths.map((path) => {
     const invalidCrossings = path.crossings.filter(({ word }) =>
       missing.has(word),
     );
-    const invalidExtension =
-      path.extension && missing.has(path.extension.word)
-        ? path.extension
+    const invalidMain =
+      path.mainWord &&
+      missing.has(path.mainWord.word) &&
+      (path.extension || attempted || !continuations.has(path.mainWord.word))
+        ? path.mainWord
         : undefined;
-    const invalidWords = [
-      ...new Set(
-        path.placement?.words
-          .map(({ word }) => word)
-          .filter((word) => missing.has(word)),
-      ),
-    ];
     const blocked =
-      !!path.issue || invalidCrossings.length > 0 || !!invalidExtension;
+      !!path.issue || invalidCrossings.length > 0 || !!invalidMain;
     return {
       ...path,
       invalidCrossings,
-      invalidExtension,
-      invalidWords,
+      invalidMain,
+      mainMissing: path.mainWord && missing.has(path.mainWord.word),
       blocked,
     };
   });
   const possible = evaluated.filter((path) => !path.blocked);
   const failed = evaluated.length > 0 && !possible.length;
-  const legal = possible.filter(
-    (path) => path.placement && !path.invalidWords.length,
-  );
-  const manual = evaluated.find((path) => path.direction === active?.direction);
-  const selected = manual ?? (possible.length === 1 ? possible[0] : undefined);
+  const legal = possible.filter((path) => path.placement && !path.mainMissing);
+  const selected = possible.length === 1 ? possible[0] : undefined;
   const single =
     legal.length > 0 &&
     legal.every(
@@ -180,13 +187,8 @@ export function useOpponentEntry(
         path.tiles.length === 1 &&
         path.tiles[0].index === legal[0].tiles[0].index,
     );
-  // A chosen path can be recorded even if the word list rejects it.
-  // Auto still needs a single unambiguous legal placement.
-  const target = manual?.tiles.length
-    ? manual
-    : !manual && !checking && (legal.length === 1 || single)
-      ? legal[0]
-      : undefined;
+  const target =
+    !checking && (legal.length === 1 || single) ? legal[0] : undefined;
   const visible = selected ? [selected] : failed ? evaluated : possible;
   const marks = new Map<number, OpponentEntryTile>();
   for (const path of visible) {
@@ -195,8 +197,12 @@ export function useOpponentEntry(
       const errors = path.invalidCrossings
         .filter((tile) => tile.index === index)
         .map(({ word }) => word);
-      if (path.invalidExtension?.cells.includes(index))
-        errors.push(path.invalidExtension.word);
+      // Specific crossings locate the error more precisely than a whole word.
+      if (
+        !path.invalidCrossings.length &&
+        path.invalidMain?.cells.includes(index)
+      )
+        errors.push(path.invalidMain.word);
       const invalidWords = [
         ...new Set([...(previous?.invalidWords ?? []), ...errors]),
       ];
@@ -216,41 +222,40 @@ export function useOpponentEntry(
       });
     }
   }
-  const blocked = (manual ? [manual] : failed ? evaluated : []).filter(
-    (path) => path.blocked,
-  );
+  const blocked = failed ? evaluated : [];
   const crossings = blocked.flatMap((path) =>
     path.invalidCrossings.map(({ word }) => word),
   );
-  const extensions = blocked.flatMap((path) =>
-    path.invalidExtension ? [path.invalidExtension.word] : [],
+  const mainWords = blocked.flatMap((path) =>
+    path.invalidMain ? [path.invalidMain.word] : [],
   );
-  const invalid = [...new Set([...crossings, ...extensions])];
-  const issueLabel = extensions.length
-    ? crossings.some((word) => !extensions.includes(word))
+  const invalid = [...new Set([...crossings, ...mainWords])];
+  const issueLabel = mainWords.length
+    ? blocked.some((path) => path.invalidMain && !path.extension) ||
+      crossings.some((word) => !mainWords.includes(word))
       ? "word"
       : "extension"
     : "crossing";
   const issue = invalid.length
     ? `Invalid ${issueLabel}${invalid.length > 1 ? "s" : ""} ${invalid.join(" · ")}`
     : blocked.find((path) => path.issue)?.issue;
-  const invalidWords = [
-    ...new Set(
-      (manual ? [manual] : evaluated).flatMap((path) => path.invalidWords),
-    ),
-  ];
   const selectionError =
-    attempted && !checking && !target && !issue && (manual || !legal.length)
-      ? invalidWords.length
-        ? `Not in word list ${invalidWords.join(" · ")}`
-        : "Place one connected word"
+    attempted && !checking && !target && !issue && !legal.length
+      ? "Place one connected word"
       : undefined;
 
-  function begin(anchor: number) {
+  function begin(anchor: number, direction?: Direction) {
     setAttempted(false);
     setDraft(
       source && !board[anchor]
-        ? { base: board, rules, dictionary: source, anchor, letters: [] }
+        ? {
+            base: board,
+            rules,
+            dictionary: source,
+            anchor,
+            letters: [],
+            direction,
+          }
         : undefined,
     );
   }

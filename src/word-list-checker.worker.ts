@@ -12,13 +12,16 @@ export type WordListCheckReply = { id: number } & (
   | { found: boolean }
   | { error: string }
 );
-export type WordListBatchRequest = Omit<WordListCheckRequest, "word"> & { words: string[] };
+export type WordListBatchRequest = Omit<WordListCheckRequest, "word"> & {
+  words: string[];
+  prefixes: string[];
+};
 export type WordListBatchReply = { id: number } & (
-  | { missing: string[] }
+  | { missing: string[]; prefixes: string[] }
   | { error: string }
 );
 
-let words: Promise<Set<string>> | undefined;
+let words: Promise<{ list: string[]; lookup: Set<string> }> | undefined;
 
 async function readWords(source: WordListSource, rules?: string) {
   if (typeof source !== "string" && source.size > 12_000_000)
@@ -27,10 +30,22 @@ async function readWords(source: WordListSource, rules?: string) {
     typeof source === "string"
       ? await dictionaryText(source)
       : await source.text();
-  const list = new Set(parseWords(text, rules));
-  if (!list.size)
+  const list = parseWords(text, rules);
+  if (!list.length)
     throw new Error("This file contains no valid word list entries.");
-  return list;
+  return { list, lookup: new Set(list) };
+}
+
+function hasContinuation(list: readonly string[], prefix: string) {
+  // parseWords sorts the list. Find the first entry strictly after the prefix.
+  let left = 0;
+  let right = list.length;
+  while (left < right) {
+    const middle = Math.floor((left + right) / 2);
+    if (list[middle] <= prefix) left = middle + 1;
+    else right = middle;
+  }
+  return list[left]?.startsWith(prefix) ?? false;
 }
 
 // Each worker serves one list and parses it only once.
@@ -41,10 +56,14 @@ self.onmessage = async ({
   const pending = (words ??= readWords(source, rules));
   let reply: WordListCheckReply | WordListBatchReply;
   try {
-    const list = await pending;
+    const { list, lookup } = await pending;
     reply = "words" in data
-      ? { id, missing: data.words.filter((word) => !list.has(word)) }
-      : { id, found: list.has(data.word) };
+      ? {
+          id,
+          missing: data.words.filter((word) => !lookup.has(word)),
+          prefixes: data.prefixes.filter((prefix) => hasContinuation(list, prefix)),
+        }
+      : { id, found: lookup.has(data.word) };
   } catch (error) {
     if (words === pending) words = undefined;
     reply = { id, error: (error as Error).message };

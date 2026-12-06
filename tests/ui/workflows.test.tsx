@@ -2672,7 +2672,13 @@ function opponentEntryWorker(defer?: (reply: () => void) => void) {
     postMessage(request: SolverRequest | WordListBatchRequest) {
       if (!("words" in request)) return super.postMessage(request);
       const respond = () => this.onmessage?.({
-        data: { id: request.id, missing: request.words.filter(word => !words.has(word)) },
+        data: {
+          id: request.id,
+          missing: request.words.filter(word => !words.has(word)),
+          prefixes: request.prefixes.filter(prefix =>
+            [...words].some(word => word.length > prefix.length && word.startsWith(prefix)),
+          ),
+        },
       });
       if (defer && request.words.length) defer(respond);
       else queueMicrotask(respond);
@@ -2705,7 +2711,9 @@ test("an ambiguous opponent opening stays a preview until a phone tap chooses a 
   tap(127);
   expect(document.activeElement).toBe(entry());
   expect(square(113).dataset.entryPreview).toBeUndefined();
-  expect(square(127).dataset.entryPreview).toBe("solid");
+  expect(square(127).dataset.entryPreview).toBeUndefined();
+  expect([112, 127, 142].map(index => current().board[index])).toEqual([..."CAT"]);
+  expect(current().trackedMoves ?? []).toHaveLength(0);
   await user.keyboard("{Enter}");
   expect([112, 127, 142].map(index => current().board[index])).toEqual([..."CAT"]);
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "CAT", score: 10 });
@@ -2713,7 +2721,7 @@ test("an ambiguous opponent opening stays a preview until a phone tap chooses a 
   expect(current().board.every(tile => !tile)).toBe(true);
 });
 
-test("Enter records the arrow-selected opponent path even when it makes an invalid cross", async () => {
+test("switching from Auto to Down lands the typed tiles even when they make an invalid cross", async () => {
   const initial = { ...game(), rack: "ART", revision: 1 };
   initial.board.splice(112, 4, ..."TEAM");
   remote.games[0] = recordBoardlessTurn(initial, "you", { kind: "pass" });
@@ -2730,20 +2738,17 @@ test("Enter records the arrow-selected opponent path even when it makes an inval
   await user.keyboard("{Backspace}{Backspace}AT");
   await waitFor(() => expect(square(98).dataset.entryPreview).toBe("solid"));
   expect(square(111).dataset.entryPreview).toBeUndefined();
-  await user.keyboard("{ArrowDown}");
-  expect(square(111).dataset.entryPreview).toBe("invalid");
-  expect(square(126).dataset.entryPreview).toBe("ghost");
-  expect(square(98).dataset.entryPreview).toBeUndefined();
   expect(current().board[96]).toBe("");
-  await typeRack(user, "TAR");
-  await act(() => store.flush());
-  expect(square(111).dataset.entryPreview).toBe("invalid");
-  await user.click(square(96));
-  await user.keyboard("{ArrowRight}");
-  expect(square(98).dataset.entryPreview).toBe("solid");
-  await user.keyboard("{ArrowDown}{Enter}");
+  await user.keyboard("{ArrowDown}");
+  expect(square(111).dataset.entryPreview).toBeUndefined();
   expect([96, 111, 126].map(index => current().board[index])).toEqual([..."CAT"]);
   expect(current().board.slice(97, 99)).toEqual(["", ""]);
+  expect(selectedCell()).toBe("141");
+  expect(current().trackedMoves).toHaveLength(1);
+  await typeRack(user, "TAR");
+  await act(() => store.flush());
+  await user.click(square(141));
+  await user.keyboard("{Enter}");
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "CAT" });
   expect(current().past.at(-1)?.recordedOnSearch).toBe(true);
   expect(await screen.findByRole("button", { name: "Close possible moves" })).toBeTruthy();
@@ -2773,7 +2778,7 @@ test("opponent preview checks the full extension as more letters are entered", a
   const user = await start();
   await screen.findByRole("button", { name: /^J8: T/ });
   await user.click(cell("K8: empty"));
-  await user.keyboard("{ArrowRight}E");
+  await user.keyboard("E");
   const invalid = await screen.findByRole("button", { name: /K8: E.*invalid word CATE/ });
   expect(invalid.dataset.entryPreview).toBe("invalid");
   expect(current().board[115]).toBe("");
@@ -2786,19 +2791,47 @@ test("opponent preview checks the full extension as more letters are entered", a
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "CATER" });
 });
 
-test("a manually selected opponent path records before the dictionary responds", async () => {
+test.each([
+  ["ArrowRight", [112, 113, 114]],
+  ["ArrowDown", [112, 127, 142]],
+])("opponent %s places real tiles as you type an invalid word", async (key, cells) => {
   remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
   const replies: (() => void)[] = [];
   opponentEntryWorker(reply => replies.push(reply));
   const user = await start();
   await waitFor(() => expect(current().firstPlayer).toBe("opponent"));
   await user.click(cell("H8: DW, start"));
-  await user.keyboard("{ArrowDown}XYZ{Enter}");
-  expect(replies.length).toBeGreaterThan(0);
-  expect([112, 127, 142].map(index => current().board[index])).toEqual([..."XYZ"]);
+  await user.keyboard(`{${key}}X`);
+  expect(current().board[112]).toBe("X");
+  expect(document.querySelector("[data-entry-preview]")).toBeNull();
+  await user.keyboard(" YZ");
+  expect(cells.map(index => current().board[index])).toEqual(["X", "y", "Z"]);
+  expect(replies).toHaveLength(0);
+  await user.keyboard("{Enter}");
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "XYZ" });
-  act(() => replies.forEach(reply => reply()));
   expect(current().trackedMoves).toHaveLength(1);
+});
+
+test("Auto checks a new word before Enter and leaves a viable prefix pending while typing", async () => {
+  remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
+  opponentEntryWorker();
+  const user = await start();
+  await waitFor(() => expect(current().firstPlayer).toBe("opponent"));
+  const square = (index: number) => document.querySelector<HTMLButtonElement>(`.board-entry [data-cell="${index}"]`)!;
+  await user.click(square(112));
+  await user.keyboard("CA");
+  await waitFor(() => expect(screen.queryByText("H8 · Checking word list…")).toBeNull());
+  expect(square(113).dataset.entryPreview).toBe("ghost");
+  await user.keyboard("{Enter}");
+  expect(square(113).dataset.entryPreview).toBe("invalid");
+  expect(square(127).dataset.entryPreview).toBe("invalid");
+  await user.keyboard("T");
+  await waitFor(() => expect(square(113).dataset.entryPreview).toBe("ghost"));
+  await user.keyboard("X");
+  await waitFor(() => expect(square(115).dataset.entryPreview).toBe("invalid"));
+  expect(square(157).dataset.entryPreview).toBe("invalid");
+  expect(square(115).getAttribute("aria-label")).toContain("invalid word CATX");
+  expect(current().board.every(tile => !tile)).toBe(true);
 });
 
 function replayFixture(opponentBlank = false, ownRack = "CATEINS") {
