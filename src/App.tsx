@@ -1891,6 +1891,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   onCancelSearch={solver.cancelSearch}
                   onCloseResults={() => {
                     editPosition();
+                    squareFilter.clear();
                     solver.closeResults(!replyAnalysis.calculating);
                   }}
                   hasRack={hasPlayableRack}

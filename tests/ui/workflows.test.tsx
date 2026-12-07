@@ -8360,6 +8360,33 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   expect((entry() as HTMLInputElement).disabled).toBe(false);
 });
 
+test.each([
+  ["Mark squares", false, 390],
+  ["Mark squares", true, 1200],
+  ["Move heatmap", false, 1200],
+  ["Move heatmap", true, 390],
+] as const)("closing Possible moves clears %s filters (Done first: %s, width: %i)", async (mode, done, width) => {
+  const user = await start(width);
+  await typeRack(user, "CATS");
+  await user.click(cell("Find moves"));
+  const original = await screen.findAllByRole("button", { name: /^CAT, / });
+  if (mode === "Move heatmap") await user.click(cell(mode));
+  else await chooseMoveOption(user, mode);
+  await user.click(screen.getByRole("button", { name: /^A1:/ }));
+  expect(await screen.findByRole("heading", { name: "No matching words" })).toBeTruthy();
+  if (done) {
+    await user.click(cell("Done"));
+    expect(screen.getByRole("button", { name: /^A1:.*required for move filter/ })).toBeTruthy();
+  }
+
+  await user.click(cell("Close possible moves"));
+  expect(document.querySelector(".board-entry .move-filter-square")).toBeNull();
+  expect(document.querySelector(".move-heatmap-board")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+  await user.click(cell("Find moves"));
+  expect(await screen.findAllByRole("button", { name: /^CAT, / })).toHaveLength(original.length);
+});
+
 test("the rounded heatmap outline follows holes and keeps diagonally touching regions separate", () => {
   const ring = Uint32Array.of(1, 1, 1, 1, 0, 1, 1, 1, 1);
   const diagonal = Uint32Array.of(1, 0, 0, 1);
