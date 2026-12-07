@@ -8220,11 +8220,11 @@ test("the rounded heatmap outline follows holes and keeps diagonally touching re
   expect(outline()?.match(/Q/g)).toHaveLength(8);
 });
 
-test("the heatmap outlines move coverage only and updates the overlay on played tiles", async () => {
+test.each([390, 1200])("the heatmap preserves the coverage outline during move previews at %s px", async (width) => {
   const base = { ...game(), rack: "CATS" };
   const play = solve(new Lexicon(["CAT"]), base.board, base.rack, base.template)[0];
   remote.games[0] = { ...playTrackedMove(base, play), revision: 1 };
-  const user = await start(1200);
+  const user = await start(width);
   await user.click(cell("Show premiums"));
   const played = screen.getByRole("button", { name: /^H8: [CAT]/ });
   expect(played.querySelector(".tile-premium")?.textContent).toBe("DW");
@@ -8240,8 +8240,12 @@ test("the heatmap outlines move coverage only and updates the overlay on played 
   expect(layer?.hasAttribute("data-dimmed")).toBe(false);
   expect(played.querySelector(".tile-premium")).toBeNull();
 
-  await user.hover(extension);
-  expect(document.querySelectorAll(".board-entry .ghost")).toHaveLength(1);
+  if (width === 390) await user.pointer([{ keys: "[TouchA]", target: extension }, { keys: "[/TouchA]" }]);
+  else await user.hover(extension);
+  const previews = document.querySelectorAll(".move-heatmap-board .ghost");
+  expect(previews).toHaveLength(1);
+  expect(previews[0].querySelector(".tile-letter")?.textContent).toBe("S");
+  expect(previews[0].querySelector(".tile-premium")).toBeNull();
   expect(paths[0].isConnected).toBe(true);
   expect(paths[0].getAttribute("d")).toBe(path);
   expect(played.querySelector(".board-cell-overlay")).toBe(layer);

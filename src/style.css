@@ -5153,6 +5153,31 @@ label + label {
     transform: scale(var(--preview-tile-scale, 1));
   }
 }
+.move-heatmap-board .square.occupied.ghost {
+  --heatmap-preview-border: #ffc4a6;
+  z-index: 1;
+  background: none;
+  color: #fff;
+}
+.move-heatmap-board .square.ghost > .board-cell-overlay { visibility: hidden; }
+.move-heatmap-board .square.occupied.ghost::before {
+  inset: .5px;
+  background: #28323e;
+  box-shadow: inset 0 0 0 1.25px var(--heatmap-preview-border);
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .move-heatmap-board .square.occupied.ghost:not(.app-shell[data-static-previews] *)::before {
+    animation: heatmap-preview-breath 1550ms ease-in-out 2;
+  }
+}
+@keyframes heatmap-preview-breath {
+  50% {
+    box-shadow:
+      inset 0 0 0 1.25px var(--heatmap-preview-border),
+      0 0 0 2px var(--heatmap-preview-border);
+  }
+}
 .square.occupied:is(.archive-edit, .trial-tile),
 .board-legend .archive-edit {
   background: var(--archive-tile);
