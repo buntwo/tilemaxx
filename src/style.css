@@ -2392,7 +2392,6 @@ label + label {
 }
 .move-heatmap-board .square.occupied:not(.ghost):has(> .board-cell-overlay:not([data-dimmed])) > .tile-face-content {
   color: #fff;
-  text-shadow: 0 1px 1px #000b;
 }
 .move-heatmap-board .square:has(> .board-cell-overlay:not([data-dimmed])) .tile-premium {
   background: transparent;
