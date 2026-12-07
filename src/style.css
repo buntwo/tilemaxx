@@ -2092,7 +2092,8 @@ label + label {
 .square.selected { z-index: 1; }
 .square.selected::after {
   content: "";
-  border-color: var(--square-selection-border, light-dark(#2c7655, #b9dfc4));
+  z-index: -1;
+  border-color: light-dark(#31865e, #b9dfc4);
 }
 .center-star {
   width: 44%;
@@ -5080,7 +5081,6 @@ label + label {
   right: auto;
   bottom: auto;
   left: 1px;
-  z-index: 1;
 }
 @media (forced-colors: active) {
   .entry-chevrons { forced-color-adjust: none; }
