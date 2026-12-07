@@ -776,16 +776,20 @@ export function scoreTotalsAtPosition(game: Game) {
   };
 }
 
-export function unplayedRackPoints(game: Game) {
+export function unplayedRackPoints(game: Game, bagEmpty = true) {
   if (game.template.rules === "crossplay") return;
   const { total, excess, tiles } = unseenTiles(game, game.template);
-  if (excess.length || total > (game.solo ? 0 : game.template.rackSize)) return;
+  if (excess.length || (bagEmpty && total > (game.solo ? 0 : game.template.rackSize)))
+    return;
+  const opponent = bagEmpty
+    ? tiles.reduce((points, tile) => points + tile.count * tile.score, 0)
+    : undefined;
   return {
     you: [...rackLetters(game.rack)].reduce(
       (points, tile) => points + tileScore(tile, game.template.rules),
       0,
     ),
-    opponent: tiles.reduce((points, tile) => points + tile.count * tile.score, 0),
+    opponent: game.solo ? 0 : opponent,
   };
 }
 

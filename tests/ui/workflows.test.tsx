@@ -7978,17 +7978,54 @@ test.each([false, true])("a finished game can be resumed and have another move r
   }
 });
 
+test("end game can deduct rack points while the bag still contains tiles", async () => {
+  const fixture = remote.games[0];
+  fixture.revision = 1;
+  fixture.board.splice(112, 3, "C", "A", "T");
+  fixture.rack = "Q?";
+  fixture.scoring = {
+    you: { points: 30, moves: 1, best: 30, bingos: 0 },
+    opponent: { points: 24, moves: 1, best: 24, bingos: 0 },
+  };
+  const user = await start();
+  const options = await openGameManagement(user);
+  await user.click(options.getByRole("button", { name: "End game" }));
+
+  const dialog = within(screen.getByRole("dialog", { name: "End game" }));
+  const deductions = dialog.getByRole("checkbox", { name: "Deduct unplayed tiles" });
+  expect(deductions).toHaveProperty("checked", false);
+  await user.click(deductions);
+  expect(dialog.getByText("Final score 20–24")).toBeTruthy();
+  const opponentPoints = dialog.getByRole("spinbutton", { name: "Opponent’s unplayed tile points" });
+  const end = dialog.getByRole("button", { name: "End game" });
+  await user.type(opponentPoints, "-1");
+  expect(end).toHaveProperty("disabled", true);
+  await user.clear(opponentPoints);
+  await user.type(opponentPoints, "8");
+  expect(dialog.getByText("Final score 20–16")).toBeTruthy();
+  await user.click(deductions);
+  expect(dialog.getByRole("spinbutton", { name: "Your final score" })).toHaveProperty("value", "30");
+  await user.click(deductions);
+  expect(dialog.getByText("Final score 20–16")).toBeTruthy();
+  await user.click(end);
+  await act(() => store.flush());
+  expect(remote.games[0].archivedState?.scoring?.end).toMatchObject({
+    manual: true,
+    scores: { you: 20, opponent: 16 },
+  });
+});
+
 test.each([
-  ["scrabble", "Available when the bag is empty."],
-  ["crossplay", "Crossplay doesn’t deduct unplayed tiles."],
+  ["scrabble", "QQ", "Check the board and rack tile counts."],
+  ["crossplay", "Q", "Crossplay doesn’t deduct unplayed tiles."],
 ] as const)(
   "end game shows unavailable %s deductions as disabled",
-  async (rules, note) => {
+  async (rules, rack, note) => {
     const fixture = remote.games[0];
     fixture.revision = 1;
     fixture.template.rules = rules;
     fixture.board.splice(112, 3, "C", "A", "T");
-    fixture.rack = "Q";
+    fixture.rack = rack;
     const user = await start();
     const options = await openGameManagement(user);
     await user.click(options.getByRole("button", { name: "End game" }));

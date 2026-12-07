@@ -29,7 +29,8 @@ export default function EndGameDialog({
     current ? String(current.opponent) : "",
   );
   const [outcome, setOutcome] = useState<GameOutcome | "">("");
-  const [deductUnplayed, setDeductUnplayed] = useState(true);
+  const [deductUnplayed, setDeductUnplayed] = useState(bagEmpty);
+  const [opponentTilePoints, setOpponentTilePoints] = useState("");
   const [archive, setArchive] = useState(true);
   const deductionNoteId = useId();
   const scores =
@@ -38,27 +39,28 @@ export default function EndGameDialog({
     (solo || (opponent !== "" && Number.isSafeInteger(Number(opponent))))
       ? { you: Number(you), opponent: solo ? 0 : Number(opponent) }
       : undefined;
-  const rackPoints = bagEmpty ? unplayedRackPoints(game) : undefined;
+  const rackPoints = unplayedRackPoints(game, bagEmpty);
   const deductionNote =
     game.template.rules === "crossplay"
       ? "Crossplay doesn’t deduct unplayed tiles."
-      : !bagEmpty
-        ? "Available when the bag is empty."
-        : !rackPoints
-          ? "Check the board and rack tile counts."
-          : !rackPoints.you && !rackPoints.opponent
-            ? "No unplayed tile points to deduct."
-            : undefined;
+      : !rackPoints
+        ? "Check the board and rack tile counts."
+        : !rackPoints.you && rackPoints.opponent === 0
+          ? "No unplayed tile points to deduct."
+          : undefined;
   const deductions = deductUnplayed && !deductionNote ? rackPoints : undefined;
+  const opponentDeduction = deductions?.opponent ?? Number(opponentTilePoints);
+  const validDeduction = Number.isSafeInteger(opponentDeduction) && opponentDeduction >= 0;
   const finalScores =
     scores && deductions
       ? {
           you: scores.you - deductions.you,
-          opponent: scores.opponent - deductions.opponent,
+          opponent: scores.opponent - opponentDeduction,
         }
       : scores;
   const canSubmit = finalScores
-    ? Number.isSafeInteger(finalScores.you) &&
+    ? (!deductions || validDeduction) &&
+      Number.isSafeInteger(finalScores.you) &&
       Number.isSafeInteger(finalScores.opponent)
     : you === "" && (solo || opponent === "");
 
@@ -132,6 +134,19 @@ export default function EndGameDialog({
             {deductionNote}
           </p>
         )}
+        {deductions && deductions.opponent === undefined && (
+          <label>
+            Opponent’s unplayed tile points
+            <input
+              type="number"
+              min="0"
+              step="1"
+              placeholder="0"
+              value={opponentTilePoints}
+              onChange={(event) => setOpponentTilePoints(event.target.value)}
+            />
+          </label>
+        )}
         <label className="score-checkbox">
           <input
             type="checkbox"
@@ -140,7 +155,7 @@ export default function EndGameDialog({
           />
           Archive game
         </label>
-        {deductions && finalScores && (
+        {deductions && finalScores && canSubmit && (
           <p className="small" role="status">
             Final score{" "}
             {solo ? finalScores.you : `${finalScores.you}–${finalScores.opponent}`}
