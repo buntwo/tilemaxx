@@ -4979,9 +4979,6 @@ label + label {
   pointer-events: none;
 }
 .square.selected[data-entry-indicator]:not(:focus-visible) { outline: none; }
-.square[data-entry-indicator] > :is(.premium-label, .center-star, .start-bonus) {
-  visibility: hidden;
-}
 :is(.entry-chevrons, .entry-blank) {
   position: absolute;
   inset: 0;
@@ -5003,10 +5000,7 @@ label + label {
   color: #fff;
   filter: drop-shadow(0 0 0.65px #101712) drop-shadow(0 0.55px 0.4px #101712);
 }
-.square.occupied > .entry-chevrons {
-  z-index: 0;
-  opacity: .35;
-}
+.square.occupied > .entry-chevrons { z-index: 0; }
 .square.occupied[data-entry-indicator] > .tile-face-content { z-index: 1; }
 .square.pending-blank > .entry-chevrons {
   inset: -2.5% auto auto -1%;
@@ -5029,6 +5023,12 @@ label + label {
 .entry-chevrons > .lucide-chevron-down {
   top: calc(50% + var(--entry-chevron-reach));
   transform: translate(-50%, -62.5%);
+}
+.square[data-entry-indicator] > .start-bonus {
+  top: 1px;
+  right: auto;
+  bottom: auto;
+  left: 1px;
 }
 .square.selected[data-entry-indicator]:not(.occupied, .pending-blank, :focus-visible) {
   outline: 1px solid var(--primary);
