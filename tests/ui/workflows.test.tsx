@@ -8209,6 +8209,35 @@ test("the rounded heatmap outline follows holes and keeps diagonally touching re
   expect(outline()?.match(/Q/g)).toHaveLength(8);
 });
 
+test("the heatmap alternates on shared grid lines and joins all four arms at a crossing", () => {
+  const coverage = Uint32Array.of(
+    0, 0, 0, 0,
+    1, 1, 1, 1,
+    0, 0, 0, 0,
+    0, 0, 0, 0,
+  );
+  const board = [
+    "", "A", "B", "",
+    "", "C", "D", "",
+    "", "", "E", "",
+    "", "", "", "",
+  ];
+  const { container, rerender } = render(<MoveHeatmapOutline coverage={coverage} board={board} size={4} />);
+  const paths = [...container.querySelectorAll("path")];
+  expect(paths.map((path) => path.getAttribute("class"))).toEqual([
+    "move-heatmap-played-edge", "move-heatmap-coverage", "move-heatmap-played", "move-heatmap-shared",
+  ]);
+  expect(container.querySelector("mask")).toBeNull();
+  expect(paths[1].getAttribute("d")).toContain("L0.14 2");
+  expect(paths[2].getAttribute("d")).toContain("L3 2.86");
+  expect(paths[3].getAttribute("d")?.replace(/\d+\.\d+/g, (value) => Number(value).toFixed(2))).toBe("M1.14 2H1.86");
+  expect(paths[3].getAttribute("stroke-dasharray")).toBe("10 8");
+  expect(paths[3].getAttribute("vector-effect")).toBe("non-scaling-stroke");
+
+  rerender(<MoveHeatmapOutline coverage={Uint32Array.of(1, 0, 0, 0)} board={["", "A", "", ""]} size={2} />);
+  expect(container.querySelector(".move-heatmap-shared")?.getAttribute("d")).toBe("M1 0.14V0.86");
+});
+
 test("the heatmap outlines connected played tiles separately from previews and square matches", async () => {
   const base = { ...game(), rack: "CATS" };
   const play = solve(new Lexicon(["CAT"]), base.board, base.rack, base.template)[0];

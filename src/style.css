@@ -2386,7 +2386,6 @@ label + label {
 }
 .move-heatmap-played {
   stroke: light-dark(#e8d8b4, #cbbb95);
-  stroke-width: 1.5px;
 }
 .move-heatmap-board .square:has(> .board-cell-overlay[data-dimmed]) > :is(.premium-label, .start-bonus, .center-star) {
   color: var(--muted);
