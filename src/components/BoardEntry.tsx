@@ -473,6 +473,7 @@ export function BoardInput({
   const focusing = useRef(false);
   const shiftHeld = useRef(false);
   const directOpponentBoard = useRef<BoardState>(undefined);
+  const enteringOpponentPlay = !ownPlay && (opponentTurn || directOpponentBoard.current === board);
   const autoDraft = autoEntry?.active;
   const breakHistory = useRef(onBreak);
   breakHistory.current = onBreak;
@@ -938,6 +939,7 @@ export function BoardInput({
     <div
       ref={entry}
       aria-busy={moveFilter?.coveragePending || undefined}
+      data-opponent-entry={enteringOpponentPlay || undefined}
       className={`board-entry${toggleMark ? " selecting-move-squares" : ""}${coverage ? " move-heatmap-board" : ""}`}
     >
       <Board
@@ -1003,7 +1005,7 @@ export function BoardInput({
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"
-        enterKeyHint={ownPlay || opponentTurn || directOpponentBoard.current === board || autoDraft?.mode === "auto" ? "done" : onSolve ? "search" : undefined}
+        enterKeyHint={ownPlay || enteringOpponentPlay || autoDraft?.mode === "auto" ? "done" : onSolve ? "search" : undefined}
         spellCheck={false}
         onFocus={() => {
           setFocused(true);

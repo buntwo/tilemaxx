@@ -4279,11 +4279,14 @@ test("board hover shows both word scores on a shared ending and keeps them acros
   await user.click(screen.getByText("Rack tools", { selector: "summary" }));
   await user.click(cell("Enter your play"));
   await user.click(cell("G8: empty"));
+  expect(document.querySelector(".board-entry .square.selected")?.closest(".board-entry[data-opponent-entry]")).toBeNull();
   await user.keyboard("CAT{Enter}");
   await waitFor(() => expect(current().board[113]).toBe("T"));
   await user.click(cell("I6: empty"));
+  expect(document.querySelector(".board-entry[data-opponent-entry] .square.selected")).toBe(cell("I6: empty"));
   await user.keyboard("AR{ArrowDown}{Enter}");
   await waitFor(() => expect(current().board[83]).toBe("A"));
+  expect(document.querySelector(".board-entry[data-opponent-entry]")).toBeNull();
   const end = cell("I8: T");
   const grid = end.closest(".board-grid")!;
   const mouseOver = (element: Element) => {

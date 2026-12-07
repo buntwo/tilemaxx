@@ -2093,7 +2093,7 @@ label + label {
 .square.selected::after {
   content: "";
   z-index: -1;
-  border-color: light-dark(#31865e, #b9dfc4);
+  border-color: var(--entry-selection-color, light-dark(#31865e, #b9dfc4));
 }
 .center-star {
   width: 44%;
@@ -5028,6 +5028,9 @@ label + label {
 .board-entry {
   position: relative;
 }
+.board-entry[data-opponent-entry] {
+  --entry-selection-color: var(--tile-warning);
+}
 .board-keyboard-input {
   position: absolute;
   top: 45%;
@@ -5241,7 +5244,7 @@ label + label {
   color: var(--archive-blank-ink);
 }
 .square.occupied.word-hover {
-  --word-highlight: var(--tile-word-highlight, light-dark(#dceccf, #b5d1a5));
+  --word-highlight: #6496d8;
   --tile-letter-shadow: none;
   background-color: var(--word-highlight);
 }
@@ -5252,7 +5255,7 @@ label + label {
   background-color: color-mix(in srgb, var(--blank-tile), var(--word-highlight) 60%);
 }
 .square.occupied.word-hover:is(.archive-edit, .trial-tile) {
-  background-color: color-mix(in srgb, var(--archive-tile), var(--tile-word-highlight, #72b77b) 28%);
+  background-color: color-mix(in srgb, var(--archive-tile), var(--word-highlight) 28%);
 }
 .board-grid:is([data-show-premiums], [data-definition-open]) .square:not(.tile-face) {
   --premium-label: var(--existing-letter);
