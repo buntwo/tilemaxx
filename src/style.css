@@ -5996,7 +5996,7 @@ label + label {
 .tile-pool-tile {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 2px;
   border: 1px solid transparent;
   border-radius: 4px;
