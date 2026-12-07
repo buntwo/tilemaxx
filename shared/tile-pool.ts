@@ -104,7 +104,8 @@ export function unseenTiles(
   }
   const alphabet = alphabetFor(template.rules);
   const tiles = alphabet.physical.map((symbol) => {
-    const difference = (starting[symbol] ?? 0) - (used[symbol] ?? 0);
+    const startingCount = starting[symbol] ?? 0;
+    const difference = startingCount - (used[symbol] ?? 0);
     const kind =
       symbol === "?"
         ? "blank"
@@ -114,6 +115,7 @@ export function unseenTiles(
     return {
       symbol,
       count: Math.max(0, difference),
+      startingCount,
       excess: Math.max(0, -difference),
       kind,
       score: tileScore(symbol, template.rules),

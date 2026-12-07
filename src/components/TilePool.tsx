@@ -117,14 +117,14 @@ export default function TilePool({
               <span className="count-high">6+</span>
             </div>
             <ul className="tile-pool-grid" aria-label="Unseen tile counts">
-              {visible.map(({ symbol, count, kind, excess: extra }) => (
+              {visible.map(({ symbol, count, startingCount, kind, excess: extra }) => (
                 <li
                   key={symbol}
                   className={`tile-pool-tile ${extra ? "overdrawn" : !count ? "exhausted" : count <= 2 ? "count-low" : count <= 5 ? "count-mid" : "count-high"}`}
-                  aria-label={`${kind === "blank" ? "Blank" : symbol}: ${extra ? `${extra} extra` : `${count} unseen`}`}
+                  aria-label={`${kind === "blank" ? "Blank" : symbol}: ${extra ? `${extra} extra` : `${count} unseen`}, ${startingCount} in set`}
                 >
                   <strong>{symbol}</strong>
-                  <span>{extra ? -extra : count}</span>
+                  <span>{extra ? -extra : count}/{startingCount}</span>
                 </li>
               ))}
             </ul>

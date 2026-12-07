@@ -3743,7 +3743,7 @@ test("replay always highlights opponent placements and exposes tile counts when 
   await user.click(bag);
   expect(screen.getByText("Your rack wasn’t recorded. These counts include any tiles it held.")).toBeTruthy();
   const breakdown = screen.getByRole("list", { name: "Unseen tile counts" });
-  expect(within(breakdown).getByRole("listitem", { name: "Blank: 1 extra" })).toBeTruthy();
+  expect(within(breakdown).getByRole("listitem", { name: "Blank: 1 extra, 0 in set" })).toBeTruthy();
   expect(partial.closest(".rack-entry")?.querySelector(".rack-owner-label")).toBeNull();
   await user.click(controls.getByRole("button", { name: "Previous move" }));
   const own = screen.getByRole("group", { name: "Your rack tiles" });
@@ -5010,7 +5010,7 @@ test("rack → real solver → hover preview → play → undo/redo → save", a
     }),
   );
   const pool = within(screen.getByRole("list", { name: "Unseen tile counts" }));
-  const countA = () => pool.getByRole("listitem", { name: "A: 8 unseen" });
+  const countA = () => pool.getByRole("listitem", { name: "A: 8 unseen, 9 in set" });
   expect(countA()).toBeTruthy();
   await user.click(screen.getAllByRole("button", { name: "Find moves" })[0]);
   const row = await screen.findAllByRole("button", { name: /^CATS, / });
@@ -6003,15 +6003,15 @@ test("unseen tiles reflect rack blanks, assigned board blanks, edits and filters
   const pool = () =>
     within(screen.getByRole("list", { name: "Unseen tile counts" }));
   expect(
-    pool().getByRole("listitem", { name: "Blank: 0 unseen" }),
+    pool().getByRole("listitem", { name: "Blank: 0 unseen, 2 in set" }),
   ).toBeTruthy();
-  expect(pool().getByRole("listitem", { name: "Q: 1 unseen" })).toBeTruthy();
+  expect(pool().getByRole("listitem", { name: "Q: 1 unseen, 1 in set" })).toBeTruthy();
   const filter = screen.getByRole<HTMLSelectElement>("combobox", { name: "Filter unseen tiles" });
   await user.selectOptions(filter, "remaining");
   expect(pool().queryByRole("listitem", { name: /^Blank:/ })).toBeNull();
   await user.selectOptions(filter, "high");
   expect(pool().queryByRole("listitem", { name: /^A:/ })).toBeNull();
-  expect(pool().getByRole("listitem", { name: "Q: 1 unseen" })).toBeTruthy();
+  expect(pool().getByRole("listitem", { name: "Q: 1 unseen, 1 in set" })).toBeTruthy();
   const summary = screen.getByText(/unseen tiles?$/, {
     selector: ".tile-pool summary strong",
   });
@@ -6027,7 +6027,7 @@ test("unseen tiles reflect rack blanks, assigned board blanks, edits and filters
   expect(bag(91).textContent).toBe("91");
   await user.selectOptions(filter, "all");
   expect(
-    pool().getByRole("listitem", { name: "Blank: 1 unseen" }),
+    pool().getByRole("listitem", { name: "Blank: 1 unseen, 2 in set" }),
   ).toBeTruthy();
   expect(screen.getByText("1 blank", { selector: ".tile-pool-breakdown span" })).toBeTruthy();
   await user.click(bag(91));
@@ -10747,11 +10747,11 @@ test("the bag and top board strip warn about excess tiles until the rack is fixe
   await user.click(bag);
   expect(bag.getAttribute("aria-expanded")).toBe("true");
   const pool = within(screen.getByRole("list", { name: "Unseen tile counts" }));
-  expect(pool.getByRole("listitem", { name: "U: 2 extra" }).textContent).toBe(
-    "U-2",
+  expect(pool.getByRole("listitem", { name: "U: 2 extra, 4 in set" }).textContent).toBe(
+    "U-2/4",
   );
-  expect(pool.getByRole("listitem", { name: "A: 8 unseen" }).textContent).toBe(
-    "A8",
+  expect(pool.getByRole("listitem", { name: "A: 8 unseen, 9 in set" }).textContent).toBe(
+    "A8/9",
   );
   expect(
     screen.queryByText(/More tiles entered than this set contains/),
@@ -10760,13 +10760,13 @@ test("the bag and top board strip warn about excess tiles until the rack is fixe
   await user.click(rackTile(1));
   await user.keyboard("S");
   expect(bag.hasAttribute("data-overdrawn")).toBe(true);
-  expect(pool.getByRole("listitem", { name: "U: 1 extra" })).toBeTruthy();
+  expect(pool.getByRole("listitem", { name: "U: 1 extra, 4 in set" })).toBeTruthy();
   await user.click(rackTile(2));
   await user.keyboard("T");
   expect(bag.hasAttribute("data-overdrawn")).toBe(false);
   expect(warning()).toBeNull();
   expect(bag.getAttribute("aria-label")).not.toContain("check tile counts");
-  expect(pool.getByRole("listitem", { name: "U: 0 unseen" })).toBeTruthy();
+  expect(pool.getByRole("listitem", { name: "U: 0 unseen, 4 in set" }).textContent).toBe("U0/4");
 });
 
 test("the points value opens an anchored score breakdown without playing the move", async () => {

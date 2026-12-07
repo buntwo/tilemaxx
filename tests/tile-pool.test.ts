@@ -160,10 +160,10 @@ test("custom counts detect overdrawn letters and blanks independently", () => {
   };
   const pool = unseenTiles({ board: ["A", "a"], rack: "?." }, template);
   assert.deepEqual(
-    pool.excess.map(({ symbol, excess }) => [symbol, excess]),
+    pool.excess.map(({ symbol, excess, startingCount }) => [symbol, excess, startingCount]),
     [
-      ["A", 1],
-      ["?", 1],
+      ["A", 1, 0],
+      ["?", 1, 1],
     ],
   );
   assert.ok(pool.tiles.every(({ count }) => count >= 0));
