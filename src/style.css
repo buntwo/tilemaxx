@@ -2057,6 +2057,7 @@ label + label {
 .tile-letter {
   font-size: var(--tile-letter-size);
   font-weight: 630;
+  text-shadow: var(--tile-letter-shadow, none);
 }
 .tile-points {
   position: absolute;
@@ -2341,6 +2342,7 @@ label + label {
   border-color: var(--primary);
 }
 .reply-heatmap .defense-help { margin: 5px 0; }
+:is(.reply-heat-board, .move-heatmap-board) { --tile-letter-shadow: none; }
 .reply-heat-board .board-wrap { max-width: 390px; margin: auto; }
 .reply-heat-board .board-grid { --board-gap: 2px; }
 .board-cell-overlay {

@@ -57,6 +57,7 @@
   --tile: #305e9c;
   --tile-edge: #224573;
   --tile-text: #fff;
+  --tile-letter-shadow: 0 1px 1px light-dark(#20292261, #070d0961);
   --blank-tile: light-dark(#ffd2e2, #f3b8cf);
   --blank-edge: light-dark(#ca8da8, #b87f99);
   --blank-ink: #552640;
