@@ -6004,7 +6004,6 @@ label + label {
 .tile-pool-tile span {
   font-size: 10px;
   font-variant-numeric: tabular-nums;
-  translate: 0 -1px;
   white-space: nowrap;
 }
 .tile-pool .count-low {
