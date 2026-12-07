@@ -38,6 +38,7 @@ export function projectOpponentEntry(
   const overwrites: Placement[] = [];
   let index = anchor;
   let skippedEmpty = false;
+  let skippedTo: number | undefined;
   let issue: string | undefined;
   if (skipPlayedTiles)
     while (index < end && base[index]) index += step;
@@ -46,6 +47,7 @@ export function projectOpponentEntry(
       issue ??= "Board edge";
       break;
     }
+    const inputIndex = index;
     if (letter === ".") {
       skippedEmpty ||= !base[index];
     } else if (base[index]) {
@@ -64,6 +66,7 @@ export function projectOpponentEntry(
     index += step;
     if (skipPlayedTiles)
       while (index < end && base[index]) index += step;
+    skippedTo = letter === "." ? (index < end ? index : inputIndex) : undefined;
   }
   if (tiles.length > rackSize) issue ??= `Use at most ${rackSize} tiles`;
   const crossings = tiles.flatMap(({ index }) =>
@@ -82,7 +85,7 @@ export function projectOpponentEntry(
   const lastEntered = tiles.at(-1)?.index ?? anchor;
   const nextIndex = index < end ? index : null;
   return {
-    direction, board, tiles, overwrites, crossings, mainWord, extension, issue, placement, nextIndex,
+    direction, board, tiles, overwrites, crossings, mainWord, extension, issue, placement, nextIndex, skippedTo,
     hasPlayedSuffix: mainWord?.cells.some((cell) => cell > lastEntered && base[cell]) ?? false,
     canExtend: nextIndex !== null && tiles.length < rackSize,
   };

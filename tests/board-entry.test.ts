@@ -95,6 +95,19 @@ test("Auto projects from an occupied square and scores new tiles against buffere
   assert.equal(edge.nextIndex, null);
 });
 
+test("the Auto skip cursor follows played runs and stops at the board edge", () => {
+  const { board, template } = fixture();
+  board[112] = "A";
+  board[113] = "T";
+  const project = (anchor: number, text: string, skip: boolean) =>
+    projectOpponentEntry(board, template, anchor, [...text], "across", skip);
+  assert.equal(project(111, ".", true).skippedTo, 114);
+  assert.equal(project(111, ".", false).skippedTo, 112);
+  assert.equal(project(111, "..T", true).skippedTo, undefined);
+  assert.equal(project(118, "..", true).skippedTo, 119);
+  assert.equal(project(118, "..T", true).skippedTo, 119);
+});
+
 test("typing and deletion form separate whole-word undo/redo steps across save acknowledgments", () => {
   const history = new BoardEditHistory();
   let game = fixture();

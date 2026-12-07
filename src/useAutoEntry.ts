@@ -306,7 +306,7 @@ export function useAutoEntry(
     for (const direction of active.choice ? [active.choice] : directions) {
       const blank = blanks && [...blanks].find(([, paths]) => paths.includes(direction));
       const path = paths.find((path) => path.direction === direction);
-      const index = blank?.[0] ?? Math.max(
+      const index = blank?.[0] ?? path?.skippedTo ?? Math.max(
         path?.tiles.at(-1)?.index ?? active.anchor,
         path?.overwrites.at(-1)?.index ?? active.anchor,
       );

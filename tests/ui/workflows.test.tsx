@@ -4790,6 +4790,35 @@ test("the Auto blank preview follows the skip setting from a played anchor", asy
   expect(cell("H9: blank awaiting a letter, down").dataset.entryIndicator).toBe("down");
 });
 
+test.each([true, false])("period advances the Auto chevrons to the next input square (skip=%s)", async (skipPlayedTiles) => {
+  localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({ skipPlayedTiles }));
+  const initial = { ...game(), revision: 1 };
+  initial.board.splice(113, 2, ..."AT");
+  remote.games[0] = initial;
+  const user = await start();
+  await screen.findByRole("button", { name: /^I8: A/ });
+  const anchor = cell("H8: DW, start");
+  const across = cell(skipPlayedTiles ? "K8: empty" : "I8: A");
+  const down = cell("H9: empty");
+  await user.click(anchor);
+  await user.keyboard(".");
+  expect(across.dataset.entryIndicator).toBe("across");
+  expect(down.dataset.entryIndicator).toBe("down");
+  expect(anchor.dataset.entryIndicator).toBeUndefined();
+  expect(selectedCell()).toBe("112");
+  expect(current().board).toEqual(initial.board);
+  await user.keyboard("{Backspace}");
+  expect(anchor.dataset.entryIndicator).toBe("both");
+  expect(across.dataset.entryIndicator).toBeUndefined();
+  expect(down.dataset.entryIndicator).toBeUndefined();
+  await user.keyboard("C.");
+  const laterAcross = screen.getByRole("button", { name: skipPlayedTiles ? /^L8:/ : /^J8:/ });
+  const laterDown = screen.getByRole("button", { name: /^H10:/ });
+  expect(laterAcross.dataset.entryIndicator).toBe("across");
+  expect(laterDown.dataset.entryIndicator).toBe("down");
+  expect(anchor.querySelector(".tile-letter")?.textContent).toBe("C");
+});
+
 test("skipping a played run down to the edge stops pasted entry in that column", async () => {
   const user = await start();
   await user.click(screen.getByRole("button", { name: /^H14:/ }));
