@@ -8128,9 +8128,13 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   await typeRack(user, "CATS");
   await user.keyboard("{Enter}");
   const original = await screen.findAllByRole("button", { name: /^CAT, / });
-  await chooseMoveOption(user, "Heatmap");
+  const heatmap = cell("Move heatmap");
+  expect(heatmap.closest("header")).toBe(cell("Close possible moves").closest("header"));
+  expect(heatmap.querySelector(".lucide-flame")).toBeTruthy();
+  await user.click(heatmap);
+  expect(heatmap.getAttribute("aria-pressed")).toBe("true");
   const options = await openMoveOptions(user);
-  expect(options.getByRole("button", { name: "Heatmap", pressed: true })).toBeTruthy();
+  expect(options.queryByRole("button", { name: /heatmap/i })).toBeNull();
   expect(options.getByRole("button", { name: "Mark squares", pressed: true })).toBeTruthy();
   const center = screen.getByRole("button", { name: /^H8:.*\b[1-9]\d* possible moves/ });
   const covered = screen.getByRole("button", { name: /^I8:.*\b[1-9]\d* possible moves/ });
@@ -8172,11 +8176,17 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   expect(await screen.findAllByRole("button", { name: /^CAT, / })).toHaveLength(original.length);
   await user.click(covered);
   await user.click(cell("Done"));
+  expect(document.activeElement).toBe(heatmap);
+  expect(heatmap.getAttribute("aria-pressed")).toBe("false");
   expect(document.querySelector(".move-heatmap-board")).toBeNull();
   expect(cell("I8: empty, required for move filter")).toBeTruthy();
   expect(current().board.every((letter) => !letter)).toBe(true);
 
-  await chooseMoveOption(user, "Heatmap");
+  await user.click(heatmap);
+  await user.click(heatmap);
+  expect(heatmap.getAttribute("aria-pressed")).toBe("false");
+  expect(document.querySelector(".move-heatmap-board")).toBeNull();
+  await user.click(heatmap);
   await user.click(cell("Close possible moves"));
   expect(document.querySelector(".move-heatmap-board")).toBeNull();
   expect((entry() as HTMLInputElement).disabled).toBe(false);
@@ -8204,7 +8214,7 @@ test("the heatmap outlines connected played tiles separately from previews and s
   const possible = within(screen.getByRole("region", { name: "Possible moves" }));
   await user.click(possible.getByRole("button", { name: "Find moves" }));
   const extension = (await possible.findAllByRole("button", { name: /^CATS, / }))[0];
-  await chooseMoveOption(user, "Heatmap");
+  await user.click(cell("Move heatmap"));
 
   const played = document.querySelector(".move-heatmap-played");
   const path = played?.getAttribute("d");
@@ -8235,7 +8245,7 @@ test("the heatmap keeps its last painted region while discarding outdated replie
   const user = await start();
   await typeRack(user, "CATS");
   await user.keyboard("{Enter}");
-  await chooseMoveOption(user, "Heatmap");
+  await user.click(cell("Move heatmap"));
   const center = screen.getByRole<HTMLButtonElement>("button", { name: /^H8:/ });
   const fullCount = center.title;
   const layer = center.querySelector(".board-cell-overlay");

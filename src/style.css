@@ -6296,6 +6296,7 @@ label + label {
 }
 .results-panel .possible-moves-title {
   height: 38px;
+  gap: 2px;
   padding-block: 3px;
   padding-inline-start: 3px;
 }
@@ -6337,7 +6338,6 @@ label + label {
 .results-panel .has-move-results {
   position: relative;
   justify-content: flex-start;
-  gap: 4px;
   padding-inline-end: 8px;
 }
 .move-results-heading {
@@ -6364,16 +6364,16 @@ label + label {
   position: absolute;
   inset: 0;
 }
-.has-move-results .icon-button:is(.move-search-toggle, .move-all-toggle) {
+.has-move-results .icon-button:is(.move-search-toggle, .move-all-toggle, .move-heatmap-toggle) {
   flex: none;
   color: var(--primary);
   background: transparent;
 }
-.has-move-results .icon-button:is(.move-search-toggle[aria-expanded="true"], .move-all-toggle[aria-pressed="true"]) {
+.has-move-results .icon-button:is(.move-search-toggle[aria-expanded="true"], .move-all-toggle[aria-pressed="true"], .move-heatmap-toggle[aria-pressed="true"]) {
   background: var(--soft);
 }
 @media (hover: hover) {
-  .has-move-results .icon-button.move-search-toggle:hover:not(:disabled) {
+  .has-move-results .icon-button:is(.move-search-toggle, .move-heatmap-toggle):hover:not(:disabled) {
     background: var(--soft);
   }
 }
@@ -6383,6 +6383,7 @@ label + label {
   font-size: 11px;
   white-space: nowrap;
 }
+.move-own-solve > svg { display: none; }
 .move-word-filter {
   flex: 1 1 120px;
   min-width: 0;
@@ -6507,9 +6508,38 @@ label + label {
   .has-move-results .results-exchange-advice span { display: none; }
 }
 @container (max-width: 335px) {
-  .results-panel .has-move-results { gap: 2px; }
+  .results-panel .has-move-results { gap: 1px; }
   .has-move-results .count-badge { padding-inline: 4px; }
   .has-move-results .result-counts { gap: 3px; }
+  .has-move-results .result-bingo-count { gap: 2px; }
+  .has-move-results .move-style-control {
+    position: relative;
+    flex: 0 0 30px;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--primary);
+  }
+  .has-move-results .move-style-icon { display: block; }
+  .has-move-results .move-playing-style {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+  }
+  .has-move-results .move-style-control:has(:focus-visible) {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+  }
+  .has-move-results .move-own-solve { width: 32px; }
+  .move-own-solve > svg { display: block; }
+  .move-own-solve > span { display: none; }
+  .has-move-results:is(.has-exchange-advice, :has(.move-own-solve)) .result-bingo-count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 @container (max-width: 385px) {
   .has-move-results[data-searching] .result-counts {

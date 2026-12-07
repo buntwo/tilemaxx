@@ -276,6 +276,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const boardPanel = useRef<HTMLElement>(null);
   const gameOptionsButton = useRef<HTMLButtonElement>(null);
   const moveOptionsButton = useRef<HTMLElement>(null);
+  const moveHeatmapButton = useRef<HTMLButtonElement>(null);
   const rackPanel = useRef<HTMLElement>(null);
   const rackEntry = useRef<RackEntryHandle>(null);
   const boardEntry = useRef<BoardEntryHandle>(null);
@@ -886,8 +887,9 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     rackPanel.current?.querySelector<HTMLElement>(".rack-tools summary")?.focus();
   }
   function finishSquareSelection() {
+    const trigger = (squareFilter.heatmap && moveHeatmapButton.current) || moveOptionsButton.current;
     squareFilter.setMode();
-    moveOptionsButton.current?.focus({ preventScroll: true });
+    trigger?.focus({ preventScroll: true });
   }
   function toggleSquareSelection() {
     if (squareFilter.selecting) {
@@ -1874,7 +1876,11 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                     active: squareFilter.selecting,
                     disabled: boardLocked,
                     onToggle: toggleSquareSelection,
-                    heatmap: heatmapResults ? { active: squareFilter.heatmap, onToggle: toggleMoveHeatmap } : undefined,
+                    heatmap: heatmapResults ? {
+                      active: squareFilter.heatmap,
+                      onToggle: toggleMoveHeatmap,
+                      buttonRef: moveHeatmapButton,
+                    } : undefined,
                   }}
                   optionsButtonRef={moveOptionsButton}
                   onPreview={previewMove}

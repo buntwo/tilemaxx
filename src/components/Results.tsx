@@ -31,8 +31,8 @@ import {
   Trophy,
   ChartNoAxesCombined,
   Check,
+  Flame,
   Focus,
-  Grid2X2,
   List,
   ListChecks,
   SlidersHorizontal,
@@ -310,7 +310,7 @@ export default function Results({
     active: boolean;
     disabled: boolean;
     onToggle: () => void;
-    heatmap?: { active: boolean; onToggle: () => void };
+    heatmap?: { active: boolean; onToggle: () => void; buttonRef?: Ref<HTMLButtonElement> };
   };
   optionsButtonRef?: Ref<HTMLElement>;
   onPreview: (
@@ -1056,6 +1056,7 @@ export default function Results({
     ? `Return to ${returnViewLabel}`
     : shortlistLabel;
   const markedSquares = requiredSquares?.indices.length ?? 0;
+  const moveHeatmap = squareFilter?.heatmap;
   const analyzeLabel = analyzing ? "Close analysis" : "Analyze";
   const title = endgame && !replyAnalysis.invalid ? "Possible moves - Endgame" : "Possible moves";
   function toggleAnalysis() {
@@ -1296,10 +1297,11 @@ export default function Results({
               </button>
             )}
             {endgameKey && replyAnalysis.unseenPool && analysisGame && rackLetters(analysisGame.rack) && (
-              <button type="button" className="icon-button move-all-toggle move-all-toggle-text"
-                ref={ownSolveButton} title="Solve your endgame exactly" data-move-preview-action
+              <button type="button" className="icon-button move-all-toggle move-all-toggle-text move-own-solve"
+                ref={ownSolveButton} title="Solve your endgame exactly" aria-label="Solve" data-move-preview-action
                 onClick={() => startEndgame("you")}>
-                Solve
+                <Swords size={16} aria-hidden="true" />
+                <span>Solve</span>
               </button>
             )}
             {playingStyleControl}
@@ -1326,6 +1328,23 @@ export default function Results({
           </div>
         )}
         {exchangeAction}
+        {showFilters && moveHeatmap && (
+          <button
+            type="button"
+            className="icon-button move-heatmap-toggle"
+            ref={moveHeatmap.buttonRef}
+            aria-label="Move heatmap"
+            aria-pressed={moveHeatmap.active}
+            title="Heatmap"
+            data-move-preview-action
+            onClick={() => {
+              closeMoveOptions(false);
+              moveHeatmap.onToggle();
+            }}
+          >
+            <Flame size={16} aria-hidden="true" />
+          </button>
+        )}
         {showFilters && (analysisGame || squareFilter) && (
           <details
             className="move-list-options"
@@ -1346,7 +1365,7 @@ export default function Results({
               className="icon-button"
               ref={optionsButtonRef}
               aria-label="Options"
-              data-marked={squareFilter?.active || markedSquares > 0 || undefined}
+              data-marked={(squareFilter?.active && !moveHeatmap?.active) || markedSquares > 0 || undefined}
               title={markedSquares ? `Options · ${markedSquares} marked` : "Options"}
             >
               <SlidersHorizontal size={16} aria-hidden="true" />
@@ -1403,21 +1422,6 @@ export default function Results({
                   {markedSquares > 0 && (
                     <span className="move-list-option-count" aria-hidden="true">{markedSquares}</span>
                   )}
-                </button>
-              )}
-              {squareFilter?.heatmap && (
-                <button
-                  type="button"
-                  className="move-list-option"
-                  aria-pressed={squareFilter.heatmap.active}
-                  title="Show how many legal moves cover each square"
-                  onClick={() => {
-                    closeMoveOptions(false);
-                    squareFilter.heatmap?.onToggle();
-                  }}
-                >
-                  <Grid2X2 size={16} aria-hidden="true" />
-                  Heatmap
                 </button>
               )}
               {solveEndgame}
