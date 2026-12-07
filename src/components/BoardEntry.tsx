@@ -952,7 +952,7 @@ export function BoardInput({
         wordScores={readOnly || toggleMark || locating || defining || definedWordCells ? undefined : wordScores}
         definedWordCells={definedWordCells}
         defining={defining}
-        showPremiums={showPremiums}
+        showPremiums={showPremiums && !coverage}
         onDefine={lookupLanguage ? openDefinition : undefined}
         keepInputFocus={!toggleMark}
         coordinateSelection={

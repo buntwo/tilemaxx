@@ -2383,7 +2383,7 @@ label + label {
 .move-heatmap-board .square:has(> .board-cell-overlay[data-dimmed]) > :is(.premium-label, .start-bonus, .center-star) {
   color: var(--muted);
 }
-.move-heatmap-board .square:has(> .board-cell-overlay[data-light-ink]) > :is(.premium-label, .start-bonus, .center-star) {
+.move-heatmap-board .square:has(> .board-cell-overlay[data-light-ink]) > .center-star {
   color: #f0fff4;
 }
 .move-heatmap-board .square.occupied:not(.ghost) > .board-cell-overlay[data-dimmed] { opacity: .4; }
@@ -2393,8 +2393,16 @@ label + label {
 .move-heatmap-board .square.occupied:not(.ghost):has(> .board-cell-overlay:not([data-dimmed])) > .tile-face-content {
   color: #fff;
 }
-.move-heatmap-board .square:has(> .board-cell-overlay:not([data-dimmed])) .tile-premium {
-  background: transparent;
+.move-heatmap-board .square:not(.occupied):has(> .board-cell-overlay:not([data-dimmed])) > :is(.premium-label, .start-bonus:not(:empty)) {
+  position: static;
+  background: var(--premium-color);
+  color: var(--premium-label, #fff);
+  padding: .14em .28em;
+  border-radius: .28em;
+  line-height: 1;
+}
+.move-heatmap-board .square:has(> .board-cell-overlay:not([data-dimmed]) ~ .start-bonus:not(:empty)) > .center-star {
+  display: none;
 }
 .move-heatmap-board .square.move-filter-square::after { z-index: 3; }
 .reply-heat-board .square.defense-square {

@@ -8225,17 +8225,20 @@ test("the heatmap outlines move coverage only and updates the overlay on played 
   const play = solve(new Lexicon(["CAT"]), base.board, base.rack, base.template)[0];
   remote.games[0] = { ...playTrackedMove(base, play), revision: 1 };
   const user = await start(1200);
+  await user.click(cell("Show premiums"));
+  const played = screen.getByRole("button", { name: /^H8: [CAT]/ });
+  expect(played.querySelector(".tile-premium")?.textContent).toBe("DW");
   const possible = within(screen.getByRole("region", { name: "Possible moves" }));
   await user.click(possible.getByRole("button", { name: "Find moves" }));
   const extension = (await possible.findAllByRole("button", { name: /^CATS, / }))[0];
   await user.click(cell("Move heatmap"));
 
-  const played = screen.getByRole("button", { name: /^H8: [CAT].*\b[1-9]\d* possible moves?/ });
   const layer = played.querySelector(".board-cell-overlay");
   const paths = document.querySelectorAll(".move-heatmap-outline path");
   expect(paths).toHaveLength(1);
   const path = paths[0].getAttribute("d");
   expect(layer?.hasAttribute("data-dimmed")).toBe(false);
+  expect(played.querySelector(".tile-premium")).toBeNull();
 
   await user.hover(extension);
   expect(document.querySelectorAll(".board-entry .ghost")).toHaveLength(1);
@@ -8247,9 +8250,11 @@ test("the heatmap outlines move coverage only and updates the overlay on played 
   await waitFor(() => expect(document.querySelector(".move-heatmap-outline")).toBeNull());
   expect(played.querySelector(".board-cell-overlay")).toBe(layer);
   expect(layer?.hasAttribute("data-dimmed")).toBe(true);
+  expect(played.querySelector(".tile-premium")).toBeNull();
 
   await user.click(cell("Done"));
   expect(played.querySelector(".board-cell-overlay")).toBeNull();
+  expect(played.querySelector(".tile-premium")?.textContent).toBe("DW");
 });
 
 test("the heatmap keeps its last painted region while discarding outdated replies", async () => {
