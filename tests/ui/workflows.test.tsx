@@ -2964,6 +2964,36 @@ test("Auto keeps existing preview colors while it checks the next letter", async
   expect(square(99).dataset.entryPreview).toBe("ghost-invalid");
 });
 
+test("Auto emphasizes a playable single tile but dims its unfinished extension", async () => {
+  const initial = { ...game(), revision: 1 };
+  initial.board[84] = "I";
+  initial.board.splice(92, 8, ..."TOOTLING");
+  remote.games[0] = recordBoardlessTurn(initial, "you", { kind: "pass" });
+  opponentEntryWorker(undefined, new Set(["IN", "INCH", "TOOTLING"]));
+  const user = await start();
+  await screen.findByRole("button", { name: /^J6: I/ });
+  await user.click(screen.getByRole("button", { name: /^K6:/ }));
+
+  await user.keyboard("N");
+  const anchor = cell("K6: N, across or down preview");
+  await screen.findByText("K6 · Single tile");
+  expect(anchor.dataset.entryPreview).toBe("solid");
+
+  await user.keyboard("C");
+  const down = await screen.findByRole("button", { name: /K7: C.*invalid word TOOTLINGC/ });
+  expect(down.dataset.entryPreview).toBe("ghost-invalid");
+  expect(anchor.dataset.entryPreview).toBe("ghost");
+  expect(cell("L6: C, across preview").dataset.entryPreview).toBe("ghost");
+  expect(current().board[85]).toBe("");
+
+  await user.keyboard("H");
+  const extension = cell("M6: H, across preview");
+  await waitFor(() => expect(extension.dataset.entryPreview).toBe("solid"));
+  expect(anchor.dataset.entryPreview).toBe("solid");
+  await user.keyboard("{Enter}");
+  expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "INCH" });
+});
+
 test("Auto keeps a viable extension of preceding tiles pending until Enter", async () => {
   const initial = { ...game(), revision: 1 };
   initial.board.splice(112, 3, ..."CAT");
@@ -2975,7 +3005,7 @@ test("Auto keeps a viable extension of preceding tiles pending until Enter", asy
   await user.keyboard("E");
   const pending = await screen.findByRole("button", { name: "K8: E, across or down preview" });
   await waitFor(() => expect(screen.queryByText("K8 · Checking word list…")).toBeNull());
-  expect(pending.dataset.entryPreview).toBe("solid");
+  expect(pending.dataset.entryPreview).toBe("ghost");
   expect(current().board[115]).toBe("");
   await user.keyboard("{Enter}");
   const invalid = await screen.findByRole("button", { name: /K8: E.*invalid word CATE/ });

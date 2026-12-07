@@ -19,6 +19,7 @@ type Draft = {
   choice?: Direction;
   previousPreview?: {
     direction?: Direction;
+    emphasizedDirection?: Direction;
     tiles: ReadonlyMap<number, OpponentEntryTile>;
   };
 };
@@ -207,12 +208,20 @@ export function useOpponentEntry(
   const previewPath = checking
     ? chosen ?? evaluated.find((path) => path.direction === previousPreview?.direction)
     : selected;
+  // An unfinished path can own a shared square's warnings without being emphasized.
+  const emphasizedDirection = chosen?.direction ??
+    (checking ? previousPreview?.emphasizedDirection : inferred?.direction);
+  const playableSingleTile = !checking && !unavailable && !chosen && single
+    ? legal[0].tiles[0].index
+    : undefined;
   const selectedCells = new Set(previewPath?.tiles.map(({ index }) => index));
   const marks = new Map<number, OpponentEntryTile>();
   for (const path of evaluated) {
     for (const { index, letter } of path.tiles) {
       const previous = marks.get(index);
       const selectedCell = selectedCells.has(index);
+      const emphasized = (selectedCell && previewPath?.direction === emphasizedDirection) ||
+        index === playableSingleTile;
       const errors: string[] = [];
       // A shared square reflects the selected path when the directions disagree.
       if (path === previewPath || !selectedCell) {
@@ -231,10 +240,10 @@ export function useOpponentEntry(
         ? previousTile.invalidWords
         : [...new Set([...(previous?.invalidWords ?? []), ...errors])];
       const tone = invalidWords.length
-        ? selectedCell
+        ? emphasized
           ? "invalid"
           : "ghost-invalid"
-        : selectedCell
+        : emphasized
           ? "solid"
           : "ghost";
       marks.set(index, {
@@ -246,7 +255,7 @@ export function useOpponentEntry(
       });
     }
   }
-  const preview = { direction: previewPath?.direction, tiles: marks };
+  const preview = { direction: previewPath?.direction, emphasizedDirection, tiles: marks };
   const blocked = chosen?.blocked ? [chosen] : failed ? evaluated : [];
   const crossings = blocked.flatMap((path) =>
     path.invalidCrossings.map(({ word }) => word),
