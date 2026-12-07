@@ -808,10 +808,12 @@ export function BoardInput({
       return;
     }
     if (autoDraft?.mode === "auto") {
-      autoEntry?.erase();
-      return;
-    }
-    autoEntry?.clear();
+      if (backspace || autoDraft.letters.length) {
+        autoEntry?.erase();
+        return;
+      }
+      if (!tile) return;
+    } else autoEntry?.clear();
     let i = selected;
     if (backspace && !tile) {
       const from = skippedSteps.current.get(i);

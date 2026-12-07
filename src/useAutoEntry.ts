@@ -49,7 +49,7 @@ export function useAutoEntry(
     reply: WordListBatchReply;
   }>();
   const active =
-    draft?.base === board &&
+    draft && (draft.base === board || (draft.mode === "auto" && !draft.letters.length)) &&
     draft.rules === template.rules &&
     draft.dictionary === source
       ? draft
@@ -325,7 +325,7 @@ export function useAutoEntry(
       }
     }
     setAttempted(false);
-    setDraft({ ...active, letters, previousPreview: preview });
+    setDraft({ ...active, base: board, letters, previousPreview: preview });
     return pendingBlank;
   }
 
