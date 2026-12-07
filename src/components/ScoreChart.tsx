@@ -13,6 +13,7 @@ import { BingoBadge } from "./MoveWord";
 import "./score-chart.css";
 
 const players = ["you", "opponent"] as const;
+const opponentFirst = ["opponent", "you"] as const;
 const soloPlayers = ["you"] as const;
 const labels = { you: "You", opponent: "Opponent" };
 const number = new Intl.NumberFormat();
@@ -82,10 +83,10 @@ function scoreTicks(minimum: number, maximum: number) {
   return Array.from({ length: last - first + 1 }, (_, index) => (index + first) * step);
 }
 
-function describePair(pair: ScorePair, solo: boolean, format: Intl.NumberFormat) {
+function describePair(pair: ScorePair, orderedPlayers: readonly Player[], format: Intl.NumberFormat) {
   return [
     pairLabel(pair),
-    ...(solo ? soloPlayers : players).map((player) => {
+    ...orderedPlayers.map((player) => {
       const score = `${labels[player]} ${format.format(pair.totals[player])} points`;
       const play = pair.plays[player];
       return play
@@ -233,6 +234,10 @@ export default function ScoreChart({
     : (activeHover ?? focused ?? pinned);
   const index = Math.min(selected ?? last, last);
   const pair = pairs[index];
+  const opponentWentFirst = pair.last
+    ? pair.plays.opponent?.number === pair.first
+    : moves[0]?.player === "opponent";
+  const detailPlayers = !solo && opponentWentFirst ? opponentFirst : chartPlayers;
   const waitingFor =
     replayTurn &&
     chartPlayers.find((player) => {
@@ -294,7 +299,7 @@ export default function ScoreChart({
     >
       <strong>{pairLabel(pair)}</strong>
       <dl>
-        {chartPlayers.map((player) => {
+        {detailPlayers.map((player) => {
           const play = displayed.plays[player];
           const muted = replay && pair.last > 0 && !play;
           const current = replayTurn && play?.number === replayTurn.index;
@@ -499,7 +504,7 @@ export default function ScoreChart({
                 ? "Inspect scores by move"
                 : "Inspect scores by move pair"
           }
-          aria-valuetext={describePair(displayed, solo, scoreFormat)}
+          aria-valuetext={describePair(displayed, detailPlayers, scoreFormat)}
           min={0}
           max={last}
           value={index}

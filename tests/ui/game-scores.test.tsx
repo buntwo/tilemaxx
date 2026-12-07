@@ -383,9 +383,10 @@ test("the score chart pairs adjacent plays and carries forward the score for a m
   fireEvent.change(slider, { target: { value: "1" } });
   expect(chartPosition("--score-cursor-x")).toBe(`${you[1][0]}px`);
   expect(slider.getAttribute("aria-valuetext")).toBe(
-    "Moves 1–2. You 80 points, PLANTED for 80 points, bingo. Opponent 67 points, RATION for 67 points",
+    "Moves 1–2. Opponent 67 points, RATION for 67 points. You 80 points, PLANTED for 80 points, bingo",
   );
-  expect(plays()).toEqual(["PLANTED+80 pts", "RATION+67 pts"]);
+  expect([...tooltip.querySelectorAll("dt")].map((label) => label.textContent)).toEqual(["Opp", "You"]);
+  expect(plays()).toEqual(["RATION+67 pts", "PLANTED+80 pts"]);
   expect(tooltip.querySelectorAll('.score-chart-play [aria-label="Bingo"]')).toHaveLength(1);
 });
 
@@ -582,11 +583,11 @@ test("consecutive plays by one player stay distinct in an older archived history
   const chart = screen.getByRole("figure", { name: "Score by move" });
   const slider = within(chart).getByRole("slider");
   expect(slider.getAttribute("aria-valuetext")).toBe(
-    "Moves 2–3. You 54 points, RAISED for 54 points. Opponent 32 points, STAIN for 20 points",
+    "Moves 2–3. Opponent 32 points, STAIN for 20 points. You 54 points, RAISED for 54 points",
   );
   fireEvent.change(slider, { target: { value: "1" } });
   expect(slider.getAttribute("aria-valuetext")).toBe(
-    "Move 1. You 0 points. Opponent 12 points, RAT for 12 points",
+    "Move 1. Opponent 12 points, RAT for 12 points. You 0 points",
   );
 });
 
@@ -619,6 +620,8 @@ test.each(["you", "opponent"] as const)(
     expect(pair).not.toBe(first);
     expect(screen.getByText("Moves 2–3")).toBeTruthy();
     expect(screen.getByText("Yet to play")).toBeTruthy();
+    expect([...container.querySelectorAll(".score-chart-tooltip dt")].map((label) => label.textContent))
+      .toEqual(player === "you" ? ["You", "Opp"] : ["Opp", "You"]);
     expect(screen.queryByRole("button", { name: /Jump to move/ })).toBeNull();
     rerender(showChart(3, 22, 20));
     expect(cursor()).toBe(pair);
@@ -640,7 +643,7 @@ test("the score chart starts over after a scoring reset and keeps the saved move
   ];
   const { rerender } = show(game);
   expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe(
-    "Move 2. You 0 points. Opponent 70 points, STEALER for 70 points, bingo",
+    "Move 2. Opponent 70 points, STEALER for 70 points, bingo. You 0 points",
   );
   expect(screen.getByText("Tracked move history").parentElement?.textContent).toContain("(2)");
   const scoring = { ...emptyScoring(), historyStart: 2 };
