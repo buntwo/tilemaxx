@@ -80,10 +80,11 @@ export function projectOpponentEntry(
     : undefined;
   const extension = mainWord?.cells.some((cell) => base[cell]) ? mainWord : undefined;
   const lastEntered = tiles.at(-1)?.index ?? anchor;
+  const nextIndex = index < end ? index : null;
   return {
-    direction, board, tiles, overwrites, crossings, mainWord, extension, issue, placement,
+    direction, board, tiles, overwrites, crossings, mainWord, extension, issue, placement, nextIndex,
     hasPlayedSuffix: mainWord?.cells.some((cell) => cell > lastEntered && base[cell]) ?? false,
-    canExtend: index < end && tiles.length < rackSize,
+    canExtend: nextIndex !== null && tiles.length < rackSize,
   };
 }
 

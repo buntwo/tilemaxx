@@ -5055,7 +5055,7 @@ label + label {
   max-height: 22px;
   fill: #000;
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 500;
 }
 .entry-chevrons {
   --entry-chevron-reach: 58%;

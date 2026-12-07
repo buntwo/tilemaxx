@@ -4735,6 +4735,40 @@ test("board entry keeps the directional chevron visible while entering a blank",
   expect(JSON.parse(localStorage.getItem("tilemaxx:workspace-preferences")!)).not.toHaveProperty("boardEntryIndicator");
 });
 
+test("Auto shows the blank immediately at the next square in each direction", async () => {
+  remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
+  opponentEntryWorker();
+  const user = await start(390);
+  const anchor = cell("H8: DW, start");
+  await user.click(anchor);
+  await user.keyboard(" ");
+  expect(cell("H8: blank awaiting a letter, across or down, start")).toBe(anchor);
+  expect(anchor.querySelector(".entry-blank text")?.textContent).toBe("?");
+  await user.keyboard("{Backspace}C ");
+  expect(anchor.querySelector(".tile-letter")?.textContent).toBe("C");
+  expect(cell("I8: blank awaiting a letter, across").querySelector(".entry-blank text")?.textContent).toBe("?");
+  expect(cell("H9: blank awaiting a letter, down").querySelector(".entry-blank text")?.textContent).toBe("?");
+  await user.keyboard("AT{ArrowDown}");
+  expect(document.querySelector(".entry-blank")).toBeNull();
+  expect(cell("H9: A blank, down preview").dataset.entryPreview).toBe("solid");
+  expect(current().board[112]).toBe("");
+  await user.keyboard("{Enter}");
+  expect([112, 127, 142].map((index) => current().board[index])).toEqual(["C", "a", "T"]);
+});
+
+test("the Auto blank preview follows the skip setting from a played anchor", async () => {
+  const initial = { ...game(), revision: 1 };
+  initial.board.splice(112, 3, ..."CAT");
+  remote.games[0] = initial;
+  const user = await start();
+  const anchor = await screen.findByRole("button", { name: /^H8: C/ });
+  await user.click(anchor);
+  await user.keyboard(" ");
+  expect(anchor.querySelector(".tile-letter")?.textContent).toBe("C");
+  expect(cell("K8: blank awaiting a letter, across")).toBeTruthy();
+  expect(cell("H9: blank awaiting a letter, down")).toBeTruthy();
+});
+
 test("skipping a played run down to the edge stops pasted entry in that column", async () => {
   const user = await start();
   await user.click(screen.getByRole("button", { name: /^H14:/ }));

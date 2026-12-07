@@ -287,6 +287,18 @@ export function useAutoEntry(
       ? onlyCorrections ? "No tiles to enter" : "Place one connected word"
       : undefined;
 
+  function blankPreviews() {
+    const previews = new Map<number, Direction[]>();
+    if (active?.mode !== "auto") return previews;
+    for (const direction of directions) {
+      const { nextIndex } = paths.find((path) => path.direction === direction) ??
+        projectOpponentEntry(board, template, active.anchor, [], direction, skipPlayedTiles);
+      if (nextIndex === null || (board[nextIndex] && !allowOverwrites)) continue;
+      previews.set(nextIndex, [...(previews.get(nextIndex) ?? []), direction]);
+    }
+    return previews;
+  }
+
   function begin(anchor: number, mode: EntryMode = "auto") {
     setAttempted(false);
     setDraft(
@@ -359,6 +371,7 @@ export function useAutoEntry(
     checking,
     unavailable,
     error: issue ?? selectionError,
+    blankPreviews,
     begin,
     choose,
     type,

@@ -74,6 +74,8 @@ test("Auto projects from an occupied square and scores new tiles against buffere
   const down = projectOpponentEntry(board, template, 112, ["S"], "down", true, true);
   assert.deepEqual(across.tiles, [{ index: 115, letter: "S" }]);
   assert.deepEqual(down.tiles, [{ index: 127, letter: "S" }]);
+  assert.equal(across.nextIndex, 116);
+  assert.equal(projectOpponentEntry(board, template, 112, [], "across", true).nextIndex, 115);
   assert.deepEqual(across.overwrites, []);
   assert.equal(across.placement?.word, "CATS");
   const input = [..."RA.S"];
@@ -90,6 +92,7 @@ test("Auto projects from an occupied square and scores new tiles against buffere
   const edge = projectOpponentEntry(board, template, 212, ["S"], "down", true, true);
   assert.equal(edge.issue, "Board edge");
   assert.deepEqual(edge.tiles, []);
+  assert.equal(edge.nextIndex, null);
 });
 
 test("typing and deletion form separate whole-word undo/redo steps across save acknowledgments", () => {

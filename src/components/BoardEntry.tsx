@@ -527,6 +527,9 @@ export function BoardInput({
   const boardSelection =
     !readOnly && !preview && !toggleMark && !locating && !defining ? selected : null;
   const showingAutoEntry = !!autoDraft && boardSelection !== null;
+  const autoBlankPreviews = pendingBlank && showingAutoEntry && autoDraft.mode === "auto"
+    ? autoEntry?.blankPreviews()
+    : undefined;
   const lookupLanguage = readOnly || toggleMark || locating ? undefined : definitionLanguage;
   const definitionBoard = useMemo(() => {
     if (!definePreview || !preview) return board;
@@ -628,9 +631,9 @@ export function BoardInput({
     const choice = draft.mode === "auto" ? draft.choice ?? autoEntry?.selected?.direction : draft.mode;
     const label = choice === "across" ? "Across" : choice === "down" ? "Down" : "";
     const mode = draft.mode === "auto" && label ? `Auto · ${label}` : label || "Auto";
+    if (pendingBlank) return `${start} · Type a blank’s letter`;
     if (autoEntry?.error)
       return <>{start} · {mode} · <span className="auto-entry-error">{autoEntry.error}</span></>;
-    if (pendingBlank) return `${start} · Type a blank’s letter`;
     if (!draft.letters.length) return `${start} · ${mode} · Type new tiles`;
     if (autoEntry?.checking) return `${start} · Checking word list…`;
     if (autoEntry?.unavailable)
@@ -972,7 +975,9 @@ export function BoardInput({
           ? autoDraft.letters.length ? undefined : autoDraft.choice ?? "both"
           : direction}
         entryTiles={showingAutoEntry ? entryTiles : undefined}
-        pendingBlank={pendingBlank && !(showingAutoEntry && autoDraft?.letters.length)}
+        blankPreviews={autoBlankPreviews ?? (pendingBlank && boardSelection !== null
+          ? new Map([[boardSelection, [direction]]])
+          : undefined)}
         uncertain={uncertain}
         wordScores={readOnly || toggleMark || locating || defining || definedWordCells ? undefined : wordScores}
         definedWordCells={definedWordCells}
