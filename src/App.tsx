@@ -1864,6 +1864,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   fetchPage={solver.page}
                   fetchShortlist={solver.shortlist}
                   runBingoHunter={solver.runBingoHunter}
+                  canAutoRunStyle={solver.canAutoRunStyle}
                   busy={busy}
                   calculating={solver.calculating || styleExchange.pending}
                   initialCalculating={solver.initialCalculating}

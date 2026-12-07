@@ -1,4 +1,4 @@
-import { isSimulatedStyle } from "../shared/simulated-styles";
+import { isSimulatedStyle, type SimulatedStyle } from "../shared/simulated-styles";
 import type { HunterProgress } from "./parallel-bingo-hunter";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { alphabetFor } from "../shared/alphabet";
@@ -41,6 +41,8 @@ const styleChoiceKey = (searchId: number, profile: PlayerProfile, bag: number, s
     profile, profileBagSize: bag, profileSeed: seed, profileSample: sample,
     profileScorelessTurns: styleScorelessTurns(profile, bag, scorelessTurns),
   })}`;
+const styleRunKey = (gameId: string, style: SimulatedStyle) =>
+  `tilemaxx:ran-style:${style}:${gameId}`;
 
 const emptySnapshot: Snapshot = { results: null, warnings: [] };
 type QueryReply = Extract<
@@ -80,6 +82,8 @@ export function useSolver(positionKey: string, game: Game | undefined, prepareWo
   const solving = useRef<number | undefined>(undefined);
   const startedAt = useRef(0);
   const visibleSearch = useRef<number | undefined>(undefined);
+  const freshStyleSearch = useRef<number | undefined>(undefined);
+  const lastStyleRuns = useRef(new Map<string, number>());
   const queries = useRef(new Map<number, (message?: QueryReply) => void>());
   const hunterProgress = useRef(new Map<number, (value: HunterProgress) => void>());
   const saved = useRef(new Map<string, Snapshot>());
@@ -194,6 +198,7 @@ export function useSolver(positionKey: string, game: Game | undefined, prepareWo
     stopSearch();
     stopBoardOdds();
     stopExchangeAdvice();
+    freshStyleSearch.current = undefined;
     const previous = visibleSearch.current;
     visibleSearch.current = next.results?.searchId;
     if (previous !== visibleSearch.current) discard(previous);
@@ -371,6 +376,7 @@ export function useSolver(positionKey: string, game: Game | undefined, prepareWo
     try {
       const active = startWorker();
       solving.current = id;
+      freshStyleSearch.current = id;
       const { dictionaryId, board, rack, excludedRackSlots, requiredRackSlots, template } = game;
       active.postMessage({
         id,
@@ -571,16 +577,38 @@ export function useSolver(positionKey: string, game: Game | undefined, prepareWo
     opponentHasFinalTurn: HunterOptions["opponentHasFinalTurn"];
     explanation: NonNullable<Extract<SolverMessage, { kind: "bingo-hunter" }>["summary"]>["passExplanation"];
   }>(undefined);
+  const gameId = game?.id;
+  const canAutoRunStyle = useCallback((style: SimulatedStyle, searchId: number) => {
+    if (!gameId || freshStyleSearch.current !== searchId) return false;
+    const key = styleRunKey(gameId, style);
+    const previous = lastStyleRuns.current.get(key);
+    if (previous !== undefined) return searchId > previous;
+    try {
+      return localStorage.getItem(key) === "true";
+    } catch {
+      return false;
+    }
+  }, [gameId]);
   const runBingoHunter = useCallback<RunBingoHunter>(async (searchId, options, signal, progress) => {
+    const { style } = options;
+    if (gameId && style && style !== "master") {
+      const key = styleRunKey(gameId, style);
+      lastStyleRuns.current.set(key, searchId);
+      try {
+        localStorage.setItem(key, "true");
+      } catch {
+        // The in-memory record still allows later searches in this tab.
+      }
+    }
     const result = await query({ kind: "bingo-hunter", searchId, ...options }, signal, progress);
-    if (!signal.aborted && result?.kind === "bingo-hunter" && options.style === "master") {
+    if (!signal.aborted && result?.kind === "bingo-hunter" && style === "master") {
       const { bagSize, scorelessTurns, opponentHasFinalTurn } = options;
       masterPass.current = {
         searchId, bagSize, scorelessTurns, opponentHasFinalTurn, explanation: result.summary?.passExplanation,
       };
     }
     return result?.kind === "bingo-hunter" ? result : undefined;
-  }, [query]);
+  }, [gameId, query]);
 
   function rememberResults() {
     if (!snapshot.results) return;
@@ -657,6 +685,7 @@ export function useSolver(positionKey: string, game: Game | undefined, prepareWo
     solve,
     cancelSearch: stopSearch,
     closeResults(repliesFinished: boolean) {
+      freshStyleSearch.current = undefined;
       if (current.results && !error && !computing && repliesFinished)
         setResultsClosed(true);
       else replaceResults();
@@ -669,6 +698,7 @@ export function useSolver(positionKey: string, game: Game | undefined, prepareWo
     shortlist,
     rankEndgame,
     runBingoHunter,
+    canAutoRunStyle,
     masterPass(searchId: number | undefined, bagSize: number, scorelessTurns: number | undefined, opponentHasFinalTurn?: boolean) {
       const saved = masterPass.current;
       if (saved && saved.searchId === searchId && saved.bagSize === bagSize &&

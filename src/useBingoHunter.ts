@@ -18,11 +18,14 @@ type HuntState = {
 export function useBingoHunter(
   key: string | undefined,
   run: RunBingoHunter | undefined,
-  { style, selected, autoStart, gameId, searchId, findMovesRequest, bagSize, scorelessTurns, opponentHasFinalTurn, workerLimit }:
-    Omit<HunterOptions, "resumeFrom"> & { selected: boolean; autoStart: boolean; gameId?: string; searchId?: number; findMovesRequest?: number },
+  { style, selected, canAutoRunStyle, searchId, bagSize, scorelessTurns, opponentHasFinalTurn, workerLimit }:
+    Omit<HunterOptions, "resumeFrom"> & {
+      selected: boolean;
+      canAutoRunStyle?: (style: SimulatedStyle, searchId: number) => boolean;
+      searchId?: number;
+    },
 ) {
   const active = useRef<AbortController>(undefined);
-  const lastStarted = useRef(new Map<SimulatedStyle, { gameId?: string; searchId: number; findMovesRequest?: number }>());
   const [states, setStates] = useState<Partial<Record<SimulatedStyle, HuntState>>>({});
   const saved = style ? states[style] : undefined;
   const current = saved?.key === key ? saved : undefined;
@@ -52,7 +55,6 @@ export function useBingoHunter(
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
-    lastStarted.current.set(style, { gameId, searchId, findMovesRequest });
     const previous = resumeFrom === undefined ? undefined : current?.result;
     const start = timingNow();
     const settings = { style, bagSize, scorelessTurns, opponentHasFinalTurn, workerLimit, resumeFrom };
@@ -77,25 +79,19 @@ export function useBingoHunter(
         if (!controller.signal.aborted) setState({ key, result: previous, error });
       },
     );
-  }, [style, key, run, gameId, searchId, findMovesRequest, current?.result, bagSize, scorelessTurns, opponentHasFinalTurn, workerLimit]);
+  }, [style, key, run, searchId, current?.result, bagSize, scorelessTurns, opponentHasFinalTurn, workerLimit]);
 
-  const masterNeedsRun = autoStart && !!key && !current;
+  const masterNeedsRun = style === "master" && !current;
   useEffect(() => {
-    if (style === "master") {
-      if (!masterNeedsRun) return;
-      // Wait for effect cleanup so a replayed setup cannot dispatch a second job.
-      let selected = true;
-      queueMicrotask(() => { if (selected) start(); });
-      return () => { selected = false; };
-    }
-    const previous = style && lastStarted.current.get(style);
-    // Reopening cached results or cancelling a hunt should leave the current run alone.
-    if (selected && key && gameId && previous && previous.gameId === gameId &&
-      searchId !== undefined && searchId > previous.searchId &&
-      findMovesRequest !== undefined && findMovesRequest > (previous.findMovesRequest ?? 0)) {
-      start();
-    }
-  }, [style, selected, key, masterNeedsRun, gameId, searchId, findMovesRequest, start]);
+    if (!selected || !style || !key || searchId === undefined) return;
+    // Wait for effect cleanup so a replayed setup cannot dispatch a second job.
+    let active = true;
+    queueMicrotask(() => {
+      if (active && (style === "master" ? masterNeedsRun : canAutoRunStyle?.(style, searchId)))
+        start();
+    });
+    return () => { active = false; };
+  }, [style, selected, key, masterNeedsRun, canAutoRunStyle, searchId, start]);
 
   return { current, start, cancel };
 }

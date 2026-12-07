@@ -1,4 +1,4 @@
-import { SIMULATED_STYLE_LABELS, isSimulatedStyle, simulatedStylesFor } from "../../shared/simulated-styles";
+import { SIMULATED_STYLE_LABELS, isSimulatedStyle, simulatedStylesFor, type SimulatedStyle } from "../../shared/simulated-styles";
 import { useBingoHunter } from "../useBingoHunter";
 import type { HunterProgress } from "../parallel-bingo-hunter";
 import type { RunBingoHunter } from "../useSolver";
@@ -243,6 +243,7 @@ export default function Results({
   fetchPage,
   fetchShortlist,
   runBingoHunter,
+  canAutoRunStyle,
   busy,
   calculating = false,
   initialCalculating = calculating,
@@ -289,6 +290,7 @@ export default function Results({
   opponentTurn?: boolean;
   fetchPage: FetchMovePage;
   runBingoHunter?: RunBingoHunter;
+  canAutoRunStyle?: (style: SimulatedStyle, searchId: number) => boolean;
   fetchShortlist: (
     searchId: number,
     options: ShortlistOptions,
@@ -483,10 +485,8 @@ export default function Results({
   const hunter = useBingoHunter(hunterKey, runBingoHunter, {
     style: bingoStyle,
     selected: hunterSelected,
-    autoStart: autoMaster,
-    gameId: analysisGame?.id,
+    canAutoRunStyle,
     searchId: resultSet?.searchId,
-    findMovesRequest,
     bagSize,
     scorelessTurns,
     opponentHasFinalTurn: replyAnalysis.opponentHasFinalTurn,

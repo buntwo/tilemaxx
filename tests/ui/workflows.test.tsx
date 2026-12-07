@@ -790,6 +790,70 @@ test("Bingo Mercenary starts on demand, then follows new move searches", async (
   expect(ordinaryBreakdown.getByText(`${playPoints} × 0.75 = ${weightedPlayPoints}`)).toBeTruthy();
 });
 
+test("a simulation remembers its first run per game and style across switches and reloads", async () => {
+  remote.games[0].rack = "RATS";
+  remote.games[0].revision++;
+  remote.games.push({ ...game(), id: "second", name: "Second game", rack: "CATS" });
+  const runs: (string | undefined)[] = [];
+  class HunterWorker extends SolverWorker {
+    postMessage(request: SolverRequest) {
+      if (request.kind === "bingo-hunter") {
+        runs.push(request.style);
+        this.onmessage?.({ data: {
+          id: request.id, kind: "bingo-hunter-progress",
+          progress: { phase: "sample", stage: 1, done: 1, total: 8 },
+        } });
+      } else if (request.kind !== "cancel-bingo-hunter") {
+        super.postMessage(request);
+      }
+    }
+  }
+  vi.stubGlobal("Worker", HunterWorker);
+  const mounted = render(<App />);
+  const user = userEvent.setup();
+  const find = async () => {
+    await user.click(await screen.findByRole("button", { name: "Find moves" }));
+    return screen.findByRole<HTMLSelectElement>("combobox", { name: "Playing style" });
+  };
+  const switchGame = async (name: RegExp) => {
+    await user.click(cell("Switch game"));
+    await user.click(await screen.findByRole("menuitemradio", { name }));
+    await screen.findByRole("heading", { name });
+  };
+  const progress = () => screen.findByText("1. Simulating replies · 1/8 moves");
+
+  await screen.findByRole("heading", { name: /First game/ });
+  await user.selectOptions(await find(), "bingo-hunter");
+  expect(runs).toEqual([]);
+  await user.click(cell("Run Bingo Mercenary"));
+  await progress();
+  await user.click(cell("Cancel"));
+  expect(cell("Run Bingo Mercenary")).toBeTruthy();
+
+  await switchGame(/Second game/);
+  await user.selectOptions(await find(), "bingo-hunter");
+  expect(runs).toEqual(["bingo-hunter"]);
+  await user.click(cell("Run Bingo Mercenary"));
+  await progress();
+
+  await switchGame(/First game/);
+  expect((await find()).value).toBe("bingo-hunter");
+  await progress();
+  expect(runs).toEqual(Array(3).fill("bingo-hunter"));
+
+  mounted.unmount();
+  render(<App />);
+  await screen.findByRole("heading", { name: /First game/ });
+  const style = await find();
+  expect(style.value).toBe("bingo-hunter");
+  await progress();
+  expect(runs).toEqual(Array(4).fill("bingo-hunter"));
+
+  await user.selectOptions(style, "tactician");
+  expect(cell("Run Bingo Tactician")).toBeTruthy();
+  expect(runs).toHaveLength(4);
+});
+
 test("Bingo styles run manually while Master starts on selection and reuses its result", async () => {
   const requests: Extract<SolverRequest, { kind: "bingo-hunter" }>[] = [];
   const masterRequests = () => requests.filter(({ style }) => style === "master");
