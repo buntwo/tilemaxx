@@ -86,6 +86,7 @@ export default function Board({
   definedWordCells,
   defining = false,
   showPremiums = false,
+  showHeatmapMiniTiles = false,
   onDefine,
   zoom,
 }: {
@@ -121,6 +122,7 @@ export default function Board({
   definedWordCells?: ReadonlySet<number>;
   defining?: boolean;
   showPremiums?: boolean;
+  showHeatmapMiniTiles?: boolean;
   onDefine?: (tile: HTMLButtonElement, index: number) => boolean;
   zoom?: BoardZoom;
 }) {
@@ -314,7 +316,13 @@ export default function Board({
             <text x="12" y="12" dy=".04em" textAnchor="middle" dominantBaseline="central">?</text>
           </svg>
         ) : tile ? (
-          <TileFace tile={tile} rules={template.rules} hidePoints={!!missing} premium={revealedPremium} />
+          <TileFace
+            tile={tile}
+            rules={template.rules}
+            hidePoints={!!missing}
+            premium={revealedPremium}
+            mini={showHeatmapMiniTiles && !!board[i] && !draft}
+          />
         ) : i === template.start ? (
           <>
             <Star

@@ -2390,11 +2390,36 @@ label + label {
   color: #f0fff4;
 }
 .move-heatmap-board .square.occupied:not(.ghost) > .board-cell-overlay[data-dimmed] { opacity: .4; }
-.move-heatmap-board .square.occupied:not(.ghost):has(> .board-cell-overlay[data-dimmed]) > .tile-face-content {
-  color: #000;
+.heatmap-mini-tile {
+  --mini-tile-color: light-dark(var(--tile), #d4c29c);
+  --mini-tile-padding: clamp(.65px, 8.2cqi, 4px);
+  --mini-tile-value-inset: calc((100% - 100cqi + 1.8px) / 2);
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: .88em;
+  font-size: var(--tile-letter-size);
+  color: #211b13;
 }
-.move-heatmap-board .square.occupied:not(.ghost):has(> .board-cell-overlay:not([data-dimmed])) > .tile-face-content {
-  color: #fff;
+.heatmap-mini-tile::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--mini-tile-padding));
+  border-radius: .19em;
+  background: var(--mini-tile-color);
+  box-shadow: inset 0 0 0 .75px #9b8159;
+}
+.heatmap-mini-tile > .tile-letter {
+  position: relative;
+  z-index: 1;
+}
+.move-heatmap-board .heatmap-mini-tile > .tile-points {
+  inset: auto max(-.67em, var(--mini-tile-value-inset)) max(-.4em, var(--mini-tile-value-inset)) auto;
+  padding: .04em .16em;
+  border-radius: .23em;
+  background: var(--mini-tile-color);
+  font-size: min(var(--tile-points-size), 10px);
+  transform-origin: right bottom;
 }
 .move-heatmap-board .square:not(.occupied):has(> .board-cell-overlay:not([data-dimmed])) > :is(.premium-label, .start-bonus:not(:empty)) {
   position: static;

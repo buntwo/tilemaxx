@@ -4,11 +4,12 @@ function tileLetter(tile: string) {
   return tile === "?" ? "" : tile.toUpperCase();
 }
 
-export default function TileFace({ tile, rules, hidePoints = false, premium }: {
+export default function TileFace({ tile, rules, hidePoints = false, premium, mini = false }: {
   tile: string;
   rules: Rules;
   hidePoints?: boolean;
   premium?: Premium;
+  mini?: boolean;
 }) {
   const letter = tileLetter(tile);
   const points = hidePoints ? undefined : tileScore(tile, rules);
@@ -27,7 +28,7 @@ export default function TileFace({ tile, rules, hidePoints = false, premium }: {
           <span className="tile-premium" aria-hidden="true">{premium}</span>
           <span className="premium-tile-glyph">{glyph}</span>
         </>
-      ) : glyph}
+      ) : mini ? <span className="heatmap-mini-tile">{glyph}</span> : glyph}
     </span>
   );
 }

@@ -8438,14 +8438,16 @@ test("the rounded heatmap outline follows holes and keeps diagonally touching re
   expect(outline()?.match(/Q/g)).toHaveLength(8);
 });
 
-test.each([390, 1200])("the heatmap preserves the coverage outline during move previews at %s px", async (width) => {
+test.each([390, 1200])("the heatmap keeps played tiles marked and preserves the outline during previews at %s px", async (width) => {
   const base = { ...game(), rack: "CATS" };
   const play = solve(new Lexicon(["CAT"]), base.board, base.rack, base.template)[0];
   remote.games[0] = { ...playTrackedMove(base, play), revision: 1 };
   const user = await start(width);
   await user.click(cell("Show premiums"));
   const played = screen.getByRole("button", { name: /^H8: [CAT]/ });
+  const playedValue = played.querySelector(".tile-points")?.textContent;
   expect(played.querySelector(".tile-premium")?.textContent).toBe("DW");
+  expect(played.querySelector(".heatmap-mini-tile")).toBeNull();
   const possible = within(screen.getByRole("region", { name: "Possible moves" }));
   await user.click(possible.getByRole("button", { name: "Find moves" }));
   const extension = (await possible.findAllByRole("button", { name: /^CATS, / }))[0];
@@ -8457,6 +8459,8 @@ test.each([390, 1200])("the heatmap preserves the coverage outline during move p
   const path = paths[0].getAttribute("d");
   expect(layer?.hasAttribute("data-dimmed")).toBe(false);
   expect(played.querySelector(".tile-premium")).toBeNull();
+  expect(played.querySelector(".heatmap-mini-tile .tile-points")?.textContent).toBe(playedValue);
+  expect(document.querySelectorAll(".move-heatmap-board .heatmap-mini-tile")).toHaveLength(3);
 
   if (width === 390) await user.pointer([{ keys: "[TouchA]", target: extension }, { keys: "[/TouchA]" }]);
   else await user.hover(extension);
@@ -8464,6 +8468,7 @@ test.each([390, 1200])("the heatmap preserves the coverage outline during move p
   expect(previews).toHaveLength(1);
   expect(previews[0].querySelector(".tile-letter")?.textContent).toBe("S");
   expect(previews[0].querySelector(".tile-premium")).toBeNull();
+  expect(previews[0].querySelector(".heatmap-mini-tile")).toBeNull();
   expect(paths[0].isConnected).toBe(true);
   expect(paths[0].getAttribute("d")).toBe(path);
   expect(played.querySelector(".board-cell-overlay")).toBe(layer);
@@ -8473,9 +8478,11 @@ test.each([390, 1200])("the heatmap preserves the coverage outline during move p
   expect(played.querySelector(".board-cell-overlay")).toBe(layer);
   expect(layer?.hasAttribute("data-dimmed")).toBe(true);
   expect(played.querySelector(".tile-premium")).toBeNull();
+  expect(played.querySelector(".heatmap-mini-tile .tile-points")?.textContent).toBe(playedValue);
 
   await user.click(cell("Done"));
   expect(played.querySelector(".board-cell-overlay")).toBeNull();
+  expect(played.querySelector(".heatmap-mini-tile")).toBeNull();
   expect(played.querySelector(".tile-premium")?.textContent).toBe("DW");
 });
 
