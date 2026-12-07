@@ -2035,6 +2035,7 @@ label + label {
 .tile-face:not(.square) { border-radius: min(6px, 18%); }
 .tile-face:is(.blank, .pending-blank) {
   --tile-face-edge: var(--blank-edge, #9fbccc);
+  --tile-letter-shadow: none;
   background: var(--blank-tile);
   color: var(--blank-ink);
 }
@@ -5084,6 +5085,7 @@ label + label {
 .square.occupied.ghost,
 .square[data-entry-preview],
 .rack-tile.move-preview .rack-face {
+  --tile-letter-shadow: none;
   --preview-dark: #598c65;
   --preview-tint: #a8d5b1;
   --preview-edge: #2b6040;
@@ -5183,6 +5185,7 @@ label + label {
   background: var(--archive-tile);
 }
 .square.occupied:is(.archive-edit, .trial-tile) {
+  --tile-letter-shadow: none;
   color: var(--archive-tile-ink);
   box-shadow:
     inset 0 var(--tile-face-shadow-offset) var(--archive-tile-edge),
@@ -5193,6 +5196,7 @@ label + label {
 }
 .square.occupied.word-hover {
   --word-highlight: var(--tile-word-highlight, light-dark(#dceccf, #b5d1a5));
+  --tile-letter-shadow: none;
   background-color: var(--word-highlight);
 }
 .board-entry .square.occupied:not(.ghost) {
@@ -5214,6 +5218,7 @@ label + label {
 }
 .board-grid .square.occupied[data-revealed-premium] {
   --tile-face-edge: color-mix(in srgb, var(--premium-color) 76%, #171e18);
+  --tile-letter-shadow: none;
   background: var(--premium-color);
   color: var(--premium-label, #fff);
   box-shadow: inset 0 var(--tile-face-shadow-offset) var(--tile-face-edge);
@@ -5615,6 +5620,7 @@ label + label {
   pointer-events: none;
 }
 .flying-tile {
+  --tile-letter-shadow: none;
   position: absolute;
   transform-origin: top left;
   box-shadow: 0 4px 9px #172b2533;
@@ -5636,6 +5642,7 @@ label + label {
   color: var(--muted);
 }
 .rack-tile.excluded .rack-face {
+  --tile-letter-shadow: none;
   background: var(--surface);
   color: var(--muted);
   box-shadow: none;
@@ -6872,10 +6879,12 @@ label + label {
   font-weight: 650;
 }
 .square[data-draft-tile]:not(.blank) {
+  --tile-letter-shadow: none;
   background: light-dark(#cfe7d4, #3b6447);
   color: var(--text);
 }
 .square[data-missing-rack] {
+  --tile-letter-shadow: none;
   background: light-dark(#fff1d8, #4b371c);
   color: light-dark(#85500d, #ffce83);
   box-shadow: none;
