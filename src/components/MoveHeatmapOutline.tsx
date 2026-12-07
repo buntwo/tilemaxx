@@ -1,8 +1,7 @@
-import { memo, useMemo } from "react";
+import { memo } from "react";
 
 const cornerRadius = 0.14;
 type Point = { x: number; y: number };
-type StraightRun = { axis: "H" | "V"; line: number; start: number; end: number };
 
 function roundedContour(points: readonly Point[]) {
   return points.map(({ x, y }, index) => {
@@ -18,7 +17,7 @@ function roundedContour(points: readonly Point[]) {
   }).join(" ") + " Z";
 }
 
-function outlineContours(cells: Uint32Array | readonly string[], size: number) {
+function outlineContours(cells: Uint32Array, size: number) {
   const stride = size + 1;
   // Each edge is encoded as four directions at its starting vertex, clockwise from east.
   const edges = new Set<number>();
@@ -54,63 +53,15 @@ function outlineContours(cells: Uint32Array | readonly string[], size: number) {
   return contours;
 }
 
-function straightRuns(contours: readonly Point[][]): StraightRun[] {
-  return contours.flatMap((points) => points.map((from, index) => {
-    const to = points[(index + 1) % points.length];
-    const horizontal = from.y === to.y;
-    const a = horizontal ? from.x : from.y;
-    const b = horizontal ? to.x : to.y;
-    return {
-      axis: horizontal ? "H" : "V",
-      line: horizontal ? from.y : from.x,
-      start: Math.min(a, b) + cornerRadius,
-      end: Math.max(a, b) - cornerRadius,
-    };
-  }));
-}
-
-function sharedOutlinePath(coverage: readonly Point[][], played: readonly StraightRun[]) {
-  const byLine = new Map<string, StraightRun[]>();
-  for (const run of played) {
-    const key = `${run.axis}${run.line}`;
-    const sameLine = byLine.get(key);
-    if (sameLine) sameLine.push(run);
-    else byLine.set(key, [run]);
-  }
-
-  // Only shade overlapping straight spans. Rounded turns retain their base outline colors.
-  const shared: string[] = [];
-  for (const run of straightRuns(coverage)) {
-    for (const other of byLine.get(`${run.axis}${run.line}`) ?? []) {
-      const start = Math.max(run.start, other.start);
-      const end = Math.min(run.end, other.end);
-      if (start >= end) continue;
-      shared.push(run.axis === "H" ? `M${start} ${run.line}H${end}` : `M${run.line} ${start}V${end}`);
-    }
-  }
-  return shared.join(" ");
-}
-
-export default memo(function MoveHeatmapOutline({ coverage, board, size }: {
+export default memo(function MoveHeatmapOutline({ coverage, size }: {
   coverage: Uint32Array;
-  board?: readonly string[];
   size: number;
 }) {
-  const contours = outlineContours(coverage, size);
-  const path = contours.map(roundedContour).join(" ");
-  const played = useMemo(() => {
-    const contours = board ? outlineContours(board, size) : [];
-    return { path: contours.map(roundedContour).join(" "), runs: straightRuns(contours) };
-  }, [board, size]);
-  if (!path && !played.path) return null;
-  const shared = played.runs.length ? sharedOutlinePath(contours, played.runs) : "";
+  const path = outlineContours(coverage, size).map(roundedContour).join(" ");
+  if (!path) return null;
   return (
     <svg className="move-heatmap-outline" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-      {/* Place green over the beige casing and under the beige stroke so the arms meet at crossings. */}
-      {played.path && <path className="move-heatmap-played-edge" d={played.path} vectorEffect="non-scaling-stroke" />}
-      {path && <path className="move-heatmap-coverage" d={path} vectorEffect="non-scaling-stroke" />}
-      {played.path && <path className="move-heatmap-played" d={played.path} vectorEffect="non-scaling-stroke" />}
-      {shared && <path className="move-heatmap-shared" d={shared} strokeDasharray="10 8" vectorEffect="non-scaling-stroke" />}
+      <path d={path} vectorEffect="non-scaling-stroke" />
     </svg>
   );
 });

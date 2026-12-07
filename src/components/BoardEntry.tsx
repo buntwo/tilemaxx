@@ -937,7 +937,7 @@ export function BoardInput({
             lightInk: count > 0 && density < .5,
           };
         })}
-        gridOverlay={coverage && <MoveHeatmapOutline coverage={coverage} board={board} size={n} />}
+        gridOverlay={coverage && <MoveHeatmapOutline coverage={coverage} size={n} />}
         onSelect={toggleMark ?? select}
         onTileHold={readOnly || toggleMark || locating || defining ? undefined : (index) => {
           resetHistory();

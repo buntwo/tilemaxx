@@ -8220,36 +8220,7 @@ test("the rounded heatmap outline follows holes and keeps diagonally touching re
   expect(outline()?.match(/Q/g)).toHaveLength(8);
 });
 
-test("the heatmap alternates on shared grid lines and joins all four arms at a crossing", () => {
-  const coverage = Uint32Array.of(
-    0, 0, 0, 0,
-    1, 1, 1, 1,
-    0, 0, 0, 0,
-    0, 0, 0, 0,
-  );
-  const board = [
-    "", "A", "B", "",
-    "", "C", "D", "",
-    "", "", "E", "",
-    "", "", "", "",
-  ];
-  const { container, rerender } = render(<MoveHeatmapOutline coverage={coverage} board={board} size={4} />);
-  const paths = [...container.querySelectorAll("path")];
-  expect(paths.map((path) => path.getAttribute("class"))).toEqual([
-    "move-heatmap-played-edge", "move-heatmap-coverage", "move-heatmap-played", "move-heatmap-shared",
-  ]);
-  expect(container.querySelector("mask")).toBeNull();
-  expect(paths[1].getAttribute("d")).toContain("L0.14 2");
-  expect(paths[2].getAttribute("d")).toContain("L3 2.86");
-  expect(paths[3].getAttribute("d")?.replace(/\d+\.\d+/g, (value) => Number(value).toFixed(2))).toBe("M1.14 2H1.86");
-  expect(paths[3].getAttribute("stroke-dasharray")).toBe("10 8");
-  expect(paths[3].getAttribute("vector-effect")).toBe("non-scaling-stroke");
-
-  rerender(<MoveHeatmapOutline coverage={Uint32Array.of(1, 0, 0, 0)} board={["", "A", "", ""]} size={2} />);
-  expect(container.querySelector(".move-heatmap-shared")?.getAttribute("d")).toBe("M1 0.14V0.86");
-});
-
-test("the heatmap outlines connected played tiles separately from previews and square matches", async () => {
+test("the heatmap outlines move coverage only and updates the overlay on played tiles", async () => {
   const base = { ...game(), rack: "CATS" };
   const play = solve(new Lexicon(["CAT"]), base.board, base.rack, base.template)[0];
   remote.games[0] = { ...playTrackedMove(base, play), revision: 1 };
@@ -8259,22 +8230,26 @@ test("the heatmap outlines connected played tiles separately from previews and s
   const extension = (await possible.findAllByRole("button", { name: /^CATS, / }))[0];
   await user.click(cell("Move heatmap"));
 
-  const played = document.querySelector(".move-heatmap-played");
-  const path = played?.getAttribute("d");
-  expect(path?.match(/Q/g)).toHaveLength(4);
-  expect(path?.match(/Z/g)).toHaveLength(1);
+  const played = screen.getByRole("button", { name: /^H8: [CAT].*\b[1-9]\d* possible moves?/ });
+  const layer = played.querySelector(".board-cell-overlay");
+  const paths = document.querySelectorAll(".move-heatmap-outline path");
+  expect(paths).toHaveLength(1);
+  const path = paths[0].getAttribute("d");
+  expect(layer?.hasAttribute("data-dimmed")).toBe(false);
 
   await user.hover(extension);
   expect(document.querySelectorAll(".board-entry .ghost")).toHaveLength(1);
-  expect(played?.getAttribute("d")).toBe(path);
+  expect(paths[0].isConnected).toBe(true);
+  expect(paths[0].getAttribute("d")).toBe(path);
+  expect(played.querySelector(".board-cell-overlay")).toBe(layer);
   await user.click(screen.getByRole("button", { name: /^A1:/ }));
   await screen.findByRole("heading", { name: "No matching words" });
-  await waitFor(() => expect(document.querySelectorAll(".move-heatmap-outline path")).toHaveLength(2));
-  expect(played?.isConnected).toBe(true);
-  expect(played?.getAttribute("d")).toBe(path);
+  await waitFor(() => expect(document.querySelector(".move-heatmap-outline")).toBeNull());
+  expect(played.querySelector(".board-cell-overlay")).toBe(layer);
+  expect(layer?.hasAttribute("data-dimmed")).toBe(true);
 
   await user.click(cell("Done"));
-  expect(document.querySelector(".move-heatmap-outline")).toBeNull();
+  expect(played.querySelector(".board-cell-overlay")).toBeNull();
 });
 
 test("the heatmap keeps its last painted region while discarding outdated replies", async () => {
