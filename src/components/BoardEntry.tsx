@@ -50,6 +50,7 @@ type EditKind = "enter" | "erase" | "blank";
 type MoveFilterSelection = {
   marks: ReadonlySet<number>;
   coverage?: Uint32Array;
+  coverageFiltered?: boolean;
   coveragePending?: boolean;
   onToggle?: (index: number) => void;
 };
@@ -493,7 +494,14 @@ export function BoardInput({
     : "";
   const toggleMark = readOnly ? undefined : moveFilter?.onToggle;
   const coverage = toggleMark ? moveFilter?.coverage : undefined;
-  const peakCoverage = coverage ? Math.max(...coverage) : 0;
+  let minCoverage = Infinity;
+  let peakCoverage = 0;
+  for (const count of coverage ?? []) {
+    if (!count) continue;
+    minCoverage = Math.min(minCoverage, count);
+    peakCoverage = Math.max(peakCoverage, count);
+  }
+  const scaleStart = moveFilter?.coverageFiltered ? minCoverage : 0;
   const locating = coordinateQuery !== null && !readOnly && !toggleMark;
   const boardSelection =
     !readOnly && !preview && !toggleMark && !locating && !defining ? selected : null;
@@ -926,13 +934,14 @@ export function BoardInput({
         selectingSquares={!!toggleMark}
         cellOverlay={coverage && ((index) => {
           const count = coverage[index];
+          const density = minCoverage < peakCoverage ? (count - scaleStart) / (peakCoverage - scaleStart) : .5;
           return {
             style: count ? {
-              "--move-heat-density": `${(100 * count) / peakCoverage}%`,
+              "--move-heat-density": `${100 * density}%`,
             } as CSSProperties : {},
             label: `${count.toLocaleString()} ${count === 1 ? "possible move" : "possible moves"}`,
             dimmed: count === 0,
-            lightInk: count > 0 && count * 2 < peakCoverage,
+            lightInk: count > 0 && density < .5,
           };
         })}
         gridOverlay={coverage && <MoveHeatmapOutline coverage={coverage} board={board} size={n} />}

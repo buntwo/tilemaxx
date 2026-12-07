@@ -1733,6 +1733,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   moveFilter={{
                     marks: squareFilter.marks,
                     coverage: squareFilter.coverage,
+                    coverageFiltered: squareFilter.coverageFiltered,
                     coveragePending: squareFilter.coveragePending,
                     onToggle: squareFilter.selecting ? (index) => {
                       squareFilter.toggle(index);

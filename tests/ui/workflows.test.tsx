@@ -8145,6 +8145,7 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   const density = (square: HTMLElement) => parseFloat(square.querySelector<HTMLElement>(".board-cell-overlay")!.style.getPropertyValue("--move-heat-density"));
   const outline = () => document.querySelector(".move-heatmap-outline path")?.getAttribute("d");
   const fullOutline = outline();
+  const unfilteredDensity = density(covered);
   expect(density(center)).toBeGreaterThan(density(covered));
   expect(fullOutline).toContain("Q");
   expect(center.querySelector("[data-light-ink]")).toBeNull();
@@ -8162,9 +8163,14 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   expect(singleMarkedCount).toEqual(covered.title);
   expect(outline()).not.toBe(fullOutline);
   const further = screen.getByRole("button", { name: /^K8:.*\b[1-9]\d* possible moves?/ });
+  expect(density(covered)).toBe(100);
+  expect(density(further)).toBe(0);
+  expect(further.querySelector("[data-light-ink]")).toBeTruthy();
+  expect(further.querySelector("[data-dimmed]")).toBeNull();
   await user.click(further);
   await screen.findByRole("button", { name: /^G8:.*\b0 possible moves/ });
   expect(parseInt(center.title)).toBeLessThan(parseInt(singleMarkedCount));
+  expect([center, covered, further].map(density)).toEqual([50, 50, 50]);
   expect(outline()).toContain("Q7 7");
   expect(outline()).toContain("Q11 8");
   expect(outline()?.match(/Q/g)).toHaveLength(4);
@@ -8176,6 +8182,7 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   await screen.findByRole("button", { name: /^H8:.*\b[1-9]\d* possible moves?/ });
   await user.click(cell("Clear"));
   expect(outline()).toBe(fullOutline);
+  expect(density(covered)).toBe(unfilteredDensity);
   expect(await screen.findAllByRole("button", { name: /^CAT, / })).toHaveLength(original.length);
   await user.click(covered);
   await user.click(cell("Done"));
@@ -8280,18 +8287,21 @@ test("the heatmap keeps its last painted region while discarding outdated replie
   await user.click(cell("Move heatmap"));
   const center = screen.getByRole<HTMLButtonElement>("button", { name: /^H8:/ });
   const fullCount = center.title;
-  const layer = center.querySelector(".board-cell-overlay");
+  const layer = screen.getByRole("button", { name: /^K8:/ }).querySelector<HTMLElement>(".board-cell-overlay");
+  const fullDensity = layer?.style.getPropertyValue("--move-heat-density");
   const outline = document.querySelector(".move-heatmap-outline path");
   const fullPath = outline?.getAttribute("d");
 
   await user.click(screen.getByRole("button", { name: /^I8:/ }));
   expect(center.title).toBe(fullCount);
-  expect(center.querySelector(".board-cell-overlay")).toBe(layer);
+  expect(screen.getByRole("button", { name: /^K8:/ }).querySelector(".board-cell-overlay")).toBe(layer);
+  expect(layer?.style.getPropertyValue("--move-heat-density")).toBe(fullDensity);
   expect(outline?.isConnected).toBe(true);
   expect(center.closest(".board-entry")?.getAttribute("aria-busy")).toBe("true");
 
   await act(async () => replies[0]());
   expect(center.title).not.toBe(fullCount);
+  expect(layer?.style.getPropertyValue("--move-heat-density")).toBe("0%");
   const singlePath = outline?.getAttribute("d");
   expect(singlePath).not.toBe(fullPath);
 
@@ -8300,7 +8310,8 @@ test("the heatmap keeps its last painted region while discarding outdated replie
   expect(replies).toHaveLength(3);
   expect(outline?.getAttribute("d")).toBe(singlePath);
   expect(outline?.isConnected).toBe(true);
-  expect(center.querySelector(".board-cell-overlay")).toBe(layer);
+  expect(screen.getByRole("button", { name: /^K8:/ }).querySelector(".board-cell-overlay")).toBe(layer);
+  expect(layer?.style.getPropertyValue("--move-heat-density")).toBe("0%");
 
   await act(async () => replies[2]());
   await act(async () => replies[1]());

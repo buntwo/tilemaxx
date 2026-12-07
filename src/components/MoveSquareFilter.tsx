@@ -53,6 +53,7 @@ export function useMoveSquareFilter(
     selecting: mode !== undefined,
     heatmap,
     coverage: heatmap ? coverage : undefined,
+    coverageFiltered: !!coverage && coverage !== results?.squareCoverage,
     coveragePending,
     setMode(mode?: SquareSelectionMode) {
       setSelection((current) => ({ ...current, mode, heatmapSearchId: mode === "heatmap" ? searchId : undefined }));
