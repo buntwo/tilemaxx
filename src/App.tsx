@@ -2464,10 +2464,6 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
             if (busy) solver.cancelSearch();
             solver.cancelBoardOdds();
             updateSavedGame(archive ? archiveForReview(next) : next);
-            if (archive)
-              chooseGame(
-                activeGames.find((item) => item.id !== next.id)?.id ?? "",
-              );
             setDialog(null);
             notify(
               archive

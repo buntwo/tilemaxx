@@ -7889,8 +7889,9 @@ test("entering the opponent's final tile updates the score and ends the game on 
   expect(scoreDelta()?.textContent).toBe("−16");
 });
 
-test("end game defaults to deductions and archiving with both settings reversible", async () => {
+test("end game defaults to deductions and opens the finished archive when archiving", async () => {
   const fixture = remote.games[0];
+  remote.games.push({ ...game(), id: "other-active", name: "Other active game" });
   fixture.revision = 1;
   fixture.board.splice(112, 3, "C", "A", "T");
   fixture.rack = "Q";
@@ -7960,6 +7961,10 @@ test("end game defaults to deductions and archiving with both settings reversibl
   );
   await user.click(reopened.getByRole("button", { name: "End game" }));
   expect(screen.getByText("Game ended and archived.")).toBeTruthy();
+  expect(location.pathname).toBe(`/games/${fixture.id}`);
+  expect(screen.getByRole("heading", { name: "First game" })).toBeTruthy();
+  expect(navLink("Archived games").getAttribute("aria-current")).toBe("page");
+  expect(scoreTotals()).toBe("30–24");
   await act(() => store.flush());
   expect(remote.games[0]).toMatchObject({
     archived: true,
