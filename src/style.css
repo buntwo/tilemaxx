@@ -5096,9 +5096,9 @@ label + label {
   box-shadow: inset 0 var(--tile-face-shadow-offset) var(--preview-edge);
   -webkit-tap-highlight-color: transparent;
 }
-/* Auto greens use the static move preview at +1 and -10 OKLCH lightness points. */
+/* Auto greens use the static move preview at +6 and -10 OKLCH lightness points. */
 .square[data-entry-preview="solid"] {
-  --entry-preview: #72a47d;
+  --entry-preview: #81b38c;
 }
 .square:is([data-entry-preview="invalid"], [data-entry-preview="ghost-invalid"]) {
   --entry-preview: light-dark(#c65e53, #df786c);
