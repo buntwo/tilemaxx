@@ -5982,7 +5982,7 @@ label + label {
   font-size: 12px;
 }
 .tile-pool-grid {
-  --tile-pool-badge-width: 51px;
+  --tile-pool-badge-width: 47px;
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--tile-pool-badge-width));
   gap: 4px;
@@ -5990,6 +5990,7 @@ label + label {
   padding: 0;
   margin: 0;
 }
+.tile-pool-grid[data-wide-letter] { --tile-pool-badge-width: 51px; }
 .tile-pool-grid[data-count-characters="6"] { --tile-pool-badge-width: 57px; }
 .tile-pool-grid[data-count-characters="7"] { --tile-pool-badge-width: 65px; }
 .tile-pool-grid[data-count-characters="8"] { --tile-pool-badge-width: 71px; }
@@ -5997,7 +5998,7 @@ label + label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2px;
+  gap: 1px;
   border: 1px solid transparent;
   border-radius: 4px;
   padding: 3px 2px;

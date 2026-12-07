@@ -21,10 +21,15 @@ export default function TilePool({
 }) {
   const [filter, setFilter] = useState("all");
   const { tiles, totals, total, excess } = pool;
-  const countCharacters = Math.max(...tiles.map(({ count, startingCount, excess }) =>
-    `${excess ? -excess : count}/${startingCount}`.length,
-  ));
-  const visible = tiles.filter((tile) => {
+  const tileCounts = tiles.map((tile) => ({
+    ...tile,
+    ratio: `${tile.excess ? -tile.excess : tile.count}/${tile.startingCount}`,
+  }));
+  const countCharacters = Math.max(...tileCounts.map(({ ratio }) => ratio.length));
+  const wideLetter = countCharacters === 5 && tileCounts.some(({ symbol, ratio }) =>
+    ratio.length === 5 && "MWÆØ".includes(symbol),
+  );
+  const visible = tileCounts.filter((tile) => {
     switch (filter) {
       case "remaining":
         return tile.count > 0;
@@ -123,15 +128,16 @@ export default function TilePool({
               className="tile-pool-grid"
               aria-label="Unseen tile counts"
               data-count-characters={countCharacters > 5 ? countCharacters : undefined}
+              data-wide-letter={wideLetter || undefined}
             >
-              {visible.map(({ symbol, count, startingCount, kind, excess: extra }) => (
+              {visible.map(({ symbol, count, startingCount, kind, excess: extra, ratio }) => (
                 <li
                   key={symbol}
                   className={`tile-pool-tile ${extra ? "overdrawn" : !count ? "exhausted" : count <= 2 ? "count-low" : count <= 5 ? "count-mid" : "count-high"}`}
                   aria-label={`${kind === "blank" ? "Blank" : symbol}: ${extra ? `${extra} extra` : `${count} unseen`}, ${startingCount} in set`}
                 >
                   <strong>{symbol}</strong>
-                  <span>{extra ? -extra : count}/{startingCount}</span>
+                  <span>{ratio}</span>
                 </li>
               ))}
             </ul>
