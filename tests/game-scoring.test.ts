@@ -284,6 +284,9 @@ test("manual game results preserve the finish timestamp through saves, undo, red
   assert.equal(saved.scoring?.end?.endedAt, finishedAt.toISOString());
   assert.deepEqual(gameScoreTotals(saved.scoring), scores);
   const archive = summarizeGame(archiveGame(saved));
+  assert.equal(archive.resigned, true);
+  assert.equal(summarizeGame(saved).resigned, undefined);
+  assert.equal(summarizeGame(archiveGame(game)).resigned, undefined);
   assert.equal(archive.endedOn, endedOn);
   assert.equal(archive.archiveSortTime, finishedAt.getTime());
   assert.deepEqual(archive.score, {
@@ -314,8 +317,35 @@ test("manual game results preserve the finish timestamp through saves, undo, red
     endedAt: nextDay.toISOString(),
   });
   const unscoredArchive = summarizeGame(archiveGame(unscored));
+  assert.equal(unscoredArchive.resigned, true);
   assert.equal(unscoredArchive.score, null);
   assert.equal(unscoredArchive.endedOn, "2026-11-17");
+});
+
+test("archived manual finishes use the ruleset's pass or scoreless-turn limit", () => {
+  const moves = (count: number, exchange = false) => Array.from({ length: count }, (_, index) => ({
+    player: index % 2 ? "opponent" as const : "you" as const,
+    word: "PASS",
+    score: 0,
+    bingo: false,
+    at: "2026-11-16T12:00:00Z",
+    action: index === 1 && exchange ? { kind: "exchange" as const } : { kind: "pass" as const },
+  }));
+  const archived = (rules: Game["template"]["rules"], history: Game["trackedMoves"]) => {
+    const game = fixture();
+    return archiveGame(endGameManually({
+      ...game,
+      template: { ...game.template, rules },
+      trackedMoves: history,
+    }, { manual: true }));
+  };
+  assert.equal(summarizeGame(archived("lexulous", moves(2))).resigned, undefined);
+  assert.equal(summarizeGame(archived("lexulous", moves(2, true))).resigned, true);
+  assert.equal(summarizeGame(archived("wordfeud", moves(2))).resigned, true);
+  assert.equal(summarizeGame(archived("wordfeud", moves(3))).resigned, undefined);
+  assert.equal(summarizeGame(archived("scrabble", moves(6, true))).resigned, undefined);
+  const frozen = archived("wordfeud", moves(2));
+  assert.equal(summarizeGame({ ...frozen, scoring: emptyScoring(), trackedMoves: moves(3) }).resigned, true);
 });
 
 test("active move age uses the last retained turn's original timestamp", (t) => {
@@ -522,6 +552,7 @@ test("solo play finishes only after every tile is played and keeps a single scor
   assert.deepEqual(redo(undo(finished)).scoring, finished.scoring);
 
   const archived = gameSchema.parse(archiveGame(finished));
+  assert.equal(summarizeGame(archiveGame({ ...finished, scoring: { ...finished.scoring!, end: { manual: true } } })).resigned, undefined);
   assert.equal(summarizeGame(archived).solo, true);
   const fresh = newGameFromSettings(archived, "2026-11-21");
   assert.equal(fresh.solo, true);
@@ -631,6 +662,10 @@ test("Crossplay waits for two final turns after your draw empties the bag", () =
 
   const saved = gameSchema.parse(archiveGame(finished));
   assert.deepEqual(displayedGameScoring(saved)?.end, finished.scoring?.end);
+  assert.equal(summarizeGame(saved).resigned, undefined);
+  const manual = (game: Game) => archiveGame({ ...game, scoring: { ...game.scoring!, end: { manual: true } } });
+  assert.equal(summarizeGame(manual(finished)).resigned, undefined);
+  assert.equal(summarizeGame(manual(passed)).resigned, true);
   assert.equal(undo(finished).scoring?.end, undefined);
   assert.deepEqual(redo(undo(finished)).scoring?.end, finished.scoring?.end);
   const resumed = resumeFinishedGame(finished);

@@ -17,7 +17,7 @@ import OptimalExchange from "../../src/components/OptimalExchange";
 import { GameStore, store } from "../../src/store";
 import { archiveForReview } from "../../shared/archive-history";
 import { BoardEditHistory } from "../../shared/board-entry";
-import { emptyScoring, playTrackedMove, recordBoardlessTurn, recordOpponentPlay } from "../../shared/game-scoring";
+import { emptyScoring, endGameManually, playTrackedMove, recordBoardlessTurn, recordOpponentPlay } from "../../shared/game-scoring";
 import { summarizeGame } from "../../shared/game-index";
 import { PRESETS, templateForLanguage } from "../../shared/presets";
 import { importBoard } from "../../shared/screenshot";
@@ -7099,6 +7099,24 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   expect(screen.getByRole("heading", { name: "First game" })).toBeTruthy();
   expect(cell("Switch game")).toBeTruthy();
   expect(navLink("Active games").getAttribute("aria-current")).toBe("page");
+});
+
+test("Archived games puts a white flag before the score of an inferred resignation", async () => {
+  remote.games.push(
+    archiveGame(endGameManually({ ...game(), id: "quit", name: "Quit early" }, {
+      manual: true, scores: { you: 150, opponent: 127 }, outcome: "win",
+    })),
+    archiveGame(endGameManually({ ...game(), id: "unscored", name: "Unscored finish" }, { manual: true })),
+    archiveGame({ ...game(), id: "unfinished", name: "Archived during play" }),
+  );
+  const user = await start();
+  await user.click(navLink("Archived games"));
+  const archive = within(screen.getByRole("region", { name: "Archived games" }));
+  const quit = archive.getByRole("button", { name: /^Quit early/ });
+  expect(quit.querySelector(".game-score-totals")?.firstElementChild?.classList.contains("game-score-resigned")).toBe(true);
+  expect(quit.getAttribute("aria-description")).toContain("Assumed quit or resignation");
+  expect(archive.getByRole("button", { name: /^Unscored finish/ }).querySelector(".game-score-resigned")).toBeTruthy();
+  expect(archive.getByRole("button", { name: /^Archived during play/ }).querySelector(".game-score-resigned")).toBeNull();
 });
 
 test("game tags can be edited and filtered in the active and archived game lists", async () => {

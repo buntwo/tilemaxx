@@ -1067,6 +1067,11 @@ label + label {
   gap: 4px;
   line-height: 1;
 }
+.game-score-resigned {
+  flex: none;
+  fill: #fff;
+  color: light-dark(#474b48, #fff);
+}
 .game-heading .game-score-totals {
   position: relative;
   align-self: stretch;

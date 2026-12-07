@@ -1,6 +1,9 @@
+import { Flag } from "lucide-react";
 import type { GameScoreSummary } from "../../shared/game-scoring";
 import type { Player } from "../../shared/model";
 import { scoreTone, signedPoints } from "../score-tone";
+
+export const resignationDescription = "Assumed quit or resignation";
 
 const status = {
   archived: "Archived game",
@@ -26,6 +29,7 @@ export default function GameScoreBadge({
   prominent = false,
   showMargin = false,
   showNoScore = false,
+  resigned = false,
   label = "Tracked score",
   onReplay,
 }: {
@@ -34,14 +38,18 @@ export default function GameScoreBadge({
   prominent?: boolean;
   showMargin?: boolean | "inline";
   showNoScore?: boolean;
+  resigned?: boolean;
   label?: string;
   onReplay?: () => void;
 }) {
   const badgeClass = prominent
     ? "game-title-score game-scoreboard"
     : "game-title-score";
+  const flag = resigned && <Flag size={13} className="game-score-resigned" aria-hidden="true" />;
   if (!score)
-    return showNoScore ? (
+    return resigned ? (
+      <span className={badgeClass} title={resignationDescription}>{flag}</span>
+    ) : showNoScore ? (
       <span className={badgeClass} data-outcome="untracked">
         No score
       </span>
@@ -84,13 +92,16 @@ export default function GameScoreBadge({
       role={onReplay ? undefined : "group"}
       aria-label={onReplay ? "Replay finish animation" : label}
       aria-description={onReplay ? describeGameScore(score) : badgeDescription}
-      title={onReplay ? "Replay finish animation" : badgeDescription}
+      title={onReplay ? "Replay finish animation" : resigned
+        ? `${resignationDescription}. ${badgeDescription}`
+        : badgeDescription}
       data-outcome={score.outcome}
       data-turn={currentTurn}
       data-solo={score.solo}
       onClick={onReplay}
     >
       <span className="game-score-totals">
+        {flag}
         {currentTurn && (
           <span
             className="game-score-turn-marker score-turn-chevron"

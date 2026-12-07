@@ -8,7 +8,7 @@ import { gameLanguageCode, wordListLanguage, wordListLanguageLabels } from "../.
 import type { ActiveGameSort as GameListSort, GameListFilters } from "../navigation";
 import { gamePlatformLabel } from "../premium-palettes";
 import { IncompleteMoveHistoryIcon, GameMetadata } from "./GameDetails";
-import GameScoreBadge, { describeGameScore } from "./GameScoreBadge";
+import GameScoreBadge, { describeGameScore, resignationDescription } from "./GameScoreBadge";
 import GameTagBadges from "./GameTagBadges";
 import GameTagInput from "./GameTagInput";
 import LayoutThumbnail from "./LayoutThumbnail";
@@ -77,11 +77,11 @@ function GameListValues({ game, now }: { game: GameSummary; now: number }) {
     : days < 3 ? "blue"
     : days < 7 ? "yellow"
     : "red";
-  if (!moves && !elapsed && !game.score) return null;
+  if (!moves && !elapsed && !game.score && !game.resigned) return null;
   return (
     <span className="game-list-values">
       {moves && <span className="game-list-move">{moves}</span>}
-      <GameScoreBadge score={game.score} showMargin="inline" />
+      <GameScoreBadge score={game.score} showMargin="inline" resigned={game.resigned} />
       {elapsed && (
         <time className="game-list-move-age" data-age-color={ageColor} dateTime={at ?? undefined}>
           {elapsed}
@@ -257,9 +257,10 @@ export default function GameList({
                     <li key={game.id}>
                       <button
                         className="game-list-open"
-                        aria-description={
-                          game.score ? describeGameScore(game.score, true) : undefined
-                        }
+                        aria-description={[
+                          game.score && describeGameScore(game.score, true),
+                          game.resigned && `${resignationDescription}.`,
+                        ].filter(Boolean).join(" ") || undefined}
                         onClick={() => onOpen(game.id)}
                       >
                         <LayoutThumbnail

@@ -12,6 +12,7 @@ import {
 import {
   currentScoreStart,
   displayedGameScoring,
+  inferredResignation,
   isImportedPosition,
   nextPlayerToMove,
   summarizeGameScore,
@@ -60,6 +61,7 @@ export type GameSummary = Pick<
   lastMoveAt?: string | null;
   unplayed?: boolean;
   archiveSortTime?: number | null;
+  resigned?: true;
   language?: ReturnType<typeof gameWordLanguage>;
   archiveStats?: ArchivedGameStats | null;
   archiveMoves?: { count: number; complete: boolean };
@@ -209,6 +211,7 @@ export function summarizeGame(game: Game): GameSummary {
     revision,
     language: gameWordLanguage(template.rules),
     ...(archived && {
+      ...(inferredResignation(archivePosition, history) && { resigned: true }),
       archiveSortTime: Number.isFinite(archiveSortTime) ? archiveSortTime : null,
       archiveStats: summarizeArchivedStats(archivePosition, fullMoveHistory),
       archiveMoves: { count: history.length, complete: completeMoveCount },

@@ -1,4 +1,4 @@
-import { rackOutAdjustment } from "./endgame";
+import { endgameStreaks, rackOutAdjustment } from "./endgame";
 import { playableWord } from "./alphabet";
 import {
   applyMove,
@@ -1325,6 +1325,34 @@ export function playTrackedMove(
   });
 }
 
+function recordedRackOut(game: Game, last: TrackedMove | undefined) {
+  if (!last || last.action || !game.scoring?.[last.player].moves) return;
+  const end = rackOutResult(game, last.player);
+  if (!end) return;
+  const position = last.review ?? reviewTurns(game).at(-1)?.position;
+  if (!position?.tiles.length || !placementMatchesBoard(position, game.board)) return;
+  if (last.player === "you" && !emptiedRack(position)) return;
+  return end;
+}
+
+/** A manually recorded finish without evidence of a rules-based ending. */
+export function inferredResignation(game: Game, history: readonly TrackedMove[]): boolean {
+  const end = game.scoring?.end;
+  if (!end || !("manual" in end)) return false;
+  const { rules } = game.template;
+  if (rules === "crossplay" && !game.solo)
+    return crossplayTurnsRemaining(game) !== 0;
+  if (recordedRackOut(game, history.at(-1))) return false;
+
+  const streak = endgameStreaks[rules];
+  if (!streak || history.length < streak.limit) return true;
+  const finalTurns = history.slice(-streak.limit);
+  return !finalTurns.every((move, index) =>
+    (streak.passesOnly ? move.action?.kind === "pass" : move.score === 0) &&
+    (game.solo || move.player !== finalTurns[index - 1]?.player),
+  );
+}
+
 function recoverFinishedPosition(game: Game): Game {
   const scoring = game.scoring;
   if (
@@ -1346,15 +1374,8 @@ function recoverFinishedPosition(game: Game): Game {
       ? game
       : { ...finished, archived: game.archived };
   }
-  const last = trackedMoveHistory(game).at(-1);
-  if (!last || !scoring[last.player].moves) return game;
-  const end = rackOutResult(game, last.player);
-  if (!end) return game;
-  const position = last.review ?? reviewTurns(game).at(-1)?.position;
-  if (!position?.tiles.length) return game;
-  if (!placementMatchesBoard(position, game.board)) return game;
-  if (last.player === "you" && !emptiedRack(position)) return game;
-  return { ...game, scoring: { ...scoring, end } };
+  const end = recordedRackOut(game, trackedMoveHistory(game).at(-1));
+  return end ? { ...game, scoring: { ...scoring, end } } : game;
 }
 
 function placementMatchesBoard(position: TurnPosition, board: Board) {
