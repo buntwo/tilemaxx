@@ -5982,7 +5982,7 @@ label + label {
   font-size: 12px;
 }
 .tile-pool-grid {
-  --tile-pool-badge-width: 56px;
+  --tile-pool-badge-width: 51px;
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--tile-pool-badge-width));
   gap: 4px;
@@ -5990,17 +5990,17 @@ label + label {
   padding: 0;
   margin: 0;
 }
-.tile-pool-grid[data-count-characters="6"] { --tile-pool-badge-width: 62px; }
-.tile-pool-grid[data-count-characters="7"] { --tile-pool-badge-width: 70px; }
-.tile-pool-grid[data-count-characters="8"] { --tile-pool-badge-width: 76px; }
+.tile-pool-grid[data-count-characters="6"] { --tile-pool-badge-width: 57px; }
+.tile-pool-grid[data-count-characters="7"] { --tile-pool-badge-width: 65px; }
+.tile-pool-grid[data-count-characters="8"] { --tile-pool-badge-width: 71px; }
 .tile-pool-tile {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 3px;
+  justify-content: center;
+  gap: 2px;
   border: 1px solid transparent;
   border-radius: 4px;
-  padding: 3px 4px;
+  padding: 3px 2px;
   font-size: 13px;
   line-height: 1.2;
 }
