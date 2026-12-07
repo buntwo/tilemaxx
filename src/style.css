@@ -5982,15 +5982,17 @@ label + label {
   font-size: 12px;
 }
 .tile-pool-grid {
-  --tile-pool-badge-min-width: 62px;
+  --tile-pool-badge-width: 56px;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--tile-pool-badge-min-width), 1fr));
+  grid-template-columns: repeat(auto-fill, var(--tile-pool-badge-width));
   gap: 4px;
   list-style: none;
   padding: 0;
   margin: 0;
 }
-.tile-pool-grid[data-wide-counts] { --tile-pool-badge-min-width: 76px; }
+.tile-pool-grid[data-count-characters="6"] { --tile-pool-badge-width: 62px; }
+.tile-pool-grid[data-count-characters="7"] { --tile-pool-badge-width: 70px; }
+.tile-pool-grid[data-count-characters="8"] { --tile-pool-badge-width: 76px; }
 .tile-pool-tile {
   display: flex;
   align-items: center;
