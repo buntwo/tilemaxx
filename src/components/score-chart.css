@@ -1,5 +1,4 @@
 .score-chart {
-  container: score-chart / inline-size;
   margin: 16px 0 0;
 }
 
@@ -108,9 +107,8 @@
 }
 
 .score-chart-tooltip {
-  position: absolute;
+  position: relative;
   width: max-content;
-  max-width: calc(100% - var(--score-axis-inset));
   z-index: 1;
   padding: 6px 8px;
   border: 1px solid var(--line);
@@ -119,6 +117,17 @@
   box-shadow: 0 4px 12px #0002;
   font-size: 11px;
   line-height: 1.25;
+}
+
+.score-chart-plot > .score-chart-tooltip {
+  margin-block-start: 5px;
+  max-width: calc(var(--score-axis-right) - var(--score-axis-left));
+  /* Translation percentages use the card's own width. */
+  transform: translateX(clamp(
+    var(--score-axis-left),
+    calc(var(--score-cursor-x) - 50%),
+    calc(var(--score-axis-right) - 100%)
+  ));
 }
 
 .score-chart-tooltip > strong { font-size: 12px; }
@@ -169,22 +178,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-@container score-chart (max-width: 420px) {
-  .score-chart-tooltip {
-    position: static;
-    margin-block-start: 5px;
-    margin-inline-start: var(--score-axis-inset);
-  }
-}
-
 .score-chart-replay-tooltip { padding-bottom: 6px; }
 .score-chart-replay-tooltip .score-chart-tooltip {
   --replay-tip-width: min(230px, 100%);
-  position: relative;
   left: clamp(0px, calc(var(--score-cursor-x) - var(--replay-tip-width) / 2), calc(100% - var(--replay-tip-width)));
   width: var(--replay-tip-width);
-  max-width: none;
-  margin: 0;
   background: var(--soft);
 }
 .score-chart-replay-tooltip .score-chart-tooltip dl { margin-top: 5px; }

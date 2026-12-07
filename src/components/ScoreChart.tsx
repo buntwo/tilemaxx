@@ -167,7 +167,6 @@ export default function ScoreChart({
   const heading = useId();
   const tooltipId = `${heading}-tooltip`;
   const svg = useRef<SVGSVGElement>(null);
-  const tooltip = useRef<HTMLDivElement>(null);
   const definitions = useMoveDefinitionContext();
   const [width, setWidth] = useState(500);
   const [hovered, setHovered] = useState<number | null>(null);
@@ -250,10 +249,6 @@ export default function ScoreChart({
       }
     : pair;
   const selectedX = x(index);
-  const yourY = y(pair.totals.you);
-  const opponentY = solo ? yourY : y(pair.totals.opponent);
-  const upper = Math.min(yourY, opponentY);
-  const lower = Math.max(yourY, opponentY);
 
   useLayoutEffect(() => {
     const element = svg.current;
@@ -268,17 +263,6 @@ export default function ScoreChart({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-
-  useLayoutEffect(() => {
-    const element = tooltip.current;
-    if (!element || replay) return;
-    const { offsetWidth, offsetHeight } = element;
-    const fitRight = selectedX + 10 + offsetWidth <= width;
-    const tipLeft = fitRight ? selectedX + 10 : selectedX - offsetWidth - 10;
-    const tipTop = fitRight ? lower : upper - offsetHeight - 8;
-    element.style.left = `${Math.max(left, Math.min(width - offsetWidth, tipLeft))}px`;
-    element.style.top = `${Math.max(0, Math.min(plotBottom - offsetHeight, tipTop))}px`;
-  }, [selected, pair, width, left, selectedX, upper, lower, replay]);
 
   useLayoutEffect(() => {
     if (!seekAnchor || !svg.current) return;
@@ -306,7 +290,6 @@ export default function ScoreChart({
     <div
       id={tooltipId}
       className="score-chart-tooltip"
-      ref={tooltip}
       aria-hidden={replay ? undefined : true}
     >
       <strong>{pairLabel(pair)}</strong>
@@ -384,8 +367,9 @@ export default function ScoreChart({
         }}
         style={
           {
-            "--score-axis-inset": `${left}px`,
-            "--score-cursor-x": replay ? `${selectedX}px` : undefined,
+            "--score-axis-left": `${left}px`,
+            "--score-axis-right": `${right}px`,
+            "--score-cursor-x": `${selectedX}px`,
           } as CSSProperties
         }
       >

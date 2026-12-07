@@ -375,8 +375,13 @@ test("the score chart pairs adjacent plays and carries forward the score for a m
   const opponent = line("opponent")!;
   expect(you.map(([x]) => x)).toEqual(opponent.map(([x]) => x));
   expect(opponent[2][1]).toBe(opponent[1][1]);
+  const chartPosition = (name: string) => tooltip.parentElement!.style.getPropertyValue(name);
+  expect(chartPosition("--score-axis-left")).toBe(`${you[0][0]}px`);
+  expect(chartPosition("--score-axis-right")).toBe(`${you[2][0]}px`);
+  expect(chartPosition("--score-cursor-x")).toBe(`${you[2][0]}px`);
 
   fireEvent.change(slider, { target: { value: "1" } });
+  expect(chartPosition("--score-cursor-x")).toBe(`${you[1][0]}px`);
   expect(slider.getAttribute("aria-valuetext")).toBe(
     "Moves 1–2. You 80 points, PLANTED for 80 points, bingo. Opponent 67 points, RATION for 67 points",
   );
