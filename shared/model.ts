@@ -133,6 +133,7 @@ export interface GameScoring {
 }
 export const BOARD_EDIT_LABELS = {
   enter: "Entered board letters",
+  correctAndEnter: "Corrected board and entered letters",
   erase: "Erased board letters",
   blank: "Changed blank tile",
 } as const;

@@ -157,7 +157,7 @@ export default function BoardEntry({
   );
   const entryBoard = ownPlay ? draftHistory.current.board : board;
   const autoDictionary = displayBoard || readOnly ? undefined : game.dictionaryId;
-  const autoEntry = useAutoEntry(entryBoard, game.template, autoDictionary, skipPlayedTiles);
+  const autoEntry = useAutoEntry(entryBoard, game.template, autoDictionary, skipPlayedTiles, !ownPlay);
   const [queuedEntry, setQueuedEntry] = useState<{
     draft: NonNullable<typeof autoEntry.active>;
     action: "search" | "submit";
@@ -216,7 +216,7 @@ export default function BoardEntry({
     if (!placement) return placement;
     input.current?.finishEntry();
     history.current.reset();
-    return history.current.apply(game, placement.board, "enter");
+    return history.current.apply(game, placement.board, "enter", placement.overwrites);
   }
 
   function submitEntry(direct = false) {
@@ -225,7 +225,9 @@ export default function BoardEntry({
       else if (move) ownPlay.onPlay(move);
       return false;
     }
-    const recordingOpponent = opponentTurn || direct;
+    const target = autoEntry.target;
+    const recordingOpponent = opponentTurn || direct ||
+      (!game.archived && target?.overwrites.length && target.tiles.length);
     if (onSolve) return onSolve();
     const next = commitBoardEntry(true, "submit");
     if (next === false || (!next && !direct)) return false;
@@ -562,7 +564,7 @@ export function BoardInput({
     };
   }, [defining]);
   const target = locating ? parseBoardCoordinate(coordinateQuery, n) : null;
-  const canStartAuto = !!autoEntry && selected !== null && !tile;
+  const canStartAuto = !!autoEntry && selected !== null;
   const directionHint = direction === "across" ? "Down" : canStartAuto ? "Auto" : "Across";
   const repeatHint = `${phoneLayout ? "Tap" : "Click"} again: ${directionHint}`;
   const instruction = pendingBlank
@@ -737,7 +739,7 @@ export function BoardInput({
     const candidate = !locating && autoEntry?.marks.get(i);
     if (autoDraft && candidate && i !== autoDraft.anchor && candidate.directions.length === 1) {
       autoEntry?.choose(candidate.directions[0]);
-    } else if (autoEntry && !board[i]) {
+    } else if (autoEntry) {
       if (locating || i !== autoDraft?.anchor) {
         autoEntry.begin(i, !locating && selectionBeforeTap !== null ? autoDraft?.mode : undefined);
         setPendingBlank(false);
@@ -750,7 +752,6 @@ export function BoardInput({
       setAtEnd(false);
     } else if (!locating && i === selectionBeforeTap) cycleEntryDirection();
     else {
-      autoEntry?.clear();
       setSelected(i);
       setPendingBlank(false);
       setAtEnd(false);

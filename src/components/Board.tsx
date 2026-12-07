@@ -179,7 +179,8 @@ export default function Board({
 
   function renderSquare(i: number) {
     const entryTile = entryTiles?.get(i);
-    const tile = board[i] || entryTile?.letter || placed.get(i) || "",
+    const replaced = entryTile && board[i];
+    const tile = entryTile?.letter || board[i] || placed.get(i) || "",
       trial = trialTiles?.has(i),
       draft = draftTiles?.has(i),
       missing = missingRackTiles?.get(i),
@@ -206,8 +207,8 @@ export default function Board({
         disabled={disabled || (defining && !board[i])}
         tabIndex={compact && !overlay ? -1 : undefined}
         title={selectingSquares ? overlay?.label : undefined}
-        className={`square ${bonus.toLowerCase()} ${tile ? "occupied" : ""} ${tile || awaitingBlank ? "tile-face" : ""} ${ghost ? "ghost" : ""} ${archiveEdit ? "archive-edit" : ""} ${trial ? "trial-tile" : ""} ${selected === i ? "selected" : ""} ${tile && tile === tile.toLowerCase() ? "blank" : ""} ${awaitingBlank ? "pending-blank" : ""}${highlight === i ? " defense-square" : ""}${wordTiles.has(i) ? " word-hover" : ""}${marked ? " move-filter-square" : ""}`}
-        aria-label={`${coordinate(i, n)}${tile ? `: ${tile.toUpperCase()}${tile === tile.toLowerCase() ? " blank" : ""}` : bonus ? `: ${bonus}` : ": empty"}${revealedPremium ? `, ${premiumNames[revealedPremium]}` : ""}${i === template.start ? ", start" : ""}${archiveEdit ? ", edited after archiving" : ""}${trial ? ", trial tile" : ""}${overlay ? `, ${overlay.label}` : ""}${marked && !selectingSquares ? ", required for move filter" : ""}${missing ? `, missing ${missing} from rack` : draft ? ", draft tile" : ""}${entryTile ? `, ${entryTile.directions.join(" or ")} preview` : ""}${entryTile?.invalidWords.length ? `, invalid word ${entryTile.invalidWords.join(", ")}` : ""}`}
+        className={`square ${bonus.toLowerCase()} ${tile ? "occupied" : ""} ${tile || awaitingBlank ? "tile-face" : ""} ${ghost ? "ghost" : ""} ${archiveEdit ? "archive-edit" : ""} ${trial ? "trial-tile" : ""} ${selected === i ? "selected" : ""} ${tile && tile === tile.toLowerCase() ? "blank" : ""} ${awaitingBlank ? "pending-blank" : ""}${highlight === i ? " defense-square" : ""}${!entryTile && wordTiles.has(i) ? " word-hover" : ""}${marked ? " move-filter-square" : ""}`}
+        aria-label={`${coordinate(i, n)}${tile ? `: ${tile.toUpperCase()}${tile === tile.toLowerCase() ? " blank" : ""}` : bonus ? `: ${bonus}` : ": empty"}${revealedPremium ? `, ${premiumNames[revealedPremium]}` : ""}${i === template.start ? ", start" : ""}${archiveEdit ? ", edited after archiving" : ""}${trial ? ", trial tile" : ""}${overlay ? `, ${overlay.label}` : ""}${marked && !selectingSquares ? ", required for move filter" : ""}${missing ? `, missing ${missing} from rack` : draft ? ", draft tile" : ""}${entryTile ? `, ${entryTile.directions.join(" or ")} preview` : ""}${replaced ? `, replaces ${replaced.toUpperCase()}` : ""}${entryTile?.invalidWords.length ? `, invalid word ${entryTile.invalidWords.join(", ")}` : ""}`}
         aria-pressed={
           selectingSquares
             ? !!marked
@@ -335,7 +336,7 @@ export default function Board({
         ) : bonus ? (
           <span className="premium-label">{bonus}</span>
         ) : null}
-        {words
+        {!entryTile && words
           ?.filter(({ cells }) => cells.at(-1) === i)
           .map((word) => (
             <span

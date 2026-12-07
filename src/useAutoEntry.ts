@@ -36,6 +36,7 @@ export function useAutoEntry(
   template: BoardTemplate,
   source: string | undefined,
   skipPlayedTiles: boolean,
+  allowOverwrites: boolean,
 ) {
   const [draft, setDraft] = useState<Draft>();
   const [attempted, setAttempted] = useState(false);
@@ -64,10 +65,11 @@ export function useAutoEntry(
               active.letters,
               direction,
               skipPlayedTiles,
+              allowOverwrites,
             ),
           )
         : [],
-    [active, board, skipPlayedTiles, template],
+    [active, allowOverwrites, board, skipPlayedTiles, template],
   );
   const rules = template.rules;
   const wordsKey = JSON.stringify(
@@ -180,6 +182,7 @@ export function useAutoEntry(
       !!path.issue || invalidCrossings.length > 0 || !!invalidMain;
     return {
       ...path,
+      edits: [...path.overwrites, ...path.tiles],
       invalidCrossings,
       invalidMain,
       mainMissing: path.mainWord && missing.has(path.mainWord.word),
@@ -188,22 +191,26 @@ export function useAutoEntry(
   });
   const possible = evaluated.filter((path) => !path.blocked);
   const failed = evaluated.length > 0 && !possible.length;
-  const legal = possible.filter((path) => path.placement && !path.mainMissing);
+  // Infer a correction-only entry when neither direction adds tiles.
+  const onlyCorrections = evaluated.every((path) => !path.tiles.length);
+  const ready = possible.filter((path) => onlyCorrections
+    ? path.overwrites.length > 0
+    : path.placement && !path.mainMissing);
   const chosen = evaluated.find((path) => path.direction === active?.choice);
-  const inferred = !checking && !unavailable && legal.length === 1 ? legal[0] : undefined;
+  const inferred = !checking && !unavailable && ready.length === 1 ? ready[0] : undefined;
   const selected = chosen ?? inferred ?? (possible.length === 1 ? possible[0] : undefined);
-  const single =
-    legal.length > 0 &&
-    legal.every(
-      (path) =>
-        path.tiles.length === 1 &&
-        path.tiles[0].index === legal[0].tiles[0].index,
-    );
-  const target = chosen?.tiles.length
-    ? chosen
-    : !chosen && !checking && (legal.length === 1 || single)
-      ? legal[0]
-      : undefined;
+  const equivalent = ready.length > 1 && ready.every(({ edits }) =>
+    edits.length === ready[0].edits.length && edits.every(({ index, letter }, i) =>
+      index === ready[0].edits[i].index && letter === ready[0].edits[i].letter));
+  const single = !onlyCorrections && ready.length > 0 &&
+    (ready.length === 1 || equivalent) && ready[0].edits.length === 1;
+  // A direction override may ignore the dictionary. A mixed entry needs a
+  // scoreable placement so the correction cannot save by itself.
+  const chosenIsReady = chosen?.edits.length && (!chosen.overwrites.length ||
+    (chosen.tiles.length ? chosen.placement : !chosen.issue));
+  const target = chosenIsReady ? chosen : !chosen && !checking && (ready.length === 1 || equivalent)
+    ? ready[0]
+    : undefined;
   // Keep the visible emphasis while the worker validates the edited placement.
   const previousPreview = checking ? active?.previousPreview : undefined;
   const previewPath = checking
@@ -212,17 +219,17 @@ export function useAutoEntry(
   // An unfinished path can own a shared square's warnings without being emphasized.
   const emphasizedDirection = chosen?.direction ??
     (checking ? previousPreview?.emphasizedDirection : inferred?.direction);
-  const playableSingleTile = !checking && !unavailable && !chosen && single
-    ? legal[0].tiles[0].index
-    : undefined;
-  const selectedCells = new Set(previewPath?.tiles.map(({ index }) => index));
+  const sharedEdits = !checking && !unavailable && !chosen && equivalent
+    ? ready[0].edits.map(({ index }) => index)
+    : [];
+  const selectedCells = new Set(previewPath?.edits.map(({ index }) => index));
   const marks = new Map<number, AutoEntryTile>();
   for (const path of evaluated) {
-    for (const { index, letter } of path.tiles) {
+    for (const { index, letter } of path.edits) {
       const previous = marks.get(index);
       const selectedCell = selectedCells.has(index);
       const emphasized = (selectedCell && previewPath?.direction === emphasizedDirection) ||
-        index === playableSingleTile;
+        sharedEdits.includes(index);
       const errors: string[] = [];
       // A shared square reflects the selected path when the directions disagree.
       if (path === previewPath || !selectedCell) {
@@ -273,16 +280,17 @@ export function useAutoEntry(
     : "crossing";
   const issue = invalid.length
     ? `Invalid ${issueLabel}${invalid.length > 1 ? "s" : ""} ${invalid.join(" · ")}`
-    : blocked.find((path) => path.issue)?.issue;
+    : blocked.find((path) => path.issue)?.issue ??
+      (chosen?.tiles.length && chosen.overwrites.length && !chosen.placement ? "Place one connected word" : undefined);
   const selectionError =
-    attempted && !checking && !target && !issue && !legal.length
-      ? "Place one connected word"
+    attempted && !checking && !target && !issue && !ready.length
+      ? onlyCorrections ? "No tiles to enter" : "Place one connected word"
       : undefined;
 
   function begin(anchor: number, mode: EntryMode = "auto") {
     setAttempted(false);
     setDraft(
-      source && !board[anchor]
+      source
         ? {
             base: board,
             rules,

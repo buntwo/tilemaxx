@@ -27,6 +27,7 @@ import {
   type Move,
   type Player,
   type PlayerScore,
+  type Placement,
   type Premium,
   type TrackedMove,
   type TurnPosition,
@@ -166,12 +167,17 @@ export function setScoreTracking(game: Game, enabled: boolean): Game {
 export function trackBoardEdit(
   game: Game,
   board: Board,
+  overwrites: readonly Placement[] = [],
 ): Pick<Game, "scoring" | "trackedMoves"> {
   if (!tracksScores(game)) return { scoring: game.scoring };
   const base = game.scoring?.pendingBase ?? game.board;
   const corrections = rescoreBoardCorrections(game, board, base);
-  const correctedCells = corrections?.cells;
-  const correctedBase = correctedCells?.size
+  const correctedCells = corrections?.cells ?? new Set<number>();
+  // Explicit corrections also apply to played tiles with no recoverable turn.
+  for (const { index } of overwrites) {
+    if (base[index]) correctedCells.add(index);
+  }
+  const correctedBase = correctedCells.size
     ? base.map((tile, i) => (correctedCells.has(i) ? board[i] : tile))
     : base;
   // A blank toggle on an existing square is a correction even for positions
@@ -901,6 +907,11 @@ export function recordOpponentRackOut(game: Game) {
 }
 
 function opponentEntryStart(game: Game, base: Board): number | undefined {
+  const last = game.past.at(-1);
+  // Fold the move into the checkpoint taken before the confirmed corrections.
+  if (last?.label === BOARD_EDIT_LABELS.correctAndEnter && base.every((tile, i) =>
+    Boolean(tile) === Boolean((last.scoring?.pendingBase ?? last.board)[i])))
+    return game.past.length - 1;
   for (let i = game.past.length - 1; i >= 0; i--) {
     const entry = game.past[i];
     // Preserve separate history for score corrections and unrelated edits.
@@ -1107,7 +1118,7 @@ export function lastSearchRecordedOpponentTurn(game: Game) {
   const after = [...review.board];
   for (const { index, letter } of review.tiles) after[index] = letter;
   if (game.board.every((tile, i) => tile === after[i]))
-    return { entry, review, moves, corrected: index !== game.past.length - 1 };
+    return { entry, review, moves, corrected: !!entry.trackedMoves || index !== game.past.length - 1 };
 }
 
 export function reopenSearchRecordedOpponentPlay(

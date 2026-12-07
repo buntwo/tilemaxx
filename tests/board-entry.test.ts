@@ -67,6 +67,31 @@ test("opponent projections skip played tiles without changing them and respect b
   assert.equal(edge.issue, "Board edge");
 });
 
+test("Auto projects from an occupied square and scores new tiles against buffered corrections", () => {
+  const { board, template } = fixture();
+  board.splice(112, 3, ..."CAT");
+  const across = projectOpponentEntry(board, template, 112, ["S"], "across", true, true);
+  const down = projectOpponentEntry(board, template, 112, ["S"], "down", true, true);
+  assert.deepEqual(across.tiles, [{ index: 115, letter: "S" }]);
+  assert.deepEqual(down.tiles, [{ index: 127, letter: "S" }]);
+  assert.deepEqual(across.overwrites, []);
+  assert.equal(across.placement?.word, "CATS");
+  const input = [..."RA.S"];
+  const corrected = projectOpponentEntry(board, template, 112, input, "across", false, true);
+  assert.deepEqual(corrected.overwrites, [{ index: 112, letter: "R" }]);
+  assert.deepEqual(corrected.tiles, [{ index: 115, letter: "S" }]);
+  assert.equal(corrected.placement?.word, "RATS");
+  assert.equal(corrected.placement?.score, 4);
+  assert.equal(board[112], "C");
+  const protectedPath = projectOpponentEntry(board, template, 112, input, "across", false);
+  assert.equal(protectedPath.issue, "Letter conflicts with a played tile");
+  assert.equal(protectedPath.board[112], "C");
+  board[212] = "A";
+  const edge = projectOpponentEntry(board, template, 212, ["S"], "down", true, true);
+  assert.equal(edge.issue, "Board edge");
+  assert.deepEqual(edge.tiles, []);
+});
+
 test("typing and deletion form separate whole-word undo/redo steps across save acknowledgments", () => {
   const history = new BoardEditHistory();
   let game = fixture();

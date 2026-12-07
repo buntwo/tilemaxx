@@ -17,7 +17,7 @@ import {
   trackReenteredTiles,
 } from "./game-scoring";
 
-type EditKind = keyof typeof BOARD_EDIT_LABELS;
+type EditKind = Exclude<keyof typeof BOARD_EDIT_LABELS, "correctAndEnter">;
 
 export function projectOpponentEntry(
   base: Board,
@@ -26,6 +26,7 @@ export function projectOpponentEntry(
   input: readonly string[],
   direction: Move["direction"],
   skipPlayedTiles: boolean,
+  allowOverwrites = false,
 ) {
   const { size, rackSize } = template;
   const step = direction === "across" ? 1 : size;
@@ -34,9 +35,12 @@ export function projectOpponentEntry(
     : base.length;
   const board = base.slice();
   const tiles: Placement[] = [];
+  const overwrites: Placement[] = [];
   let index = anchor;
   let skippedEmpty = false;
   let issue: string | undefined;
+  if (skipPlayedTiles)
+    while (index < end && base[index]) index += step;
   for (const letter of input) {
     if (index >= end) {
       issue ??= "Board edge";
@@ -45,8 +49,13 @@ export function projectOpponentEntry(
     if (letter === ".") {
       skippedEmpty ||= !base[index];
     } else if (base[index]) {
-      if (base[index].toUpperCase() !== letter.toUpperCase())
+      const differentLetter = base[index].toUpperCase() !== letter.toUpperCase();
+      if (allowOverwrites && (differentLetter || (base[index] !== letter && letter === letter.toLowerCase()))) {
+        board[index] = letter;
+        overwrites.push({ index, letter });
+      } else if (differentLetter) {
         issue ??= "Letter conflicts with a played tile";
+      }
     } else {
       if (skippedEmpty) issue ??= "Gap between tiles";
       board[index] = letter;
@@ -62,14 +71,17 @@ export function projectOpponentEntry(
       .filter((word) => word.direction !== direction)
       .map(({ word }) => ({ index, word })),
   );
-  const placement = issue ? null : scorePlacement(base, board, template, direction);
+  const correctedBase = overwrites.length
+    ? base.map((tile, i) => tile ? board[i] : "")
+    : base;
+  const placement = issue || !tiles.length ? null : scorePlacement(correctedBase, board, template, direction);
   const mainWord = tiles.length
     ? boardWordsThrough(board, size, tiles[0].index).find((word) => word.direction === direction)
     : undefined;
   const extension = mainWord?.cells.some((cell) => base[cell]) ? mainWord : undefined;
   const lastEntered = tiles.at(-1)?.index ?? anchor;
   return {
-    direction, board, tiles, crossings, mainWord, extension, issue, placement,
+    direction, board, tiles, overwrites, crossings, mainWord, extension, issue, placement,
     hasPlayedSuffix: mainWord?.cells.some((cell) => cell > lastEntered && base[cell]) ?? false,
     canExtend: index < end && tiles.length < rackSize,
   };
@@ -98,24 +110,25 @@ export class BoardEditHistory {
     this.group = null;
   }
 
-  apply(game: Game, board: Board, kind: EditKind): Game {
+  apply(game: Game, board: Board, kind: EditKind, overwrites: readonly Placement[] = []): Game {
     if (board.every((letter, i) => letter === game.board[i])) return game;
     const editable =
       kind === "erase" ? reopenSearchRecordedOpponentPlay(game, board) : game;
-    const continuing =
+    const continuing = !overwrites.length &&
       this.group?.kind === kind && sameEditPosition(this.group.game, editable);
-    const restored = kind === "enter" ? trackReenteredTiles(game, board) : undefined;
-    const { scoring, trackedMoves } = restored ?? trackBoardEdit(editable, board);
+    const combined = overwrites.length > 0 && board.some((tile, i) => tile && !game.board[i]);
+    const restored = kind === "enter" && !overwrites.length ? trackReenteredTiles(game, board) : undefined;
+    const { scoring, trackedMoves } = restored ?? trackBoardEdit(editable, board, overwrites);
     const next = {
       ...editable,
       ...(continuing || editable !== game
         ? {}
-        : remember(editable, BOARD_EDIT_LABELS[kind])),
+        : remember(editable, BOARD_EDIT_LABELS[combined ? "correctAndEnter" : kind])),
       board,
       scoring,
     };
-    if (trackedMoves) {
-      next.trackedMoves = trackedMoves;
+    if (trackedMoves || combined) {
+      if (trackedMoves) next.trackedMoves = trackedMoves;
       const last = next.past.at(-1)!;
       if (!last.trackedMoves) {
         next.past = [
@@ -125,7 +138,7 @@ export class BoardEditHistory {
       }
     }
     const recorded = recordOpponentRackOut(next);
-    this.group = recorded === next ? { kind, game: next } : null;
+    this.group = recorded === next && !overwrites.length ? { kind, game: next } : null;
     return recorded;
   }
 }

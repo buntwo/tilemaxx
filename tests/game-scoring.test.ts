@@ -1322,6 +1322,58 @@ test("a grouped letter replacement and a pending opponent play are tracked separ
   );
 });
 
+test("a confirmed Auto correction and placement share one undo and redo step", () => {
+  const played = gameSchema.parse(JSON.parse(JSON.stringify(crossedCat())));
+  const board = [...played.board];
+  board[111] = "R";
+  board[114] = "S";
+  const draft = new BoardEditHistory().apply(played, board, "enter", [{ index: 111, letter: "R" }]);
+  const recorded = recordOpponentPlayForSearch(draft);
+  const saved = gameSchema.parse(JSON.parse(JSON.stringify(recorded)));
+  assert.equal(saved.past.length, played.past.length + 1);
+  const moves = trackedMoveHistory(saved);
+  assert.deepEqual(moves.map(({ word, score }) => [word, score]), [["RAT", 6], ["RA", 8], ["RATS", 4]]);
+  assert.deepEqual(moves.at(-1)?.review?.tiles, [{ index: 114, letter: "S" }]);
+  assert.equal(moves.at(-1)?.review?.board[111], "R");
+  const restored = undo(saved);
+  assert.deepEqual(restored.board, played.board);
+  assert.deepEqual(restored.scoring, played.scoring);
+  assert.deepEqual(trackedMoveHistory(restored), trackedMoveHistory(played));
+  assert.deepEqual(trackedMoveHistory(redo(restored)), moves);
+  assert.deepEqual(redo(restored).board, board);
+  const pending = reopenSearchRecordedOpponentPlay(saved);
+  assert.equal(pendingOpponentPlay(pending)?.word, "RATS");
+  assert.deepEqual(trackedMoveHistory(pending).map(({ word }) => word), ["RAT", "RA"]);
+  const erased = [...saved.board];
+  erased[114] = "";
+  const reopened = new BoardEditHistory().apply(saved, erased, "erase");
+  assert.equal(reopened.board[111], "R");
+  assert.deepEqual(trackedMoveHistory(reopened).map(({ word }) => word), ["RAT", "RA"]);
+});
+
+test("explicit Auto corrections apply to played tiles without a recoverable turn", () => {
+  const game = fixture();
+  game.board.splice(112, 3, ..."CAT");
+  const history = new BoardEditHistory();
+  const corrected = [...game.board];
+  corrected[112] = "R";
+  const correctionOnly = history.apply(game, corrected, "enter", [{ index: 112, letter: "R" }]);
+  assert.equal(correctionOnly.scoring?.pendingBase, undefined);
+  assert.equal(recordOpponentPlay(correctionOnly), correctionOnly);
+
+  const board = [...corrected];
+  board[115] = "S";
+  const entered = history.apply(game, board, "enter", [{ index: 112, letter: "R" }]);
+  assert.deepEqual(entered.scoring?.pendingBase, corrected);
+  const recorded = recordOpponentPlay(entered);
+  assert.deepEqual(trackedMoveHistory(recorded).map(({ word, score }) => [word, score]), [["RATS", 4]]);
+  assert.deepEqual(undo(recorded).board, game.board);
+
+  const untracked = history.apply({ ...game, trackScores: false }, board, "enter", [{ index: 112, letter: "R" }]);
+  const recovered = setScoreTracking(untracked, true);
+  assert.deepEqual(trackedMoveHistory(recovered).map(({ word, score }) => [word, score]), [["RATS", 4]]);
+});
+
 test("bingo corrections use retained snapshots and leave previous scoring sessions alone", () => {
   const game = { ...fixture(), rack: "RETAINS" };
   const lexicon = new Lexicon(["RETAINS"]);

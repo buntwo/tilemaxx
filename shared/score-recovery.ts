@@ -221,6 +221,13 @@ export function recoverUntrackedMoves(
     const entry = past[i];
     const board = after(i).board;
     const template = { ...game.template, premiums: premiums[i] };
+    if (entry.label === BOARD_EDIT_LABELS.correctAndEnter) {
+      flushEdits(entry.board, template);
+      const correctedBase = entry.board.map((tile, cell) => tile ? board[cell] : "");
+      edits.push({ ...entry, board: correctedBase, scoring: undefined });
+      flushEdits(board, template);
+      continue;
+    }
     if (boardEditLabels.has(entry.label)) {
       if (!entry.trackedMoves) edits.push(entry);
       continue;
