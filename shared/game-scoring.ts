@@ -1,4 +1,4 @@
-import { endgameStreaks, rackOutAdjustment } from "./endgame";
+import { endgameStreaks, rackOutAdjustment, rackPoints } from "./endgame";
 import { playableWord } from "./alphabet";
 import {
   applyMove,
@@ -1346,22 +1346,78 @@ function recordedRackOut(game: Game, last: TrackedMove | undefined) {
   return end;
 }
 
+function endsWithTurns(
+  history: readonly TrackedMove[],
+  count: number,
+  solo: Game["solo"],
+  matches: (move: TrackedMove) => boolean,
+) {
+  if (history.length < count) return false;
+  const turns = history.slice(-count);
+  return turns.every((move, index) =>
+    matches(move) && (solo || move.player !== turns[index - 1]?.player),
+  );
+}
+
+function scoresMatchRackDeductions(
+  game: Game,
+  scoring: GameScoring,
+  scores: Record<Player, number>,
+) {
+  if (!tracksScores(game) || scoring.incomplete) return false;
+  const rack = rackLetters(game.rack);
+  const { rackSize, rules } = game.template;
+  const ownDeduction = scoring.you.points - scores.you;
+  const opponentDeduction = scoring.opponent.points - scores.opponent;
+  if (ownDeduction <= 0 || opponentDeduction <= 0 ||
+      ownDeduction !== rackPoints(rack, rules)) return false;
+
+  const pool = unseenTiles(game, game.template);
+  if (pool.excess.length) return false;
+  if (pool.total <= rackSize)
+    return opponentDeduction === pool.tiles.reduce((sum, tile) => sum + tile.count * tile.score, 0);
+  if (rack.length !== rackSize) return false;
+
+  // With tiles still in the bag, look for a full opponent rack of the reported value.
+  const totals = Array.from({ length: rackSize + 1 }, () => new Set<number>());
+  totals[0].add(0);
+  for (const tile of pool.tiles) {
+    for (let copy = 0; copy < tile.count; copy++) {
+      for (let size = rackSize; size > 0; size--) {
+        for (const total of totals[size - 1]) {
+          if (total + tile.score <= opponentDeduction) totals[size].add(total + tile.score);
+        }
+      }
+    }
+  }
+  return totals[rackSize].has(opponentDeduction);
+}
+
 /** A manually recorded finish without evidence of a rules-based ending. */
 export function inferredResignation(game: Game, history: readonly TrackedMove[]): boolean {
-  const end = game.scoring?.end;
-  if (!end || !("manual" in end)) return false;
-  const { rules } = game.template;
-  if (rules === "crossplay" && !game.solo)
+  const { scoring, solo, template: { rules } } = game;
+  const end = scoring?.end;
+  if (!scoring || !end || !("manual" in end)) return false;
+  if (rules === "crossplay" && !solo)
     return crossplayTurnsRemaining(game) !== 0;
   if (recordedRackOut(game, history.at(-1))) return false;
 
   const streak = endgameStreaks[rules];
-  if (!streak || history.length < streak.limit) return true;
-  const finalTurns = history.slice(-streak.limit);
-  return !finalTurns.every((move, index) =>
-    (streak.passesOnly ? move.action?.kind === "pass" : move.score === 0) &&
-    (game.solo || move.player !== finalTurns[index - 1]?.player),
-  );
+  if (!streak) return true;
+  const lexulous = rules.startsWith("lexulous");
+  if (lexulous && !solo) {
+    // Lexulous allows a longer sequence of passes or swaps before the bag is empty.
+    if (endsWithTurns(history, 3, solo, (move) => !!move.action)) return false;
+    if (!unplayedRackPoints(game)) return true;
+  }
+  if (rules === "wwf" && !scoring.you.points && !scoring.opponent.points) return true;
+
+  const counts = (move: TrackedMove) => streak.passesOnly ? move.action?.kind === "pass" : move.score === 0;
+  if (endsWithTurns(history, streak.limit, solo, counts)) return false;
+  // A manually entered final score can corroborate a pass missing from the saved tail.
+  if (solo || (!lexulous && !rules.startsWith("wordfeud")) || !end.scores ||
+      !endsWithTurns(history, streak.limit - 1, solo, counts)) return true;
+  return !scoresMatchRackDeductions(game, scoring, end.scores);
 }
 
 function recoverFinishedPosition(game: Game): Game {

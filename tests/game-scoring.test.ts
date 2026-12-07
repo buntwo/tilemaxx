@@ -331,21 +331,66 @@ test("archived manual finishes use the ruleset's pass or scoreless-turn limit", 
     at: "2026-11-16T12:00:00Z",
     action: index === 1 && exchange ? { kind: "exchange" as const } : { kind: "pass" as const },
   }));
-  const archived = (rules: Game["template"]["rules"], history: Game["trackedMoves"]) => {
+  const archived = (rules: Game["template"]["rules"], history: Game["trackedMoves"], emptyBag = false) => {
     const game = fixture();
     return archiveGame(endGameManually({
       ...game,
-      template: { ...game.template, rules },
+      rack: emptyBag ? "A" : "",
+      template: {
+        ...game.template,
+        rules,
+        ...(emptyBag && {
+          tileCounts: Object.fromEntries(TILE_SYMBOLS.map((tile) => [tile, Number("AC".includes(tile))])),
+        }),
+      },
       trackedMoves: history,
     }, { manual: true }));
   };
-  assert.equal(summarizeGame(archived("lexulous", moves(2))).resigned, undefined);
-  assert.equal(summarizeGame(archived("lexulous", moves(2, true))).resigned, true);
+  assert.equal(summarizeGame(archived("lexulous", moves(2), true)).resigned, undefined);
+  assert.equal(summarizeGame(archived("lexulous", moves(2, true), true)).resigned, true);
+  assert.equal(summarizeGame(archived("lexulous", moves(2))).resigned, true);
+  assert.equal(summarizeGame(archived("lexulous", moves(3, true))).resigned, undefined);
   assert.equal(summarizeGame(archived("wordfeud", moves(2))).resigned, true);
   assert.equal(summarizeGame(archived("wordfeud", moves(3))).resigned, undefined);
+  assert.equal(summarizeGame(archived("wordfeud", moves(3, true))).resigned, true);
   assert.equal(summarizeGame(archived("scrabble", moves(6, true))).resigned, undefined);
   const frozen = archived("wordfeud", moves(2));
   assert.equal(summarizeGame({ ...frozen, scoring: emptyScoring(), trackedMoves: moves(3) }).resigned, true);
+});
+
+test("a Wordfeud finish can infer a missing final pass from both rack deductions", () => {
+  const template = PRESETS.find(({ id }) => id === "wordfeud")!;
+  const rules = template.rules;
+  const a = tileScore("A", rules);
+  const b = tileScore("B", rules);
+  const x = tileScore("X", rules);
+  function archived(rack: string, unseen: string, opponentDeduction: number, passCount = 2) {
+    const scoring = emptyScoring();
+    scoring.you.points = 150;
+    scoring.opponent.points = 120;
+    let game: Game = {
+      ...fixture(),
+      template: {
+        ...template,
+        tileCounts: Object.fromEntries(TILE_SYMBOLS.map((tile) =>
+          [tile, [...rack, ...unseen].filter((letter) => letter === tile).length],
+        )),
+      },
+      scoring,
+      rack,
+    };
+    for (let index = 0; index < passCount; index++)
+      game = recordBoardlessTurn(game, index % 2 ? "opponent" : "you", { kind: "pass" });
+    return summarizeGame(archiveGame(endGameManually(game, {
+      manual: true,
+      scores: { you: 150 - a * rack.length, opponent: 120 - opponentDeduction },
+    })));
+  }
+  assert.equal(archived("AA", "B", b).resigned, undefined);
+  assert.equal(archived("AA", "B", 0).resigned, true);
+  assert.equal(archived("AA", "B", b, 1).resigned, true);
+  assert.equal(archived("AAAAAAA", "BBBBBBBBX", 6 * b + x).resigned, undefined);
+  assert.equal(archived("AAAAAAA", "BBBBBBBBX", 6 * b + x - 1).resigned, true);
 });
 
 test("active move age uses the last retained turn's original timestamp", (t) => {

@@ -7206,7 +7206,7 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   expect(navLink("Active games").getAttribute("aria-current")).toBe("page");
 });
 
-test("Archived games puts a white flag before the score of an inferred resignation", async () => {
+test("Archived games puts a white flag outside the score badge of an inferred resignation", async () => {
   remote.games.push(
     archiveGame(endGameManually({ ...game(), id: "quit", name: "Quit early" }, {
       manual: true, scores: { you: 150, opponent: 127 }, outcome: "win",
@@ -7218,9 +7218,12 @@ test("Archived games puts a white flag before the score of an inferred resignati
   await user.click(navLink("Archived games"));
   const archive = within(screen.getByRole("region", { name: "Archived games" }));
   const quit = archive.getByRole("button", { name: /^Quit early/ });
-  expect(quit.querySelector(".game-score-totals")?.firstElementChild?.classList.contains("game-score-resigned")).toBe(true);
+  const flag = quit.querySelector(".game-score-resigned");
+  expect(flag?.nextElementSibling).toBe(quit.querySelector(".game-title-score"));
   expect(quit.getAttribute("aria-description")).toContain("Assumed quit or resignation");
-  expect(archive.getByRole("button", { name: /^Unscored finish/ }).querySelector(".game-score-resigned")).toBeTruthy();
+  const unscored = archive.getByRole("button", { name: /^Unscored finish/ });
+  expect(unscored.querySelector(".game-score-resigned")).toBeTruthy();
+  expect(unscored.querySelector(".game-title-score")).toBeNull();
   expect(archive.getByRole("button", { name: /^Archived during play/ }).querySelector(".game-score-resigned")).toBeNull();
 });
 

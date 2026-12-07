@@ -1067,11 +1067,6 @@ label + label {
   gap: 4px;
   line-height: 1;
 }
-.game-score-resigned {
-  flex: none;
-  fill: #fff;
-  color: light-dark(#474b48, #fff);
-}
 .game-heading .game-score-totals {
   position: relative;
   align-self: stretch;
@@ -4465,10 +4460,20 @@ label + label {
   display: grid;
   grid-template-columns: 1fr max-content;
 }
-.game-list-values .game-title-score {
+.game-list-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.game-list-values > :is(.game-title-score, .game-list-score) {
   grid-column: 2;
   grid-row: 1;
   margin-inline-start: auto;
+}
+.game-score-resigned {
+  flex: none;
+  fill: #fff;
+  color: light-dark(#474b48, #fff);
 }
 .game-list-view[data-archived] .game-title-score:is([data-outcome="win"], [data-outcome="loss"]) .game-score-delta {
   color: light-dark(var(--text), #fff);
@@ -4540,8 +4545,8 @@ label + label {
   gap: 2px;
   margin-inline-start: auto;
 }
+.phone-layout .game-list-values > :is(.game-title-score, .game-list-score) { order: -1; }
 .phone-layout .game-list-values .game-title-score {
-  order: -1;
   padding: 3px 6px;
 }
 .sidebar-overlay .sidebar {

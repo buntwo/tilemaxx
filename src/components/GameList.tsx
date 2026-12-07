@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode, type Ref } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Flag } from "lucide-react";
 import { dictionaryWordListLanguage } from "../../shared/dictionaries";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
 import { gameTagsMatch } from "../../shared/game-tags";
@@ -8,7 +8,7 @@ import { gameLanguageCode, wordListLanguage, wordListLanguageLabels } from "../.
 import type { ActiveGameSort as GameListSort, GameListFilters } from "../navigation";
 import { gamePlatformLabel } from "../premium-palettes";
 import { IncompleteMoveHistoryIcon, GameMetadata } from "./GameDetails";
-import GameScoreBadge, { describeGameScore, resignationDescription } from "./GameScoreBadge";
+import GameScoreBadge, { describeGameScore } from "./GameScoreBadge";
 import GameTagBadges from "./GameTagBadges";
 import GameTagInput from "./GameTagInput";
 import LayoutThumbnail from "./LayoutThumbnail";
@@ -22,6 +22,8 @@ const languageFilterLabels = {
   ...wordListLanguageLabels,
   unknown: "Unknown language",
 };
+
+const resignationDescription = "Assumed quit or resignation";
 
 const turnLabels: Record<NonNullable<GameSummary["turnStatus"]>, string> = {
   you: "Your turn",
@@ -78,10 +80,18 @@ function GameListValues({ game, now }: { game: GameSummary; now: number }) {
     : days < 7 ? "yellow"
     : "red";
   if (!moves && !elapsed && !game.score && !game.resigned) return null;
+  const score = <GameScoreBadge score={game.score} showMargin="inline" />;
   return (
     <span className="game-list-values">
       {moves && <span className="game-list-move">{moves}</span>}
-      <GameScoreBadge score={game.score} showMargin="inline" resigned={game.resigned} />
+      {game.resigned ? (
+        <span className="game-list-score">
+          <Flag size={13} className="game-score-resigned" aria-hidden="true">
+            <title>{resignationDescription}</title>
+          </Flag>
+          {score}
+        </span>
+      ) : score}
       {elapsed && (
         <time className="game-list-move-age" data-age-color={ageColor} dateTime={at ?? undefined}>
           {elapsed}
