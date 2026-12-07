@@ -1964,7 +1964,6 @@ label + label {
 }
 .axis.board-row-label { justify-content: flex-end; }
 .square {
-  --square-border-width: 2px;
   aspect-ratio: 1;
   min-width: 0;
   min-height: 0;
@@ -1980,14 +1979,16 @@ label + label {
   outline-offset: 0 !important;
   transition: box-shadow 0.1s;
 }
+.square::after {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #718b7f88;
+  border-radius: inherit;
+  pointer-events: none;
+}
 @media (hover: hover) {
   :is(.square:not(.occupied), .board-entry .square):not(:disabled, .pending-blank, .ghost, .move-filter-square):hover::after {
     content: "";
-    position: absolute;
-    inset: 0;
-    border: var(--square-border-width) solid #718b7f88;
-    border-radius: inherit;
-    pointer-events: none;
   }
 }
 .premium-label {
@@ -2088,10 +2089,10 @@ label + label {
 .tile-face-content[data-letter="Æ"] .tile-points {
   left: min(calc(67% + 3px), 82%);
 }
-.square.selected {
-  outline: var(--square-border-width) solid var(--primary);
-  outline-offset: 1px !important;
-  z-index: 1;
+.square.selected { z-index: 1; }
+.square.selected::after {
+  content: "";
+  border-color: var(--square-selection-border, light-dark(#2c7655, #b9dfc4));
 }
 .center-star {
   width: 44%;
@@ -4570,9 +4571,6 @@ label + label {
     width: 43%;
     height: 43%;
   }
-  .square.selected {
-    outline-offset: 0 !important;
-  }
   .board-legend {
     font-size: 7px;
     gap: 10px;
@@ -5082,14 +5080,12 @@ label + label {
   right: auto;
   bottom: auto;
   left: 1px;
-}
-.square.selected[data-entry-indicator] {
-  outline-offset: 0 !important;
+  z-index: 1;
 }
 @media (forced-colors: active) {
   .entry-chevrons { forced-color-adjust: none; }
   .entry-blank { fill: ButtonText; }
-  .square.selected { outline-color: Highlight; }
+  .square.selected::after { border-color: Highlight; }
 }
 @property --preview-tile-light {
   syntax: "<percentage>";
@@ -5239,9 +5235,6 @@ label + label {
   --tile-letter-shadow: none;
   background-color: var(--word-highlight);
 }
-.square.occupied.word-hover:not(.blank, .archive-edit, .trial-tile, [data-draft-tile], [data-missing-rack]) {
-  color: var(--tile-word-highlight-ink, var(--tile-text));
-}
 .board-entry .square.occupied:not(.ghost) {
   -webkit-touch-callout: none;
 }
@@ -5356,12 +5349,8 @@ label + label {
 }
 .square.move-filter-square::after {
   content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  border: 2px solid #bd651b;
+  border-color: #bd651b;
   box-shadow: inset 0 0 0 1px #fff9;
-  pointer-events: none;
 }
 .square.move-filter-square:focus-visible { outline-offset: 1px !important; }
 .selecting-move-squares .direct-entry-tools { display: none; }
