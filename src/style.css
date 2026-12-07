@@ -2353,7 +2353,7 @@ label + label {
 }
 :is(.reply-heat-board, .move-heatmap-board) .square > :not(.board-cell-overlay) { z-index: 1; }
 .move-heatmap-board {
-  --move-heat-low: light-dark(#48805b, #39704e);
+  --move-heat-low: light-dark(#0b3223, #0a291c);
   --move-heat-high: light-dark(#a8dfa5, #9fe3a5);
   --move-heat-outline-color: light-dark(#195538, #a4e9b7);
 }
@@ -2382,6 +2382,10 @@ label + label {
 .board-tiles > .move-heatmap-outline { grid-area: auto; }
 .move-heatmap-board .square:has(> .board-cell-overlay[data-dimmed]) > :is(.premium-label, .start-bonus, .center-star) {
   color: var(--muted);
+}
+.move-heatmap-board .square:has(> .board-cell-overlay[data-light-ink]) > :is(.premium-label, .start-bonus, .center-star),
+.move-heatmap-board .square:not(.ghost, [data-revealed-premium]):has(> .board-cell-overlay[data-light-ink]) > .tile-face-content {
+  color: #f0fff4;
 }
 .move-heatmap-board .square.move-filter-square::after { z-index: 3; }
 .reply-heat-board .square.defense-square {

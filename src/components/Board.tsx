@@ -103,7 +103,7 @@ export default function Board({
   highlight?: number;
   cellOverlay?: (
     index: number,
-  ) => { style: CSSProperties; label: string; dimmed?: boolean } | undefined;
+  ) => { style: CSSProperties; label: string; dimmed?: boolean; lightInk?: boolean } | undefined;
   gridOverlay?: ReactNode;
   coordinateSelection?: CoordinateSelection;
   overlay?: ReactNode;
@@ -289,6 +289,7 @@ export default function Board({
             className="board-cell-overlay"
             style={overlay.style}
             data-dimmed={overlay.dimmed || undefined}
+            data-light-ink={overlay.lightInk || undefined}
             aria-hidden="true"
           />
         )}

@@ -8140,6 +8140,8 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   const fullOutline = outline();
   expect(density(center)).toBeGreaterThan(density(covered));
   expect(fullOutline).toContain("Q");
+  expect(center.querySelector("[data-light-ink]")).toBeNull();
+  expect(screen.getByRole("button", { name: /^K8:/ }).querySelector("[data-light-ink]")).toBeTruthy();
   expect(dimmed.querySelector("[data-dimmed]")).toBeTruthy();
   expect(covered.querySelector("[data-dimmed]")).toBeNull();
 

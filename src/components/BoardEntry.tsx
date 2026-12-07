@@ -932,6 +932,7 @@ export function BoardInput({
             } as CSSProperties : {},
             label: `${count.toLocaleString()} ${count === 1 ? "possible move" : "possible moves"}`,
             dimmed: count === 0,
+            lightInk: count > 0 && count * 2 < peakCoverage,
           };
         })}
         gridOverlay={coverage && <MoveHeatmapOutline coverage={coverage} size={n} />}
