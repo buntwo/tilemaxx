@@ -1852,7 +1852,7 @@ label + label {
   --board-gap: clamp(2px, .58cqw, 4px);
   --board-cell-size: max(0px, calc((100cqw - var(--axis-width) - var(--size) * var(--board-gap)) / var(--size)));
   --tile-face-width: var(--board-cell-size);
-  --word-highlight: #d6ecfa;
+  --word-highlight: #a1c7e1;
   display: grid;
   grid-template-columns: var(--axis-width) repeat(var(--size), minmax(0, 1fr));
   gap: var(--board-gap);
