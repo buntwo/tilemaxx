@@ -2725,6 +2725,13 @@ function boardDirection() {
   if (entry?.dataset.entryIndicator === "down") return "Down";
 }
 
+async function chooseManualEntry(user: ReturnType<typeof userEvent.setup>, direction: "Across" | "Down" = "Across") {
+  for (let step = 0; step < 3 && boardDirection() !== direction; step++) {
+    await user.keyboard("{Shift>}{Enter}{/Shift}");
+  }
+  expect(boardDirection()).toBe(direction);
+}
+
 function opponentEntryWorker(
   defer?: (reply: () => void) => void,
   words = new Set(["CAT", "CATER", "TEAM", "AT", "TE", "ART"]),
@@ -3495,6 +3502,7 @@ test("live replay opens at the latest recorded move and keeps an in-progress pla
   await user.click(screen.getByText("Rack tools", { selector: "summary" }));
   await user.click(cell("Enter your play"));
   await user.click(cell("J8: empty"));
+  await chooseManualEntry(user);
   await user.keyboard("S");
   expect(cell("J8: S, draft tile")).toBeTruthy();
   const original = current();
@@ -3706,6 +3714,7 @@ test("archiving drops undo history, keeps replay and endgame racks, and allows l
   await user.click(archivedOptions.getByRole("button", { name: "Close dialog" }));
   expect(cell("Undo")).toHaveProperty("disabled", true);
   await user.click(cell("A1: TW"));
+  await chooseManualEntry(user);
   await user.keyboard("Q");
   await screen.findByRole("button", { name: "A1: Q, edited after archiving" });
   const controls = within(screen.getByRole("group", { name: "Game replay" }));
@@ -3778,6 +3787,7 @@ test("archiving drops undo history, keeps replay and endgame racks, and allows l
   expect(controls.getByRole("button", { name: "Preview recorded move ART" }).getAttribute("aria-pressed")).toBe("true");
   expect(cell("I6: A").classList.contains("ghost")).toBe(true);
   await user.click(cell("A1: TW"));
+  await chooseManualEntry(user);
   await user.keyboard("Z");
   expect(cell("A1: Z, trial tile")).toBeTruthy();
   expect(cell("H8: A, start").classList.contains("trial-tile")).toBe(false);
@@ -3817,6 +3827,7 @@ test("entering your play infers a blank and records the move without searching",
   await user.click(screen.getByText("Rack tools", { selector: "summary" }));
   await user.click(cell("Enter your play"));
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   expect(cell("J8: T blank, draft tile")).toBeTruthy();
   expect(screen.getByText("· 8 pts", { exact: false })).toBeTruthy();
@@ -3848,7 +3859,6 @@ test.each([false, true])("Auto records your play with a rack blank (solo=%s)", a
   await user.click(cell("Enter your play"));
   const anchor = cell("H8: DW, start");
   await user.click(anchor);
-  await user.keyboard("{Shift>}{Enter}{/Shift}{Shift>}{Enter}{/Shift}");
   expect(anchor.dataset.entryIndicator).toBe("both");
   await user.keyboard("CAT");
   const across = cell("I8: A, across preview");
@@ -3881,8 +3891,7 @@ test("Auto keeps your preview available while correcting a missing rack tile", a
   await user.click(cell("Enter your play"));
   const anchor = cell("H8: DW, start");
   await user.click(anchor);
-  await user.click(anchor);
-  await user.click(anchor);
+  expect(anchor.dataset.entryIndicator).toBe("both");
   await user.keyboard("CAT{ArrowRight}{Enter}");
   expect(cell("J8: T, missing T from rack, across preview").dataset.entryPreview).toBe("solid");
   expect(current().board.every(tile => !tile)).toBe(true);
@@ -3903,8 +3912,6 @@ test.each([false, true])("Auto edits a completed board without recording a turn 
   opponentEntryWorker(undefined, new Set(["ART", "CATS"]));
   const user = await start(390);
   const anchor = cell("J8: empty");
-  await user.click(anchor);
-  await user.click(anchor);
   await user.click(anchor);
   expect(anchor.dataset.entryIndicator).toBe("both");
 
@@ -3930,8 +3937,10 @@ test("Auto edits a replay trial without changing the archive", async () => {
   opponentEntryWorker();
   const user = await start();
   await screen.findByText("Before move 1");
-  await user.click(screen.getByRole("button", { name: /^H8:/ }));
-  await user.keyboard("{Shift>}{Enter}{/Shift}{Shift>}{Enter}{/Shift}CAT{ArrowDown}{Enter}");
+  const anchor = screen.getByRole("button", { name: /^H8:/ });
+  await user.click(anchor);
+  expect(anchor.dataset.entryIndicator).toBe("both");
+  await user.keyboard("CAT{ArrowDown}{Enter}");
 
   await screen.findByText("Trial from move 1");
   expect(cell("H9: A, trial tile")).toBeTruthy();
@@ -3957,6 +3966,7 @@ test("your play warns on a missing tile and stays drafted through a rack correct
   await user.click(screen.getByText("Rack tools").closest("summary")!);
   await user.click(cell("Enter your play"));
   await user.click(cell("G8: empty"));
+  await chooseManualEntry(user);
   expect(boardDirection()).toBe("Across");
   await user.keyboard("CTS");
   expect(strip()).toBe("8K · Missing S");
@@ -3997,6 +4007,7 @@ test("record anyway confirms the actual rack leave inline before saving a play",
   await user.click(screen.getByText("Rack tools").closest("summary")!);
   await user.click(cell("Enter your play"));
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   const record = cell("Record anyway");
   expect(record.getAttribute("aria-expanded")).toBe("false");
@@ -4057,6 +4068,7 @@ test("record anyway with an empty leave can finish the game based on the correct
   await user.click(screen.getByText("Rack tools", { selector: "summary" }));
   await user.click(cell("Enter your play"));
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   await user.click(cell("Record anyway"));
   const leave = screen.getByRole("textbox", { name: "Rack after play" });
@@ -4072,12 +4084,14 @@ test("cancelling your play discards the draft and returns to opponent board entr
   await user.click(screen.getByText("Rack tools", { selector: "summary" }));
   await user.click(cell("Enter your play"));
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT{Escape}");
   expect(current().board.every((tile) => !tile)).toBe(true);
   expect(current().rack).toBe("CAT");
   expect(document.querySelector(".own-play-actions")).toBeNull();
 
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   expect(current().board.slice(112, 115).join("")).toBe("CAT");
   expect(current().rack).toBe("CAT");
@@ -4183,6 +4197,7 @@ test("board hover shows both word scores on a shared ending and keeps them acros
 test("direct entry, skip existing letters, blanks, erase, undo/redo and persistence", async () => {
   const user = await start();
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   expect(current().board.slice(112, 115)).toEqual(["C", "A", "T"]);
   expect(selectedCell()).toBe("115");
@@ -4209,58 +4224,24 @@ test("direct entry, skip existing letters, blanks, erase, undo/redo and persiste
   expect(current().rack).toBe("");
 });
 
-test("click and Alt+B share direction detection within the physical rack size", async () => {
+test("a click and Alt+B both start Auto on the selected empty square", async () => {
   const user = await start();
-  const direction = boardDirection;
-  await user.click(cell("G8: empty"));
-  await user.keyboard("CAT");
-  await user.click(cell("G6: empty"));
-  await user.keyboard("T");
-  await typeRack(user, "D");
-
   await user.click(cell("I6: empty"));
-  expect(direction()).toBe("Across"); // One rack tile falls short of I8.
-
-  await user.click(rackTile(3));
-  await user.keyboard(" ");
-  expect(current().rack).toBe("D.?");
-  await user.click(cell("I5: empty"));
-  expect(direction()).toBe("Across"); // The empty rack slot does not count.
-  await user.keyboard("{Escape}");
-  await user.click(cell("I6: empty"));
-  expect(direction()).toBe("Down"); // The blank counts; G6 to the left does not.
-  await user.click(cell("I6: empty"));
-  expect(direction()).toBe("Auto");
-  await user.click(cell("I6: empty"));
-  expect(direction()).toBe("Across");
-  await user.click(cell("I6: empty"));
-  expect(direction()).toBe("Down");
+  expect(boardDirection()).toBe("Auto");
+  await chooseManualEntry(user, "Down");
   await user.keyboard("AR");
-  expect([83, 98, 113].map((index) => current().board[index])).toEqual(["A", "R", "T"]);
-
-  await user.keyboard("{Escape}");
-  await user.click(cell("H6: empty"));
-  expect(direction()).toBe("Across"); // Both the row and column have tiles.
-  await user.click(cell("I5: empty"));
-  expect(direction()).toBe("Across"); // Across can hook onto the tile below.
-  await user.keyboard("{Alt>}b{/Alt}i5");
-  expect(selectedCell()).toBe("68");
-  expect(direction()).toBe("Across");
-  await user.click(cell("A1: TW"));
-  expect(direction()).toBe("Across"); // Neither path connects.
-  await user.keyboard("{Escape}");
-  await user.click(cell("I4: empty"));
-  expect(direction()).toBe("Down");
+  expect([83, 98].map(index => current().board[index])).toEqual(["A", "R"]);
 
   await user.keyboard("{Alt>}b{/Alt}i4");
   expect(selectedCell()).toBe("53");
-  expect(direction()).toBe("Down");
-  await user.keyboard("{Alt>}b{/Alt}4iN");
+  expect(boardDirection()).toBe("Auto");
+  await chooseManualEntry(user, "Down");
+  await user.keyboard("N");
   expect(current().board[53]).toBe("N");
   expect(selectedCell()).toBe("68");
 });
 
-test.each(["mouse", "touch"])("the last column starts down and moving the entry cursor keeps its direction (%s)", async (pointerType) => {
+test.each(["mouse", "touch"])("the last column starts in Auto and can be switched to Down (%s)", async (pointerType) => {
   const board = emptyBoard(15);
   board[7 * 15 + 12] = "A";
   board[7 * 15 + 13] = "T";
@@ -4280,26 +4261,25 @@ test.each(["mouse", "touch"])("the last column starts down and moving the entry 
   };
 
   await select("O8");
+  expect(boardDirection()).toBe("Auto");
+  await select("O8");
+  expect(boardDirection()).toBe("Across");
+  await select("O8");
   expect(boardDirection()).toBe("Down");
   await user.keyboard("S");
   expect(current().board[7 * 15 + 14]).toBe("S");
   expect(selectedCell()).toBe(String(8 * 15 + 14));
 
-  await select("L8");
-  expect(boardDirection()).toBe("Down");
   await user.keyboard("{Escape}");
   expect(selectedCell()).toBeUndefined();
   await select("L8");
-  expect(boardDirection()).toBe("Across");
-  await select("O7");
-  expect(boardDirection()).toBe("Across");
-  await select("O7");
-  expect(boardDirection()).toBe("Down");
+  expect(boardDirection()).toBe("Auto");
 });
 
 test("right/down switch direction first, then advance; left/up always move without turning", async () => {
   const user = await start();
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("{ArrowRight}");
   expect(selectedCell()).toBe("113");
   await user.keyboard("{ArrowDown}");
@@ -4320,6 +4300,7 @@ test("right/down switch direction first, then advance; left/up always move witho
 });
 
 test("Enter on the board finds moves using the just-entered play and existing rack", async () => {
+  opponentEntryWorker();
   const user = await start();
   await user.click(cell("H8: DW, start"));
   await user.keyboard("{Enter}");
@@ -4328,12 +4309,11 @@ test("Enter on the board finds moves using the just-entered play and existing ra
 
   await typeRack(user, "S");
   await user.click(cell("H8: DW, start"));
-  expect(entry().getAttribute("enterkeyhint")).toBe("search");
-  await user.keyboard("{Shift>}{Enter}{/Shift}");
-  expect(boardDirection()).toBe("Down");
+  expect(boardDirection()).toBe("Auto");
+  expect(entry().getAttribute("enterkeyhint")).toBe("done");
   expect(cell("Find moves")).toHaveProperty("disabled", false);
 
-  await user.keyboard("{ArrowRight}CAT{Enter}");
+  await user.keyboard("CAT{ArrowRight}{Enter}");
   expect(await screen.findByRole("button", { name: /^CATS, / })).toBeTruthy();
   expect(current().board.slice(112, 116)).toEqual(["C", "A", "T", ""]);
   expect(current().rack).toBe("S");
@@ -4343,6 +4323,7 @@ test("a phone keyboard’s Shift flag on Enter still finds moves on the first pr
   const user = await start(390);
   await typeRack(user, "S");
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   expect(entry().getAttribute("autocapitalize")).toBe("off");
   await user.keyboard("cat");
   expect(boardDirection()).toBe("Across");
@@ -4353,9 +4334,11 @@ test("a phone keyboard’s Shift flag on Enter still finds moves on the first pr
 test("letters and periods follow the board entry skip setting, and Backspace returns over skipped tiles", async () => {
   const user = await start();
   await user.click(screen.getByRole("button", { name: /^I8:/ }));
+  await chooseManualEntry(user);
   await user.keyboard("A T");
   await user.click(cell("H8: DW, start"));
-  expect(screen.getByText("8H · Space: blank · Click again: Down")).toBeTruthy();
+  await chooseManualEntry(user);
+  expect(screen.getByText("H8 · Across · Type new tiles")).toBeTruthy();
   await user.keyboard("C");
   expect(selectedCell()).toBe("115");
   await user.keyboard("{Backspace}");
@@ -4405,6 +4388,7 @@ test("board and rack letter buttons share one opt-in setting", async () => {
   expect(current().rack).toBe("Å");
 
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   expect(screen.queryByRole("group", { name: "Board letters" })).toBeNull();
   await user.keyboard("Ø Q");
   expect(current().board.slice(112, 114)).toEqual(["Ø", "q"]);
@@ -4422,6 +4406,7 @@ test("board and rack letter buttons share one opt-in setting", async () => {
   expect(current().rack).toBe("ÅÆØ");
 
   await user.click(screen.getByRole("button", { name: /^J8:/ }));
+  await chooseManualEntry(user);
   expect(screen.queryByRole("group", { name: "Rack letter shortcuts" })).toBeNull();
   const letters = within(screen.getByRole("group", { name: "Board letters" }));
   await user.click(letters.getByRole("button", { name: "Place Æ" }));
@@ -4437,6 +4422,7 @@ test("board and rack letter buttons share one opt-in setting", async () => {
   await user.click(rackTile(4));
   expect(screen.queryByRole("group", { name: "Rack letter shortcuts" })).toBeNull();
   await user.click(screen.getByRole("button", { name: /^L8:/ }));
+  await chooseManualEntry(user);
   expect(screen.queryByRole("group", { name: "Board letters" })).toBeNull();
   await user.keyboard(" ");
   expect(screen.queryByRole("group", { name: "Assign blank letter" })).toBeNull();
@@ -4446,6 +4432,8 @@ test("board entry keeps the directional chevron visible while entering a blank",
   localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({ boardEntryIndicator: "chevrons" }));
   const user = await start();
   const square = cell("H8: DW, start");
+  await user.click(square);
+  expect(boardDirection()).toBe("Auto");
   await user.click(square);
   expect(boardDirection()).toBe("Across");
   expect(square.querySelector(".entry-chevrons > .lucide-chevron-right")).toBeTruthy();
@@ -4486,9 +4474,10 @@ test("board entry keeps the directional chevron visible while entering a blank",
 test("skipping a played run down to the edge stops pasted entry in that column", async () => {
   const user = await start();
   await user.click(screen.getByRole("button", { name: /^H14:/ }));
-  await user.keyboard("{ArrowDown}AT");
+  await chooseManualEntry(user, "Down");
+  await user.keyboard("AT");
   await user.click(screen.getByRole("button", { name: /^H13:/ }));
-  expect(boardDirection()).toBe("Down");
+  await chooseManualEntry(user, "Down");
   await user.paste("CATS");
   expect([187, 202, 217].map((square) => current().board[square])).toEqual([
     "C", "A", "T",
@@ -4504,10 +4493,12 @@ test("repeat tap toggles direction and controls preserve the same input focus", 
   const input = entry();
   expect(selectedCell()).toBe("32");
   expect(document.activeElement).toBe(input);
-  expect(screen.getByText("3C · Space: blank · Click again: Down")).toBeTruthy();
+  expect(screen.getByText("C3 · Auto · Type new tiles")).toBeTruthy();
+  await user.click(cell("C3: DW"));
+  expect(screen.getByText("C3 · Across · Type new tiles")).toBeTruthy();
   await user.click(cell("C3: DW"));
   expect(boardDirection()).toBe("Down");
-  expect(screen.getByText("C3 · Space: blank · Click again: Auto")).toBeTruthy();
+  expect(screen.getByText("C3 · Down · Type new tiles")).toBeTruthy();
   expect(selectedCell()).toBe("32");
   expect(document.activeElement).toBe(input);
   fireEvent.input(input, {
@@ -4545,6 +4536,7 @@ test("repeat tap toggles direction and controls preserve the same input focus", 
 test("edges never wrap or repeatedly overwrite the last cell, including pasted input", async () => {
   const user = await start();
   await user.click(cell("N15: empty"));
+  await chooseManualEntry(user);
   await user.paste("CAT");
   expect(current().board.slice(223)).toEqual(["C", "A"]);
   expect(selectedCell()).toBe("224");
@@ -4562,6 +4554,7 @@ test("edges never wrap or repeatedly overwrite the last cell, including pasted i
 test("backspace corrects previous letters, Delete erases in place, pending blanks cancel", async () => {
   const user = await start();
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT{Backspace}");
   expect(current().board.slice(112, 115)).toEqual(["C", "A", ""]);
   expect(selectedCell()).toBe("114");
@@ -4579,6 +4572,7 @@ test("backspace corrects previous letters, Delete erases in place, pending blank
 test("word-sized history groups typing and deletion, with direction and focus boundaries", async () => {
   const user = await start();
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   expect(current().past).toHaveLength(1);
   await user.click(cell("Undo"));
@@ -4592,6 +4586,7 @@ test("word-sized history groups typing and deletion, with direction and focus bo
   await user.click(cell("Undo"));
   expect(current().board.slice(112, 115).join("")).toBe("CAT");
   await user.click(cell("K8: empty"));
+  await chooseManualEntry(user);
   await user.keyboard("S{ArrowDown}ON");
   expect(current().past).toHaveLength(3);
   await user.click(cell("Undo"));
@@ -4600,6 +4595,7 @@ test("word-sized history groups typing and deletion, with direction and focus bo
   expect(current().board[131]).toBe("");
   // Leaving the input ends the group even if direction is unchanged.
   await user.click(cell("L8: DL"));
+  await chooseManualEntry(user);
   await user.keyboard("O");
   await user.click(rackTile(1));
   entry().focus();
@@ -4621,6 +4617,7 @@ test("board edits stop a running solver and game switching clears the entry curs
   await typeRack(user, "CAT");
   await user.click(screen.getAllByRole("button", { name: "Find moves" })[0]);
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("A");
   expect(running!.terminate).toHaveBeenCalledOnce();
   await user.click(cell("New game"));
@@ -4764,6 +4761,7 @@ test("undo does not restore a played move list from a different dictionary", asy
 test("focus moves between board, rack and moves without leaving an inactive cursor", async () => {
   const user = await start();
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("A{ArrowRight}");
   expect(selectedCell()).toBe("114");
   await user.click(rackTile(1));
@@ -4774,8 +4772,8 @@ test("focus moves between board, rack and moves without leaving an inactive curs
   await user.click(cell("J8: empty"));
   expect(document.querySelector(".rack-tile.selected")).toBeNull();
   expect(selectedCell()).toBe("114");
-  // Returning to the same square after blur must not turn the direction.
-  expect(boardDirection()).toBe("Across");
+  // A fresh selection after blur starts in Auto.
+  expect(boardDirection()).toBe("Auto");
   await user.click(screen.getByRole("heading", { name: "Possible moves" }));
   expect(selectedCell()).toBeUndefined();
   await user.click(cell("J8: empty"));
@@ -4964,7 +4962,7 @@ test("touch waits for click to focus the keyboard and toggles using selection fr
   fireEvent.click(square, { detail: 1 });
   expect(selectedCell()).toBe("112");
   expect(document.activeElement).toBe(entry());
-  expect(boardDirection()).toBe("Across");
+  expect(boardDirection()).toBe("Auto");
   touch(square, "pointerdown");
   touch(square, "pointerup");
   // Exercise a browser that transfers focus after pointerup, before click.
@@ -4974,22 +4972,19 @@ test("touch waits for click to focus the keyboard and toggles using selection fr
   fireEvent.mouseUp(square);
   fireEvent.click(square, { detail: 1 });
   expect(document.activeElement).toBe(entry());
-  expect(boardDirection()).toBe("Down");
+  expect(boardDirection()).toBe("Across");
   expect(selectedCell()).toBe("112");
   touch(square, "pointerdown");
   touch(square, "pointerup");
   fireEvent.click(square, { detail: 1 });
-  expect(boardDirection()).toBe("Auto");
-  touch(square, "pointerdown");
-  touch(square, "pointerup");
-  fireEvent.click(square, { detail: 1 });
-  expect(boardDirection()).toBe("Across");
+  expect(boardDirection()).toBe("Down");
   await user.click(rackTile(1));
   expect(selectedCell()).toBeUndefined();
   touch(square, "pointerdown");
   touch(square, "pointerup");
   fireEvent.click(square, { detail: 1 });
-  expect(boardDirection()).toBe("Across");
+  expect(boardDirection()).toBe("Auto");
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   expect(current().board.slice(112, 115).join("")).toBe("CAT");
   expect(current().past).toHaveLength(1);
@@ -5391,6 +5386,7 @@ test.each(["phone Define", "desktop Define", "desktop right-click", "desktop in 
 test.each(["touch", "mouse"])("a %s hold toggles a placed blank without moving the board cursor", async (pointerType) => {
   const user = await start(pointerType === "touch" ? 390 : 1200);
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   await user.click(rackTile(1));
   const played = cell("I8: A");
@@ -5673,6 +5669,7 @@ test("unseen tiles reflect rack blanks, assigned board blanks, edits and filters
   await typeRack(user, "A ");
   expect(bag(91).textContent).toBe("91");
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard(" Q");
   expect(bag(90).textContent).toBe("90");
   expect(bag(90).getAttribute("aria-expanded")).toBe("false");
@@ -6054,6 +6051,7 @@ test("solo games track one score, use the whole bag, and restart solo from the a
   expect(screen.getByRole("button", { name: "Unseen tiles, 97 tiles in the bag" })).toBeTruthy();
   await user.click(cell("Enter your play"));
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT{Enter}");
   expect(solo().rack).toBe("");
   expect(solo().trackedMoves).toMatchObject([{ player: "you", word: "CAT", score: 10 }]);
@@ -6923,6 +6921,7 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   await user.click(details.getByRole("button", { name: "Close dialog" }));
   expect(cell("H8: Z, start").classList.contains("archive-edit")).toBe(false);
   await user.click(cell("I8: empty"));
+  await chooseManualEntry(user);
   await user.keyboard("Z");
   expect(
     cell("I8: Z, edited after archiving").classList.contains("archive-edit"),
@@ -7165,6 +7164,7 @@ test("the game header, picker, and archive mark incomplete move histories", asyn
   const icon = { name: "Incomplete move history" };
   expect(within(cell("Switch game")).queryByRole("img", icon)).toBeNull();
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("C");
   expect(within(cell("Switch game")).queryByRole("img", icon)).toBeNull();
   await user.keyboard("AT");
@@ -7605,6 +7605,7 @@ test("the desktop board offers screenshot import next to its entry hint while em
   await user.click(within(screenshot).getByRole("button", { name: "Close dialog" }));
 
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("C");
   expect(importShortcut()).toBeNull();
   const options = await openGameOptions(user);
@@ -7707,6 +7708,7 @@ test("the phone layout keeps settings, the build version, board help and move fi
   expect(main.queryByRole("button", { name: "Toggle entry direction" })).toBeNull();
   expect(entryTools?.contains(main.getByRole("button", { name: "Define" }))).toBe(true);
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("C");
   expect(main.getByText("8I · Space: blank · Tap again: Down")).toBeTruthy();
   await user.click(undo);
@@ -7800,6 +7802,7 @@ test("entering the opponent's final tile updates the score and ends the game on 
   expect(scoreDelta()?.classList.contains("value-good")).toBe(true);
   expect(screen.getByText("+10 pts").classList.contains("value-good")).toBe(true);
   await user.click(cell("K8: empty"));
+  await chooseManualEntry(user);
   await user.keyboard("S");
   expect(scoreTotals()).toBe("10–26");
   expect(trackedScore().getAttribute("data-outcome")).toBe("loss");
@@ -7916,6 +7919,7 @@ test("end game defaults to deductions and archiving with both settings reversibl
 test.each([false, true])("a finished game can be resumed and have another move recorded (archived: %s)", async (archive) => {
   const user = await start();
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   await typeRack(user, "S");
   await user.click(cell("Find moves"));
@@ -7938,6 +7942,7 @@ test.each([false, true])("a finished game can be resumed and have another move r
     await user.click(await screen.findByRole("button", { name: /^First game/ }));
     await screen.findByRole("heading", { name: "First game" });
     await user.click(cell("A1: TW"));
+    await chooseManualEntry(user);
     await user.keyboard("Q");
     expect(cell("A1: Q, edited after archiving")).toBeTruthy();
     const management = await openGameManagement(user);
@@ -8109,6 +8114,7 @@ test.each([
   const board = screen.getByRole("region", { name: "Game board" });
   const workspace = board.closest<HTMLElement>(".workspace-grid")!;
   await user.click(cell("G8: empty"));
+  await chooseManualEntry(user);
   await user.keyboard("Z");
   await typeRack(user, "CATS");
   await user.keyboard("{Enter}");
@@ -8126,6 +8132,7 @@ test.each([
   expect(workspace.classList.contains("move-review")).toBe(layout === "phone");
 
   await user.click(cell("A1: TW"));
+  await chooseManualEntry(user);
   await user.keyboard("DOG{Enter}");
   const warnings = await warningArea.findByRole("alert");
   expect(Array.from(warnings.querySelectorAll(":scope > p"), (message) => message.textContent)).toEqual([
@@ -8267,6 +8274,7 @@ test.each(["phone", "desktop"])("%s square selection filters moves without editi
   await user.keyboard("{Escape}");
   expect((await filter()).getAttribute("aria-pressed")).toBe("false");
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("A");
   expect(current().board[112]).toBe("A");
   expect(document.querySelector(".board-entry .move-filter-square")).toBeNull();
@@ -8582,6 +8590,7 @@ test("typing the opponent's last tile shows the adjusted loss and locks the boar
   const board = within(screen.getByRole("region", { name: "Game board" }));
   await board.findByRole("button", { name: /^H8: C/ });
   await user.click(board.getByRole("button", { name: /^J8:/ }));
+  await chooseManualEntry(user);
   expect(boardDirection()).toBe("Across");
   await user.keyboard("T");
   expect(board.queryByRole("heading", { name: "You lose" })).toBeNull();
@@ -8704,6 +8713,7 @@ test("score tracking records typed opponent moves and solver plays across undo, 
   expect(heading?.querySelector(".board-undo, .board-redo")).toBeNull();
 
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAQ{Backspace}T");
   expect(current().scoring?.opponent.moves).toBe(0);
   expect(scores().getByText("Opponent move ·").textContent).toBe("Opponent move · CAT · 10 pts");
@@ -8784,8 +8794,10 @@ test("two opponent plays entered before a reply both make it into the score hist
   const user = await start();
   const scores = within(screen.getByRole("region", { name: "Game scores" }));
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   await user.click(cell("I9: DL"));
+  await chooseManualEntry(user);
   await user.keyboard("T");
   expect(scores.getByRole("button", { name: "Record opponent moves" })).toBeTruthy();
   await typeRack(user, "S");
@@ -8810,6 +8822,7 @@ test("two opponent plays entered before a reply both make it into the score hist
 test("on a phone the score updates before choosing a reply and a missing tile can be added to that turn", async () => {
   const user = await start(390);
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   await typeRack(user, "S");
   const findMoves = () => screen.getByRole("button", { name: "Find moves" });
@@ -8821,6 +8834,7 @@ test("on a phone the score updates before choosing a reply and a missing tile ca
   expect(scoreTotals()).toBe("0–0");
   expect(document.querySelector(".move-review")).toBeNull();
   await user.click(cell("K8: empty"));
+  await chooseManualEntry(user);
   await user.keyboard("S{Enter}");
   expect(scoreTotals()).toBe("0–12");
   expect(current().trackedMoves?.map(({ word, score }) => [word, score])).toEqual([["CATS", 12]]);
@@ -8835,6 +8849,7 @@ test("holding a board tile corrects recorded scores and saves with undo and redo
   const user = await start();
   const scores = within(screen.getByRole("region", { name: "Game scores" }));
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   await typeRack(user, "S");
   await user.click(screen.getAllByRole("button", { name: "Find moves" })[0]);
@@ -8958,6 +8973,7 @@ test("correcting the last opponent play updates the board, the latest-turn strip
       within(row).getAllByRole("cell").map((value) => value.textContent),
     );
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   await typeRack(user, "S");
   await user.click(screen.getAllByRole("button", { name: "Find moves" })[0]);
@@ -9088,6 +9104,7 @@ test("unchanged positions reuse move results and missing pages can be reloaded",
 
   await user.type(filter(), "ZZZ");
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("S");
   expect(current().rack).toBe("CAT");
   await user.click(screen.getByRole("button", { name: "Find moves" }));
@@ -9860,6 +9877,7 @@ test("Option+U and Option+Y undo and redo game history", async () => {
   const user = await start();
   const placed = () => current().board.slice(112, 115).join("");
   await user.click(cell("H8: DW, start"));
+  await chooseManualEntry(user);
   await user.keyboard("CAT");
   expect(placed()).toBe("CAT");
 
@@ -9904,12 +9922,12 @@ test("Alt+B leaves Define mode and focuses coordinate entry", async () => {
   expect(document.querySelector(".board-grid[data-defining]")).toBeNull();
 });
 
-test("Alt+B defaults to across on an empty board and groups the entered word", async () => {
+test("Alt+B starts in Auto on an empty board and groups the entered word", async () => {
   const user = await start();
   const overlay = () => document.querySelector(".board-coordinate-grid");
   const labels = () => [...overlay()!.querySelectorAll(".board-coordinate-label[data-match]")];
   await user.click(cell("H8: DW, start"));
-  await user.keyboard("{ArrowDown}");
+  await chooseManualEntry(user, "Down");
   expect(boardDirection()).toBe("Down");
 
   const rack = screen.getByRole("textbox", { name: "Rack letters" });
@@ -9924,7 +9942,10 @@ test("Alt+B defaults to across on an empty board and groups the entered word", a
   expect(labels().map((label) => label.textContent)).toEqual(
     Array.from({ length: 15 }, (_, row) => `H${row + 1}`),
   );
-  await user.keyboard("6CAT");
+  await user.keyboard("6");
+  expect(boardDirection()).toBe("Auto");
+  await chooseManualEntry(user);
+  await user.keyboard("CAT");
   expect(overlay()).toBeNull();
   expect(current().board.slice(82, 85)).toEqual(["C", "A", "T"]);
   expect(current().rack).toBe("");
@@ -9935,7 +9956,10 @@ test("Alt+B defaults to across on an empty board and groups the entered word", a
   await user.keyboard("{Alt>}b{/Alt}7{ArrowUp}{ArrowLeft}");
   expect(labels()).toHaveLength(15);
   expect(labels().map((label) => label.textContent).slice(0, 2)).toEqual(["A6", "B6"]);
-  await user.keyboard("hCAT");
+  await user.keyboard("h");
+  expect(boardDirection()).toBe("Auto");
+  await chooseManualEntry(user);
+  await user.keyboard("CAT");
   expect(overlay()).toBeNull();
   expect(current().board.slice(82, 85)).toEqual(["C", "A", "T"]);
   expect(current().past).toHaveLength(1);
@@ -9950,7 +9974,7 @@ test("coordinate entry stops at edges, distinguishes two-digit rows, and can be 
   await user.keyboard("a{ArrowLeft}{ArrowRight}{ArrowLeft}");
   expect(status()).toContain("Column A");
   await user.keyboard("1");
-  expect(status()).toContain("1A");
+  expect(status()).toContain("A1 · Auto");
   expect(overlay()).toBeNull();
   expect(selectedCell()).toBe("0");
   await user.keyboard("5");
@@ -9969,7 +9993,7 @@ test("coordinate entry stops at edges, distinguishes two-digit rows, and can be 
   await user.keyboard("h1");
   expect(overlay()).toBeNull();
   expect(selectedCell()).toBe("7");
-  expect(boardDirection()).toBe("Across");
+  expect(boardDirection()).toBe("Auto");
 
   await startCoordinate();
   await user.keyboard("h0");
@@ -10019,12 +10043,16 @@ test("letter-first row one selects immediately and accepts tile entry", async ()
   expect(document.activeElement).toBe(entry());
 
   await startCoordinate();
-  await user.keyboard("h1cat");
+  await user.keyboard("h1");
+  await chooseManualEntry(user);
+  await user.keyboard("cat");
   expect(current().board.slice(7, 10)).toEqual(["C", "A", "T"]);
   expect(current().board.slice(142, 145)).toEqual(["", "", ""]);
 
   await startCoordinate();
-  await user.keyboard("h10cat");
+  await user.keyboard("h10");
+  await chooseManualEntry(user);
+  await user.keyboard("cat");
   expect(current().board.slice(142, 145)).toEqual(["C", "A", "T"]);
 });
 

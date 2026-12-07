@@ -230,7 +230,7 @@ export default function BoardEntry({
       return false;
     }
     const recordingOpponent = opponentTurn || direct;
-    if (recordingOpponent && onSolve) return onSolve();
+    if (onSolve) return onSolve();
     const next = commitBoardEntry(true, "submit");
     if (next === false || (!next && !direct)) return false;
     const recorded = recordingOpponent ? recordOpponentPlay(next ?? game) : next ?? game;
@@ -751,12 +751,14 @@ export function BoardInput({
     const candidate = !locating && autoEntry?.marks.get(i);
     if (autoDraft && candidate && i !== autoDraft.anchor && candidate.directions.length === 1) {
       autoEntry?.choose(candidate.directions[0]);
-    } else if (autoEntry && (opponentTurn || autoDraft) && !board[i]) {
+    } else if (autoEntry && !board[i]) {
       if (locating || i !== autoDraft?.anchor) {
         autoEntry.begin(i, !locating && selectionBeforeTap !== null ? autoDraft?.mode : undefined);
         setPendingBlank(false);
       } else if (!autoDraft.letters.length && i === selectionBeforeTap) {
         cycleEntryDirection();
+      } else if (!autoDraft.letters.length && selectionBeforeTap === null && autoDraft.mode !== "auto") {
+        autoEntry.begin(i);
       }
       setSelected(i);
       setAtEnd(false);
@@ -1014,7 +1016,7 @@ export function BoardInput({
           setFocused(true);
           if (selected === null && !focusing.current) {
             setSelected(template.start);
-            if (opponentTurn) autoEntry?.begin(template.start);
+            autoEntry?.begin(template.start);
           }
           onSelect?.();
         }}

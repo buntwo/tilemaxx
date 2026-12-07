@@ -112,7 +112,7 @@ export function useAutoEntry(
   );
 
   useEffect(() => {
-    if (!source || !inAuto) return;
+    if (!source || !inAuto || wordsKey === "[]") return;
     const id = ++requestId.current;
     let instance: Worker | undefined;
     const fail = () => {
