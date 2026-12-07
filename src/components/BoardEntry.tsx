@@ -50,7 +50,7 @@ type EditKind = "enter" | "erase" | "blank";
 type MoveFilterSelection = {
   marks: ReadonlySet<number>;
   coverage?: Uint32Array;
-  coverageFiltered?: boolean;
+  coveragePeak: number;
   coveragePending?: boolean;
   onToggle?: (index: number) => void;
 };
@@ -494,14 +494,7 @@ export function BoardInput({
     : "";
   const toggleMark = readOnly ? undefined : moveFilter?.onToggle;
   const coverage = toggleMark ? moveFilter?.coverage : undefined;
-  let minCoverage = Infinity;
-  let peakCoverage = 0;
-  for (const count of coverage ?? []) {
-    if (!count) continue;
-    minCoverage = Math.min(minCoverage, count);
-    peakCoverage = Math.max(peakCoverage, count);
-  }
-  const scaleStart = moveFilter?.coverageFiltered ? minCoverage : 0;
+  const peakCoverage = moveFilter?.coveragePeak ?? 0;
   const locating = coordinateQuery !== null && !readOnly && !toggleMark;
   const boardSelection =
     !readOnly && !preview && !toggleMark && !locating && !defining ? selected : null;
@@ -934,7 +927,7 @@ export function BoardInput({
         selectingSquares={!!toggleMark}
         cellOverlay={coverage && ((index) => {
           const count = coverage[index];
-          const density = minCoverage < peakCoverage ? (count - scaleStart) / (peakCoverage - scaleStart) : .5;
+          const density = peakCoverage > 0 ? count / peakCoverage : 0;
           return {
             style: count ? {
               "--move-heat-density": `${100 * density}%`,

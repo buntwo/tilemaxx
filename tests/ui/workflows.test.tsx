@@ -8141,15 +8141,19 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   expect(options.getByRole("button", { name: "Mark squares", pressed: true })).toBeTruthy();
   const center = screen.getByRole("button", { name: /^H8:.*\b[1-9]\d* possible moves/ });
   const covered = screen.getByRole("button", { name: /^I8:.*\b[1-9]\d* possible moves/ });
+  const further = screen.getByRole("button", { name: /^K8:.*\b[1-9]\d* possible moves?/ });
   const dimmed = screen.getByRole("button", { name: /^A1:.*\b0 possible moves/ });
   const density = (square: HTMLElement) => parseFloat(square.querySelector<HTMLElement>(".board-cell-overlay")!.style.getPropertyValue("--move-heat-density"));
   const outline = () => document.querySelector(".move-heatmap-outline path")?.getAttribute("d");
   const fullOutline = outline();
   const unfilteredDensity = density(covered);
-  expect(density(center)).toBeGreaterThan(density(covered));
+  const fewestMovesDensity = density(further);
+  expect(density(center)).toBe(100);
+  expect(unfilteredDensity).toBeLessThan(100);
+  expect(fewestMovesDensity).toBeGreaterThan(0);
   expect(fullOutline).toContain("Q");
   expect(center.querySelector("[data-light-ink]")).toBeNull();
-  expect(screen.getByRole("button", { name: /^K8:/ }).querySelector("[data-light-ink]")).toBeTruthy();
+  expect(further.querySelector("[data-light-ink]")).toBeTruthy();
   expect(dimmed.querySelector("[data-dimmed]")).toBeTruthy();
   expect(covered.querySelector("[data-dimmed]")).toBeNull();
 
@@ -8162,15 +8166,15 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   const singleMarkedCount = center.title;
   expect(singleMarkedCount).toEqual(covered.title);
   expect(outline()).not.toBe(fullOutline);
-  const further = screen.getByRole("button", { name: /^K8:.*\b[1-9]\d* possible moves?/ });
-  expect(density(covered)).toBe(100);
-  expect(density(further)).toBe(0);
+  expect(density(center)).toBe(unfilteredDensity);
+  expect(density(covered)).toBe(unfilteredDensity);
+  expect(density(further)).toBe(fewestMovesDensity);
   expect(further.querySelector("[data-light-ink]")).toBeTruthy();
   expect(further.querySelector("[data-dimmed]")).toBeNull();
   await user.click(further);
   await screen.findByRole("button", { name: /^G8:.*\b0 possible moves/ });
   expect(parseInt(center.title)).toBeLessThan(parseInt(singleMarkedCount));
-  expect([center, covered, further].map(density)).toEqual([50, 50, 50]);
+  expect([center, covered, further].map(density)).toEqual(Array(3).fill(fewestMovesDensity));
   expect(outline()).toContain("Q7 7");
   expect(outline()).toContain("Q11 8");
   expect(outline()?.match(/Q/g)).toHaveLength(4);
@@ -8287,21 +8291,22 @@ test("the heatmap keeps its last painted region while discarding outdated replie
   await user.click(cell("Move heatmap"));
   const center = screen.getByRole<HTMLButtonElement>("button", { name: /^H8:/ });
   const fullCount = center.title;
-  const layer = screen.getByRole("button", { name: /^K8:/ }).querySelector<HTMLElement>(".board-cell-overlay");
+  const layer = center.querySelector<HTMLElement>(".board-cell-overlay");
   const fullDensity = layer?.style.getPropertyValue("--move-heat-density");
   const outline = document.querySelector(".move-heatmap-outline path");
   const fullPath = outline?.getAttribute("d");
 
   await user.click(screen.getByRole("button", { name: /^I8:/ }));
   expect(center.title).toBe(fullCount);
-  expect(screen.getByRole("button", { name: /^K8:/ }).querySelector(".board-cell-overlay")).toBe(layer);
+  expect(center.querySelector(".board-cell-overlay")).toBe(layer);
   expect(layer?.style.getPropertyValue("--move-heat-density")).toBe(fullDensity);
   expect(outline?.isConnected).toBe(true);
   expect(center.closest(".board-entry")?.getAttribute("aria-busy")).toBe("true");
 
   await act(async () => replies[0]());
   expect(center.title).not.toBe(fullCount);
-  expect(layer?.style.getPropertyValue("--move-heat-density")).toBe("0%");
+  const singleDensity = layer?.style.getPropertyValue("--move-heat-density") ?? "";
+  expect(parseFloat(singleDensity)).toBeLessThan(parseFloat(fullDensity ?? ""));
   const singlePath = outline?.getAttribute("d");
   expect(singlePath).not.toBe(fullPath);
 
@@ -8310,8 +8315,8 @@ test("the heatmap keeps its last painted region while discarding outdated replie
   expect(replies).toHaveLength(3);
   expect(outline?.getAttribute("d")).toBe(singlePath);
   expect(outline?.isConnected).toBe(true);
-  expect(screen.getByRole("button", { name: /^K8:/ }).querySelector(".board-cell-overlay")).toBe(layer);
-  expect(layer?.style.getPropertyValue("--move-heat-density")).toBe("0%");
+  expect(center.querySelector(".board-cell-overlay")).toBe(layer);
+  expect(layer?.style.getPropertyValue("--move-heat-density")).toBe(singleDensity);
 
   await act(async () => replies[2]());
   await act(async () => replies[1]());

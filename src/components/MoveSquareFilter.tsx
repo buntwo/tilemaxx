@@ -43,9 +43,10 @@ export function useMoveSquareFilter(
   }, [searchId, squares, fetchCoverage]);
   const lastCoverage = filtered?.searchId === searchId ? filtered : undefined;
   const coveragePending = !!squares && lastCoverage?.squares !== squares;
+  const fullCoverage = results?.squareCoverage;
   const coverage = squares
-    ? coveragePending ? lastCoverage?.counts ?? results?.squareCoverage : lastCoverage?.counts
-    : results?.squareCoverage;
+    ? coveragePending ? lastCoverage?.counts ?? fullCoverage : lastCoverage?.counts
+    : fullCoverage;
 
   return {
     marks,
@@ -53,7 +54,7 @@ export function useMoveSquareFilter(
     selecting: mode !== undefined,
     heatmap,
     coverage: heatmap ? coverage : undefined,
-    coverageFiltered: !!coverage && coverage !== results?.squareCoverage,
+    coveragePeak: heatmap && fullCoverage ? Math.max(...fullCoverage) : 0,
     coveragePending,
     setMode(mode?: SquareSelectionMode) {
       setSelection((current) => ({ ...current, mode, heatmapSearchId: mode === "heatmap" ? searchId : undefined }));
