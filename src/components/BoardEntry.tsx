@@ -23,15 +23,11 @@ import MoveWord from "./MoveWord";
 import OwnPlayRackConfirmation from "./OwnPlayRackConfirmation";
 import { parseBoardCoordinate } from "./BoardCoordinates";
 import { useDefinitionTooltip } from "./DefinitionTooltip";
-import {
-  BoardEditHistory,
-  inferBoardEntryDirection,
-} from "../../shared/board-entry";
+import { BoardEditHistory } from "../../shared/board-entry";
 import { boardWordsAt, boardWordsThrough, recordOpponentPlay } from "../../shared/game-scoring";
 import { definitionLanguageForRules, type DefinitionLanguage } from "../../shared/definitions";
 import { moveLocation } from "../../shared/notation";
 import { missingRackLabel, prepareOwnPlay, type OwnPlayRackCorrection } from "../../shared/own-play";
-import { rackLetters } from "../../shared/rack-entry";
 import { useAutoEntry, type AutoEntryTile } from "../useAutoEntry";
 import {
   coordinate,
@@ -274,14 +270,6 @@ export default function BoardEntry({
       <BoardInput
         ref={displayBoard ? undefined : input}
         board={entryBoard}
-        directionForSquare={(index) =>
-          inferBoardEntryDirection(
-            board,
-            index,
-            game.template,
-            rackLetters(game.rack).length,
-          )
-        }
         hideHelp={hideHelp}
         skipPlayedTiles={skipPlayedTiles}
         showBoardLetterButtons={showBoardLetterButtons}
@@ -407,7 +395,6 @@ export function BoardInput({
   onSubmitEntry,
   onBreak,
   onCursorChange,
-  directionForSquare,
   selection,
   uncertain,
   inputLabel = "Type on board",
@@ -448,7 +435,6 @@ export function BoardInput({
   onSubmitEntry?: (direct?: boolean) => boolean;
   onBreak?: () => void;
   onCursorChange?: (index: number | null) => void;
-  directionForSquare?: (index: number) => Direction;
   selection?: { index: number };
   uncertain?: ReadonlySet<number>;
   inputLabel?: string;
@@ -765,8 +751,6 @@ export function BoardInput({
     } else if (!locating && i === selectionBeforeTap) cycleEntryDirection();
     else {
       autoEntry?.clear();
-      if (selectionBeforeTap === null && directionForSquare)
-        setDirection(directionForSquare(i));
       setSelected(i);
       setPendingBlank(false);
       setAtEnd(false);

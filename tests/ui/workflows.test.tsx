@@ -4414,6 +4414,28 @@ test.each(["Auto", "Across", "Down"] as const)("arrow keys move before typing in
   expect(boardDirection()).toBe({ Auto: "Across", Across: "Down", Down: "Auto" }[mode]);
 });
 
+test("selecting a played tile uses the current direction, initially Across", async () => {
+  const board = emptyBoard(15);
+  board[112] = "A";
+  board[119] = "S";
+  remote.games[0] = { ...game(), board, rack: "R", revision: 1 };
+  const user = await start();
+  await user.click(await screen.findByRole("button", { name: /^O8: S/ }));
+  expect(boardDirection()).toBe("Across");
+
+  await user.keyboard("{Shift>}{Enter}{/Shift}{Escape}");
+  expect(selectedCell()).toBeUndefined();
+  await user.click(cell("H8: A, start"));
+  expect(boardDirection()).toBe("Down");
+  await user.keyboard("E");
+  expect(current().board[112]).toBe("E");
+  expect(selectedCell()).toBe("127");
+
+  await user.keyboard("{Escape}");
+  await user.click(cell("I8: empty"));
+  expect(boardDirection()).toBe("Auto");
+});
+
 test("Enter on the board finds moves using the just-entered play and existing rack", async () => {
   opponentEntryWorker();
   const user = await start();
