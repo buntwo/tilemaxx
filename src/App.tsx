@@ -68,7 +68,7 @@ import {
   rackTileRects,
 } from "./components/tile-motion";
 import { useReplyAnalysis } from "./useReplyAnalysis";
-import type { SavedExactEndgame, SolvedMoveOptions } from "./useOpponentEndgame";
+import type { SavedExactEndgame } from "./useOpponentEndgame";
 import { MOVE_CACHE_LIMIT } from "../shared/move-results";
 import { rackComposition, splitRack } from "../shared/rack-entry";
 import { playOwnMoveWithRackCorrection, type OwnPlayRackCorrection } from "../shared/own-play";
@@ -86,7 +86,7 @@ import WorkspaceSettings, {
 import { builtInWordListDefaults } from "../shared/dictionaries";
 import { browserConcurrency, computeWorkerLimit } from "./compute-workers";
 import { ComputeWorkerLimit } from "./components/ComputeWorkerLimit";
-import Results from "./components/Results";
+import Results, { type ResultMoveOptions } from "./components/Results";
 import GamePicker, { type GamePickerHandle } from "./components/GamePicker";
 import KeyboardShortcuts from "./components/KeyboardShortcuts";
 import useKeyboardShortcuts from "./useKeyboardShortcuts";
@@ -312,7 +312,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     analysis: boolean;
     player: Player;
     explanation?: { value: StyleExplanation; position: string };
-  } & SolvedMoveOptions) | null>(null);
+  } & ResultMoveOptions) | null>(null);
   const solvedEndgameHistory = useRef(new globalThis.Map<string, SavedExactEndgame>());
   const [restoredEndgame, setRestoredEndgame] = useState<SavedExactEndgame>();
   const preview = movePreview?.move ?? null;
@@ -408,8 +408,13 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     workerLimit,
     solver.replyCandidates,
   );
-  const [playingStyle, selectPlayingStyle] = useGamePlayingStyle(game?.id, game?.solo);
-  const moveListNavigation = useMoveListNavigation(solver.results?.searchId, playingStyle);
+  const gameStyle = useGamePlayingStyle(game?.id, game?.solo);
+  const moveListNavigation = useMoveListNavigation(
+    solver.results?.searchId,
+    gameStyle.remembered,
+    historical || game?.archived ? gameStyle.remembered : gameStyle.opening,
+  );
+  const playingStyle = moveListNavigation.style;
   const sampledProfile = isSimulatedStyle(playingStyle) ? undefined : playingStyle;
   const { sample: styleSample, resample: resampleStyle } = usePlayingStyleSample(signature, sampledProfile);
   const exchangeProfile = game?.solo ? undefined : sampledProfile;
@@ -921,7 +926,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     analysis = false,
     player: Player = "you",
     explanation?: StyleExplanation,
-    options: SolvedMoveOptions = {},
+    options: ResultMoveOptions = {},
   ) {
     if (enteringOwnPlay) return;
     if (move) {
@@ -937,7 +942,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   }
   function play(
     move: Move,
-    { useRackMarks = true, correction, styleExplanation, solvedEndgame }: SolvedMoveOptions & {
+    { useRackMarks = true, correction, styleExplanation, solvedEndgame, sourceStyle }: ResultMoveOptions & {
       correction?: OwnPlayRackCorrection;
       styleExplanation?: StyleExplanation;
     } = {},
@@ -955,7 +960,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       const previewExplanation = movePreview?.move === move && movePreview.explanation?.position === signature
         ? movePreview.explanation.value : undefined;
       let decision = historical ? undefined : styleExplanation ?? previewExplanation;
-      if (decision?.style !== playingStyle || moveListNavigation.view !== "style") decision = undefined;
+      if (decision?.style !== playingStyle) decision = undefined;
       if (decision?.kind === "play") {
         if (recommendedPass) decision = { ...decision, recommended: false, preferred: "pass" };
         else if (exchangeAdvice && "profile" in exchangeAdvice)
@@ -1001,6 +1006,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       setPreview(null);
       setOwnPlay(undefined);
       updateAfterTurn(next);
+      if (!historical && !game.archived) gameStyle.recordPlay(sourceStyle);
       setError("");
     } catch (e) {
       setError((e as Error).message);
@@ -1837,8 +1843,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   opponentTurn={boardTurns.player === "opponent"}
                   results={solver.results}
                   findMovesRequest={findMovesRequest}
-                  playingStyle={playingStyle}
-                  onPlayingStyleChange={selectPlayingStyle}
+                  onPlayingStyleChange={gameStyle.select}
                   styleSample={styleSample}
                   onResampleStyle={resampleStyle}
                   navigation={moveListNavigation}

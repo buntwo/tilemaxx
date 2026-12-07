@@ -18,8 +18,8 @@ type HuntState = {
 export function useBingoHunter(
   key: string | undefined,
   run: RunBingoHunter | undefined,
-  { style, autoStart, gameId, searchId, findMovesRequest, bagSize, scorelessTurns, opponentHasFinalTurn, workerLimit }:
-    Omit<HunterOptions, "resumeFrom"> & { autoStart: boolean; gameId?: string; searchId?: number; findMovesRequest?: number },
+  { style, selected, autoStart, gameId, searchId, findMovesRequest, bagSize, scorelessTurns, opponentHasFinalTurn, workerLimit }:
+    Omit<HunterOptions, "resumeFrom"> & { selected: boolean; autoStart: boolean; gameId?: string; searchId?: number; findMovesRequest?: number },
 ) {
   const active = useRef<AbortController>(undefined);
   const lastStarted = useRef(new Map<SimulatedStyle, { gameId?: string; searchId: number; findMovesRequest?: number }>());
@@ -90,12 +90,12 @@ export function useBingoHunter(
     }
     const previous = style && lastStarted.current.get(style);
     // Reopening cached results or cancelling a hunt should leave the current run alone.
-    if (key && gameId && previous && previous.gameId === gameId &&
+    if (selected && key && gameId && previous && previous.gameId === gameId &&
       searchId !== undefined && searchId > previous.searchId &&
       findMovesRequest !== undefined && findMovesRequest > (previous.findMovesRequest ?? 0)) {
       start();
     }
-  }, [style, key, masterNeedsRun, gameId, searchId, findMovesRequest, start]);
+  }, [style, selected, key, masterNeedsRun, gameId, searchId, findMovesRequest, start]);
 
   return { current, start, cancel };
 }

@@ -228,11 +228,12 @@ function ResultSortMenu({
   );
 }
 
+export type ResultMoveOptions = SolvedMoveOptions & { sourceStyle?: MoveStyle };
+
 export default function Results({
   results: resultSet,
   findMovesRequest,
   exchangeAction,
-  playingStyle,
   onPlayingStyleChange,
   styleSample,
   onResampleStyle,
@@ -280,7 +281,6 @@ export default function Results({
   results: MoveResults | null;
   findMovesRequest?: number;
   exchangeAction?: ReactElement | false;
-  playingStyle?: MoveStyle;
   onPlayingStyleChange?: (style: MoveStyle | undefined) => void;
   styleSample?: number;
   onResampleStyle?: () => void;
@@ -318,10 +318,10 @@ export default function Results({
     analysis?: boolean,
     player?: Player,
     explanation?: StyleExplanation,
-    options?: SolvedMoveOptions,
+    options?: ResultMoveOptions,
   ) => void;
   phoneLayout?: boolean;
-  onPlay: (m: Move, options?: SolvedMoveOptions & { styleExplanation?: StyleExplanation }) => void;
+  onPlay: (m: Move, options?: ResultMoveOptions & { styleExplanation?: StyleExplanation }) => void;
   onSolve: (reload?: boolean) => void;
   onCancelSearch: () => void;
   onCloseResults: () => void;
@@ -468,12 +468,12 @@ export default function Results({
   const [candidates, setCandidates] = useState<Move[]>([]);
   const searchId = resultSet?.searchId;
   const [expandedSearchId, setExpandedSearchId] = useState<number>();
-  const selectedProfile = resultSet ? playingStyle : undefined;
-  const { view, returnView } = navigation;
+  const { view, style, rememberedStyle, returnView } = navigation;
   const shortlistActive = view === "shortlist";
-  const profile = view === "style" ? selectedProfile : undefined;
+  const profile = resultSet ? style : undefined;
   const premiumProfile = profile === "premium-lookahead";
-  const bingoStyle = isSimulatedStyle(selectedProfile) ? selectedProfile : undefined;
+  const hunterStyle = profile ?? rememberedStyle;
+  const bingoStyle = isSimulatedStyle(hunterStyle) ? hunterStyle : undefined;
   const hunterSelected = !!bingoStyle && view === "style";
   const autoMaster = hunterSelected && bingoStyle === "master";
   const hunterLabel = bingoStyle && SIMULATED_STYLE_LABELS[bingoStyle];
@@ -482,6 +482,7 @@ export default function Results({
     : undefined;
   const hunter = useBingoHunter(hunterKey, runBingoHunter, {
     style: bingoStyle,
+    selected: hunterSelected,
     autoStart: autoMaster,
     gameId: analysisGame?.id,
     searchId: resultSet?.searchId,
@@ -867,13 +868,12 @@ export default function Results({
   }
   function previewCandidate(move: Move, analysis?: boolean) {
     const explanation = analysis ? undefined : explain(move);
-    if (explanation) onPreview(move, analysis, undefined, explanation);
+    if (profile && !analysis) onPreview(move, analysis, undefined, explanation, { sourceStyle: profile });
     else if (analysis !== undefined) onPreview(move, analysis);
     else onPreview(move);
   }
   function playCandidate(move: Move) {
-    const explanation = explain(move);
-    if (explanation) onPlay(move, { styleExplanation: explanation });
+    if (profile) onPlay(move, { sourceStyle: profile, styleExplanation: explain(move) });
     else onPlay(move);
   }
   const total = shortlistActive ? filteredShortlist.length : page.total;
@@ -930,7 +930,7 @@ export default function Results({
   useEffect(() => {
     setScrollPositions({});
     if (scroller.current) scroller.current.scrollTop = 0;
-  }, [resultSet, filter, requiredSquares, playingStyle]);
+  }, [resultSet, filter, requiredSquares, rememberedStyle]);
   const restoreScroll = useEffectEvent(() => {
     if (scroller.current) scroller.current.scrollTop = scroll;
   });
@@ -1045,10 +1045,10 @@ export default function Results({
   ) : undefined;
   const masterIdleStatus = hunter.current?.canceled ? "Master calculation canceled."
     : hunterResult || !totalMoves ? "No moves to compare." : "Starting Master…";
-  const returnViewLabel = returnView === "style" && selectedProfile
-    ? isSimulatedStyle(selectedProfile)
-      ? SIMULATED_STYLE_LABELS[selectedProfile]
-      : PLAYER_PROFILE_LABELS[selectedProfile]
+  const returnViewLabel = returnView === "style" && rememberedStyle
+    ? isSimulatedStyle(rememberedStyle)
+      ? SIMULATED_STYLE_LABELS[rememberedStyle]
+      : PLAYER_PROFILE_LABELS[rememberedStyle]
     : "All moves";
   const shortlistCount = requiredSquares ? filteredShortlist.length : shortlist.length;
   const shortlistLabel = `Shortlist ${shortlistCount}`;

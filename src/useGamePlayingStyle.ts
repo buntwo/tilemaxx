@@ -3,37 +3,58 @@ import { isSimulatedStyle, supportsSimulatedStyle } from "../shared/simulated-st
 import type { MoveStyle } from "../shared/move-results";
 import { PLAYER_PROFILES, type PlayerProfile } from "../shared/player-profiles";
 
+type OpeningStyle = MoveStyle | "all";
+
+function readStyle(value: string | undefined, solo: boolean): MoveStyle | undefined {
+  return isSimulatedStyle(value)
+    ? (supportsSimulatedStyle(value, solo) ? value : undefined)
+    : PLAYER_PROFILES.find((profile) => profile === value);
+}
+
 export function useGamePlayingStyle(gameId?: string, solo = false) {
   const [selections, setSelections] = useState(
-    () => new Map<string, MoveStyle | undefined>(),
+    () => new Map<string, { remembered?: MoveStyle; opening?: OpeningStyle }>(),
   );
   const key = gameId ? `tilemaxx:playing-style:${gameId}` : undefined;
+  const openingKey = gameId ? `tilemaxx:played-style:${gameId}` : undefined;
   const stored = useMemo(() => {
-    if (!key) return;
+    if (!key || !openingKey) return {};
     try {
-      const value = localStorage.getItem(key) ?? undefined;
-      return isSimulatedStyle(value)
-        ? (supportsSimulatedStyle(value, solo) ? value : undefined)
-        : PLAYER_PROFILES.find((profile) => profile === value);
+      const opening = localStorage.getItem(openingKey) ?? undefined;
+      return {
+        remembered: readStyle(localStorage.getItem(key) ?? undefined, solo),
+        opening: opening === "all" ? "all" as const : readStyle(opening, solo),
+      };
     } catch {
-      return undefined;
+      return {};
     }
-  }, [key, solo]);
+  }, [key, openingKey, solo]);
+  const { remembered, opening } = (gameId && selections.get(gameId)) || stored;
 
   function select(style?: MoveStyle) {
-    if (!gameId || !key || (isSimulatedStyle(style) && !supportsSimulatedStyle(style, solo))) return;
-    setSelections((current) => new Map(current).set(gameId, style));
+    if (!gameId || !key || !openingKey || (isSimulatedStyle(style) && !supportsSimulatedStyle(style, solo))) return;
+    setSelections((current) => new Map(current).set(gameId, { remembered: style }));
     try {
       if (style) localStorage.setItem(key, style);
       else localStorage.removeItem(key);
+      localStorage.removeItem(openingKey);
     } catch {
       // Keep the in-memory selection if storage is unavailable.
     }
   }
 
-  const style =
-    gameId && selections.has(gameId) ? selections.get(gameId) : stored;
-  return [style, select] as const;
+  function recordPlay(style?: MoveStyle) {
+    if (!gameId || !openingKey) return;
+    const opening = style ?? "all";
+    setSelections((current) => new Map(current).set(gameId, { remembered, opening }));
+    try {
+      localStorage.setItem(openingKey, opening);
+    } catch {
+      // Keep the in-memory selection if storage is unavailable.
+    }
+  }
+
+  return { remembered, opening: opening ?? remembered, select, recordPlay };
 }
 
 export function usePlayingStyleSample(positionKey: string, profile?: PlayerProfile) {

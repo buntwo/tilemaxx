@@ -403,6 +403,61 @@ test("All moves and Shortlist share the selected playing style as their return v
   expect(picker).toHaveProperty("value", "learner");
 });
 
+test.each([1200, 390])("the next turn opens the list the move was played from at %ipx", async (width) => {
+  class ProfileWorker extends SolverWorker {
+    postMessage(request: SolverRequest) {
+      if (request.kind === "page" && request.query.profile === "learner") {
+        const result = this.results.get(request.searchId);
+        result?.setProfile(request.query, result.moves.slice(0, 1).map((move) => ({
+          move,
+          utility: { total: move.score, points: move.score, premium: 0, visibility: 1, appeal: 1, leave: 0, goingOut: 0 },
+        })));
+      }
+      super.postMessage(request);
+    }
+  }
+  vi.stubGlobal("Worker", ProfileWorker);
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: width > 400 && query === "(any-hover: hover)",
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  remote.games[0].solo = true;
+  remote.games[0].revision++;
+  shellWidth = width;
+  const user = userEvent.setup();
+  const mounted = render(<App />);
+  await screen.findByRole("heading", { name: /First game/ });
+
+  async function findMoves(letters: string) {
+    await typeRack(user, letters);
+    await user.keyboard("{Enter}");
+    return screen.findByRole<HTMLSelectElement>("combobox", { name: "Playing style" });
+  }
+
+  async function playRow(row: HTMLElement) {
+    await user.click(row);
+    if (width === 390) await user.click(cell("Play"));
+  }
+
+  await user.selectOptions(await findMoves("CATS"), "learner");
+  await screen.findByRole("button", { name: /playing style rank 1/ });
+  await user.click(cell("All moves"));
+  await playRow((await screen.findAllByRole("button", { name: /^CAT, .*points/ }))[0]);
+  expect(current().board.some(Boolean)).toBe(true);
+
+  await act(() => store.flush());
+  mounted.unmount();
+  render(<App />);
+  expect((await findMoves("RAT")).value).toBe("");
+  expect(cell("All moves").title).toBe("Return to Learner");
+  await user.click(cell("All moves"));
+  expect(screen.getByRole("combobox", { name: "Playing style" })).toHaveProperty("value", "learner");
+  await playRow(await screen.findByRole("button", { name: /playing style rank 1/ }));
+
+  expect((await findMoves("STAR")).value).toBe("learner");
+});
+
 test.each([1200, 390])("replay restores a saved style explanation and previews the exact alternative at %ipx", async (width) => {
   class ExplainingWorker extends SolverWorker {
     postMessage(request: SolverRequest) {

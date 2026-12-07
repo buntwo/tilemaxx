@@ -197,7 +197,6 @@ function setup(
       <Results
         results={results}
         navigation={navigation}
-        playingStyle={options.playingStyle}
         requiredSquares={options.requiredSquares}
         fetchPage={fetchPage}
         fetchShortlist={fetchShortlist}
