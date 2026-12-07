@@ -8196,6 +8196,34 @@ test("the rounded heatmap outline follows holes and keeps diagonally touching re
   expect(outline()?.match(/Q/g)).toHaveLength(8);
 });
 
+test("the heatmap outlines connected played tiles separately from previews and square matches", async () => {
+  const base = { ...game(), rack: "CATS" };
+  const play = solve(new Lexicon(["CAT"]), base.board, base.rack, base.template)[0];
+  remote.games[0] = { ...playTrackedMove(base, play), revision: 1 };
+  const user = await start(1200);
+  const possible = within(screen.getByRole("region", { name: "Possible moves" }));
+  await user.click(possible.getByRole("button", { name: "Find moves" }));
+  const extension = (await possible.findAllByRole("button", { name: /^CATS, / }))[0];
+  await chooseMoveOption(user, "Heatmap");
+
+  const played = document.querySelector(".move-heatmap-played");
+  const path = played?.getAttribute("d");
+  expect(path?.match(/Q/g)).toHaveLength(4);
+  expect(path?.match(/Z/g)).toHaveLength(1);
+
+  await user.hover(extension);
+  expect(document.querySelectorAll(".board-entry .ghost")).toHaveLength(1);
+  expect(played?.getAttribute("d")).toBe(path);
+  await user.click(screen.getByRole("button", { name: /^A1:/ }));
+  await screen.findByRole("heading", { name: "No matching words" });
+  await waitFor(() => expect(document.querySelectorAll(".move-heatmap-outline path")).toHaveLength(2));
+  expect(played?.isConnected).toBe(true);
+  expect(played?.getAttribute("d")).toBe(path);
+
+  await user.click(cell("Done"));
+  expect(document.querySelector(".move-heatmap-outline")).toBeNull();
+});
+
 test("the heatmap keeps its last painted region while discarding outdated replies", async () => {
   const replies: (() => void)[] = [];
   vi.stubGlobal("Worker", class extends SolverWorker {
