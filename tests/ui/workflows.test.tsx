@@ -3178,7 +3178,7 @@ test("Escape clears the Auto preview before deselecting the starting square", as
   const user = await start();
   await waitFor(() => expect(current().firstPlayer).toBe("opponent"));
   await user.click(cell("H8: DW, start"));
-  await user.keyboard("{ArrowDown}CAT");
+  await user.keyboard("CAT{ArrowDown}");
   const tile = await screen.findByRole("button", { name: "H9: A, down preview" });
   expect(tile.dataset.entryPreview).toBe("solid");
   expect(cell("I8: A, across preview").dataset.entryPreview).toBe("ghost");
@@ -4282,7 +4282,7 @@ test("board hover shows both word scores on a shared ending and keeps them acros
   await user.keyboard("CAT{Enter}");
   await waitFor(() => expect(current().board[113]).toBe("T"));
   await user.click(cell("I6: empty"));
-  await user.keyboard("{ArrowDown}AR{Enter}");
+  await user.keyboard("AR{ArrowDown}{Enter}");
   await waitFor(() => expect(current().board[83]).toBe("A"));
   const end = cell("I8: T");
   const grid = end.closest(".board-grid")!;
@@ -4321,7 +4321,8 @@ test("direct entry, skip existing letters, blanks, erase, undo/redo and persiste
   expect(current().board.slice(112, 115)).toEqual(["C", "A", "T"]);
   expect(selectedCell()).toBe("115");
   await user.click(cell("I8: A"));
-  await user.keyboard("{ArrowDown}.R T");
+  await chooseManualEntry(user, "Down");
+  await user.keyboard(".R T");
   expect([
     current().board[113],
     current().board[128],
@@ -4395,27 +4396,22 @@ test.each(["mouse", "touch"])("the last column starts in Auto and can be switche
   expect(boardDirection()).toBe("Auto");
 });
 
-test("right/down switch direction first, then advance; left/up always move without turning", async () => {
+test.each(["Auto", "Across", "Down"] as const)("arrow keys move before typing in %s mode", async (mode) => {
   const user = await start();
   await user.click(cell("H8: DW, start"));
-  await chooseManualEntry(user);
+  if (mode !== "Auto") await chooseManualEntry(user, mode);
   await user.keyboard("{ArrowRight}");
   expect(selectedCell()).toBe("113");
-  await user.keyboard("{ArrowDown}");
-  expect(selectedCell()).toBe("113");
-  expect(boardDirection()).toBe("Down");
+  expect(boardDirection()).toBe(mode);
   await user.keyboard("{ArrowDown}");
   expect(selectedCell()).toBe("128");
+  expect(boardDirection()).toBe(mode);
   await user.keyboard("{ArrowLeft}{ArrowUp}");
   expect(selectedCell()).toBe("112");
-  expect(boardDirection()).toBe("Down");
-  await user.keyboard("{ArrowRight}");
-  expect(selectedCell()).toBe("112");
-  expect(boardDirection()).toBe("Across");
-  await user.keyboard("{ArrowRight}");
-  expect(selectedCell()).toBe("113");
+  expect(boardDirection()).toBe(mode);
   await user.keyboard("{Shift>}{Enter}{/Shift}");
-  expect(boardDirection()).toBe("Down");
+  expect(selectedCell()).toBe("112");
+  expect(boardDirection()).toBe({ Auto: "Across", Across: "Down", Down: "Auto" }[mode]);
 });
 
 test("Enter on the board finds moves using the just-entered play and existing rack", async () => {
@@ -4661,6 +4657,9 @@ test("edges never wrap or repeatedly overwrite the last cell, including pasted i
   expect(selectedCell()).toBe("224");
   expect(screen.getByRole("status").textContent).toContain("Board edge");
   await user.keyboard("XYZ{ArrowRight}{ArrowDown}Z");
+  expect(current().board[224]).toBe("A");
+  expect(selectedCell()).toBe("224");
+  await user.keyboard("{ArrowLeft}{ArrowRight}Z");
   expect(current().board[224]).toBe("Z");
   expect(current().board.filter(Boolean)).toHaveLength(2);
   await user.click(cell("A1: TW"));
@@ -4706,7 +4705,8 @@ test("word-sized history groups typing and deletion, with direction and focus bo
   expect(current().board.slice(112, 115).join("")).toBe("CAT");
   await user.click(cell("K8: empty"));
   await chooseManualEntry(user);
-  await user.keyboard("S{ArrowDown}ON");
+  await user.keyboard("S{Shift>}{Enter}{/Shift}ON");
+  expect([115, 116, 131].map(index => current().board[index])).toEqual(["S", "O", "N"]);
   expect(current().past).toHaveLength(3);
   await user.click(cell("Undo"));
   expect(current().board[115]).toBe("S");

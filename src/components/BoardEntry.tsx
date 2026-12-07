@@ -1075,18 +1075,12 @@ export function BoardInput({
           coordinatePrefix.current = null;
           switch (e.key) {
             case "ArrowRight":
-              if (autoDraft?.mode === "auto") autoEntry?.choose("across");
-              else if (direction === "down") {
-                resetHistory();
-                setEntryMode("across");
-              } else move(0, 1);
+              if (autoDraft?.mode === "auto" && autoDraft.letters.length) autoEntry?.choose("across");
+              else move(0, 1);
               break;
             case "ArrowDown":
-              if (autoDraft?.mode === "auto") autoEntry?.choose("down");
-              else if (direction === "across") {
-                resetHistory();
-                setEntryMode("down");
-              } else move(1, 0);
+              if (autoDraft?.mode === "auto" && autoDraft.letters.length) autoEntry?.choose("down");
+              else move(1, 0);
               break;
             case "ArrowLeft":
               if (!autoDraft?.letters.length) move(0, -1);
