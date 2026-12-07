@@ -4463,7 +4463,7 @@ label + label {
 .game-list-score {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 .game-list-values > :is(.game-title-score, .game-list-score) {
   grid-column: 2;
