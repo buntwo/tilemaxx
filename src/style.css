@@ -5118,7 +5118,7 @@ label + label {
   background: color-mix(in srgb, var(--entry-preview) 49%, var(--cell));
   color: light-dark(#622323, #fae5e2);
 }
-.opponent-entry-error { color: var(--tile-warning); }
+.auto-entry-error { color: var(--tile-warning); }
 .square.occupied.ghost {
   background: var(--cell);
   box-shadow: none;
@@ -7533,14 +7533,14 @@ label + label {
   .board-review-actions:has(.board-turn-actions) .board-review-play:disabled { display: none; }
   .board-review-actions:has(.board-fit) .board-review-preview > span { margin-inline: 0; }
 }
-.board-panel .with-board-history[data-opponent-entry] { flex-wrap: wrap; }
-.board-panel .with-board-history[data-opponent-entry] > .direct-entry-status {
+.board-panel .with-board-history[data-auto-entry] { flex-wrap: wrap; }
+.board-panel .with-board-history[data-auto-entry] > .direct-entry-status {
   display: block;
   max-height: none;
   overflow-wrap: anywhere;
 }
 @container board-turn-strip (max-width: 250px) {
-  .board-panel .with-board-history[data-opponent-entry] > .direct-entry-status {
+  .board-panel .with-board-history[data-auto-entry] > .direct-entry-status {
     position: static;
     width: auto;
     height: auto;

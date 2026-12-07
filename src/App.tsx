@@ -806,7 +806,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   }
   function solve(reload = false) {
     if (!game || !hasPlayableRack) return false;
-    const entered = boardEntry.current?.commitOpponentEntry(true);
+    const entered = boardEntry.current?.commitBoardEntry(true);
     if (entered === false) return false;
     gameReplay.hideRecorded();
     setOwnPlay(undefined);
@@ -869,7 +869,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   }
   function startOwnPlay() {
     if (!canEnterOwnPlay) return;
-    const entered = boardEntry.current?.commitOpponentEntry();
+    const entered = boardEntry.current?.commitBoardEntry();
     if (entered === false) return;
     if (entered) {
       updateAfterTurn(entered);

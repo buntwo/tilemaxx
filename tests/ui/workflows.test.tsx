@@ -2720,6 +2720,7 @@ const selectedCell = () =>
     ?.getAttribute("data-cell");
 function boardDirection() {
   const entry = document.querySelector<HTMLElement>(".board-entry [data-entry-indicator]");
+  if (entry?.dataset.entryIndicator === "both") return "Auto";
   if (entry?.dataset.entryIndicator === "across") return "Across";
   if (entry?.dataset.entryIndicator === "down") return "Down";
 }
@@ -3839,6 +3840,107 @@ test("entering your play infers a blank and records the move without searching",
   expect(current().rack).toBe("E");
 });
 
+test.each([false, true])("Auto records your play with a rack blank (solo=%s)", async (solo) => {
+  remote.games[0] = { ...game(), rack: "CA?E", solo: solo || undefined, firstPlayer: solo ? undefined : "you", revision: 1 };
+  opponentEntryWorker();
+  const user = await start(solo ? 390 : 1200);
+  await user.click(solo ? screen.getByTitle("Rack tools") : screen.getByText("Rack tools", { selector: "summary" }));
+  await user.click(cell("Enter your play"));
+  const anchor = cell("H8: DW, start");
+  await user.click(anchor);
+  await user.keyboard("{Shift>}{Enter}{/Shift}{Shift>}{Enter}{/Shift}");
+  expect(anchor.dataset.entryIndicator).toBe("both");
+  await user.keyboard("CAT");
+  const across = cell("I8: A, across preview");
+  const down = cell("H9: A, down preview");
+  expect(across.dataset.entryPreview).toBe("ghost");
+  expect(down.dataset.entryPreview).toBe("ghost");
+  expect(current().board.every(tile => !tile)).toBe(true);
+
+  if (solo) {
+    touch(down, "pointerdown");
+    touch(down, "pointerup");
+    act(() => entry().blur());
+    fireEvent.click(down);
+  } else await user.keyboard("{ArrowDown}");
+  expect(cell("H10: T blank, down preview").dataset.entryPreview).toBe("solid");
+  expect(across.dataset.entryPreview).toBe("ghost");
+  expect(screen.getByText("· 8 pts", { exact: false })).toBeTruthy();
+  if (solo) await user.click(within(screen.getByRole("group", { name: "Enter your play" })).getByRole("button", { name: "Play" }));
+  else await user.keyboard("{Enter}");
+  expect([112, 127, 142].map(index => current().board[index])).toEqual([..."CAt"]);
+  expect(current().rack).toBe("E");
+  expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "you", word: "CAT", score: 8 });
+});
+
+test("Auto keeps your preview available while correcting a missing rack tile", async () => {
+  remote.games[0] = { ...game(), rack: "CAE", firstPlayer: "you", revision: 1 };
+  opponentEntryWorker();
+  const user = await start();
+  await user.click(screen.getByText("Rack tools", { selector: "summary" }));
+  await user.click(cell("Enter your play"));
+  const anchor = cell("H8: DW, start");
+  await user.click(anchor);
+  await user.click(anchor);
+  await user.click(anchor);
+  await user.keyboard("CAT{ArrowRight}{Enter}");
+  expect(cell("J8: T, missing T from rack, across preview").dataset.entryPreview).toBe("solid");
+  expect(current().board.every(tile => !tile)).toBe(true);
+  await user.click(cell("Fix rack"));
+  await user.keyboard("T");
+  expect(current().rack).toBe("CAET");
+  expect(cell("J8: T, across preview").dataset.entryPreview).toBe("solid");
+  await user.click(within(screen.getByRole("group", { name: "Enter your play" })).getByRole("button", { name: "Play" }));
+  expect(current().board.slice(112, 115).join("")).toBe("CAT");
+  expect(current().rack).toBe("E");
+});
+
+test.each([false, true])("Auto edits a completed board without recording a turn (archived=%s)", async (archived) => {
+  const base = replayFixture();
+  base.scoring = { ...base.scoring!, end: { manual: true, scores: { you: 10, opponent: 4 } } };
+  remote.games[0] = archived ? archiveGame(base) : base;
+  window.history.replaceState({}, "", "/games/g");
+  opponentEntryWorker(undefined, new Set(["ART", "CATS"]));
+  const user = await start(390);
+  const anchor = cell("J8: empty");
+  await user.click(anchor);
+  await user.click(anchor);
+  await user.click(anchor);
+  expect(anchor.dataset.entryIndicator).toBe("both");
+
+  await user.keyboard("S");
+  const tile = await screen.findByRole("button", { name: /^J8: S, across or down preview/ });
+  await waitFor(() => expect(tile.dataset.entryPreview).toBe("solid"));
+  expect(current().board[114]).toBe("");
+  await user.keyboard("{Enter}");
+
+  expect(current().board[114]).toBe("S");
+  expect(current().archived).toBe(archived);
+  expect(current().scoring?.end).toEqual(base.scoring.end);
+  expect(current().trackedMoves).toEqual(base.trackedMoves);
+  if (archived) expect(current().archivedBoard?.[114]).toBe("");
+  await user.click(cell("Undo"));
+  expect(current().board[114]).toBe("");
+});
+
+test("Auto edits a replay trial without changing the archive", async () => {
+  const archive = archiveGame(replayFixture());
+  remote.games[0] = archive;
+  window.history.replaceState({}, "", "/games/g?move=1");
+  opponentEntryWorker();
+  const user = await start();
+  await screen.findByText("Before move 1");
+  await user.click(screen.getByRole("button", { name: /^H8:/ }));
+  await user.keyboard("{Shift>}{Enter}{/Shift}{Shift>}{Enter}{/Shift}CAT{ArrowDown}{Enter}");
+
+  await screen.findByText("Trial from move 1");
+  expect(cell("H9: A, trial tile")).toBeTruthy();
+  expect(cell("H10: T, trial tile")).toBeTruthy();
+  await act(() => store.flush());
+  expect(remote.games[0].board).toEqual(archive.board);
+  expect(remote.games[0].trackedMoves).toEqual(archive.trackedMoves);
+});
+
 test("your play warns on a missing tile and stays drafted through a rack correction", async () => {
   const base = { ...game(), rack: "CTEO" };
   const board = [...base.board];
@@ -4128,6 +4230,8 @@ test("click and Alt+B share direction detection within the physical rack size", 
   await user.click(cell("I6: empty"));
   expect(direction()).toBe("Down"); // The blank counts; G6 to the left does not.
   await user.click(cell("I6: empty"));
+  expect(direction()).toBe("Auto");
+  await user.click(cell("I6: empty"));
   expect(direction()).toBe("Across");
   await user.click(cell("I6: empty"));
   expect(direction()).toBe("Down");
@@ -4357,6 +4461,10 @@ test("board entry keeps the directional chevron visible while entering a blank",
   await user.click(square);
   expect(square.querySelector(".entry-blank text")?.textContent).toBe("?");
   expect(square.querySelector(".entry-chevrons > .lucide-chevron-right")).toBeTruthy();
+  expect(square.querySelector(".entry-chevrons > .lucide-chevron-down")).toBeTruthy();
+  expect(boardDirection()).toBe("Auto");
+  await user.click(square);
+  expect(square.querySelector(".entry-blank text")?.textContent).toBe("?");
   await user.keyboard(" ");
   expect(square.querySelector(".entry-blank")).toBeNull();
   expect(square.classList.contains("tile-face")).toBe(false);
@@ -4399,7 +4507,7 @@ test("repeat tap toggles direction and controls preserve the same input focus", 
   expect(screen.getByText("3C · Space: blank · Click again: Down")).toBeTruthy();
   await user.click(cell("C3: DW"));
   expect(boardDirection()).toBe("Down");
-  expect(screen.getByText("C3 · Space: blank · Click again: Across")).toBeTruthy();
+  expect(screen.getByText("C3 · Space: blank · Click again: Auto")).toBeTruthy();
   expect(selectedCell()).toBe("32");
   expect(document.activeElement).toBe(input);
   fireEvent.input(input, {
@@ -4412,6 +4520,10 @@ test("repeat tap toggles direction and controls preserve the same input focus", 
   expect(entry()).toBe(input);
   await user.keyboard("{Shift>}{Enter}{/Shift}");
   expect(document.activeElement).toBe(input);
+  expect(boardDirection()).toBe("Auto");
+  await user.keyboard("{Shift>}{Enter}{/Shift}");
+  expect(document.activeElement).toBe(input);
+  expect(boardDirection()).toBe("Across");
   await user.keyboard(" ");
   expect(document.querySelector(".pending-blank")).toBeTruthy();
   expect(current().board[47]).toBe("");
@@ -4864,6 +4976,10 @@ test("touch waits for click to focus the keyboard and toggles using selection fr
   expect(document.activeElement).toBe(entry());
   expect(boardDirection()).toBe("Down");
   expect(selectedCell()).toBe("112");
+  touch(square, "pointerdown");
+  touch(square, "pointerup");
+  fireEvent.click(square, { detail: 1 });
+  expect(boardDirection()).toBe("Auto");
   touch(square, "pointerdown");
   touch(square, "pointerup");
   fireEvent.click(square, { detail: 1 });

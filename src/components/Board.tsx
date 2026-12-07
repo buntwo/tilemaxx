@@ -24,7 +24,7 @@ import { canHoverWithMouse } from "../move-preview";
 import { BoardZoomPreview } from "./LayoutThumbnail";
 import TileFace from "./TileFace";
 import type { BoardZoom } from "./useBoardZoom";
-import type { OpponentEntryTile } from "../useOpponentEntry";
+import type { AutoEntryTile } from "../useAutoEntry";
 
 const TILE_HOLD_MS = 450;
 const premiumNames: Record<Exclude<Premium, "">, string> = {
@@ -106,7 +106,7 @@ export default function Board({
   paint?: boolean;
   compact?: boolean;
   entryDirection?: "across" | "down" | "both";
-  entryTiles?: ReadonlyMap<number, OpponentEntryTile>;
+  entryTiles?: ReadonlyMap<number, AutoEntryTile>;
   pendingBlank?: boolean;
   keepInputFocus?: boolean;
   uncertain?: ReadonlySet<number>;

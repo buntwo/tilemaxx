@@ -20,10 +20,10 @@ type Draft = {
   previousPreview?: {
     direction?: Direction;
     emphasizedDirection?: Direction;
-    tiles: ReadonlyMap<number, OpponentEntryTile>;
+    tiles: ReadonlyMap<number, AutoEntryTile>;
   };
 };
-export type OpponentEntryTile = Placement & {
+export type AutoEntryTile = Placement & {
   tone: "ghost" | "solid" | "invalid" | "ghost-invalid";
   directions: Direction[];
   invalidWords: string[];
@@ -31,7 +31,7 @@ export type OpponentEntryTile = Placement & {
 
 const directions: Direction[] = ["across", "down"];
 
-export function useOpponentEntry(
+export function useAutoEntry(
   board: Board,
   template: BoardTemplate,
   source: string | undefined,
@@ -94,6 +94,7 @@ export function useOpponentEntry(
   const key = JSON.stringify([source, rules, wordsKey, prefixesKey]);
   const reply = check?.key === key ? check.reply : undefined;
   const checking = wordsKey !== "[]" && !reply;
+  const inAuto = active?.mode === "auto";
 
   useEffect(() => {
     if (draft && !active) {
@@ -111,7 +112,7 @@ export function useOpponentEntry(
   );
 
   useEffect(() => {
-    if (!source) return;
+    if (!source || !inAuto) return;
     const id = ++requestId.current;
     let instance: Worker | undefined;
     const fail = () => {
@@ -154,7 +155,7 @@ export function useOpponentEntry(
     return () => {
       requestId.current++;
     };
-  }, [key, prefixesKey, rules, source, wordsKey]);
+  }, [inAuto, key, prefixesKey, rules, source, wordsKey]);
 
   const unavailable = !!reply && "error" in reply;
   const missing = new Set(
@@ -215,7 +216,7 @@ export function useOpponentEntry(
     ? legal[0].tiles[0].index
     : undefined;
   const selectedCells = new Set(previewPath?.tiles.map(({ index }) => index));
-  const marks = new Map<number, OpponentEntryTile>();
+  const marks = new Map<number, AutoEntryTile>();
   for (const path of evaluated) {
     for (const { index, letter } of path.tiles) {
       const previous = marks.get(index);
@@ -338,12 +339,13 @@ export function useOpponentEntry(
       return false;
     }
     clear();
-    return target.board;
+    return target;
   }
 
   return {
     active,
     marks,
+    target: checking && !chosen ? undefined : target,
     selected,
     single,
     checking,
