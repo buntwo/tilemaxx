@@ -43,12 +43,16 @@ export function projectOpponentEntry(
   if (skipPlayedTiles)
     while (index < end && base[index]) index += step;
   for (const letter of input) {
+    const skipping = letter === ".";
+    if (skipping) {
+      const chevron = skippedTo ?? Math.max(tiles.at(-1)?.index ?? anchor, overwrites.at(-1)?.index ?? anchor);
+      skippedTo = chevron + step < end ? chevron + step : chevron;
+    }
     if (index >= end) {
       issue ??= "Board edge";
-      break;
+      continue;
     }
-    const inputIndex = index;
-    if (letter === ".") {
+    if (skipping) {
       skippedEmpty ||= !base[index];
     } else if (base[index]) {
       const differentLetter = base[index].toUpperCase() !== letter.toUpperCase();
@@ -63,10 +67,10 @@ export function projectOpponentEntry(
       board[index] = letter;
       tiles.push({ index, letter });
     }
+    if (!skipping) skippedTo = undefined;
     index += step;
     if (skipPlayedTiles)
       while (index < end && base[index]) index += step;
-    skippedTo = letter === "." ? (index < end ? index : inputIndex) : undefined;
   }
   if (tiles.length > rackSize) issue ??= `Use at most ${rackSize} tiles`;
   const crossings = tiles.flatMap(({ index }) =>

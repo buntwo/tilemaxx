@@ -4790,7 +4790,7 @@ test("the Auto blank preview follows the skip setting from a played anchor", asy
   expect(cell("H9: blank awaiting a letter, down").dataset.entryIndicator).toBe("down");
 });
 
-test.each([true, false])("period advances the Auto chevrons to the next input square (skip=%s)", async (skipPlayedTiles) => {
+test.each([true, false])("period advances the Auto chevrons by one square (skip=%s)", async (skipPlayedTiles) => {
   localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({ skipPlayedTiles }));
   const initial = { ...game(), revision: 1 };
   initial.board.splice(113, 2, ..."AT");
@@ -4798,7 +4798,7 @@ test.each([true, false])("period advances the Auto chevrons to the next input sq
   const user = await start();
   await screen.findByRole("button", { name: /^I8: A/ });
   const anchor = cell("H8: DW, start");
-  const across = cell(skipPlayedTiles ? "K8: empty" : "I8: A");
+  const across = cell("I8: A");
   const down = cell("H9: empty");
   await user.click(anchor);
   await user.keyboard(".");
@@ -4812,11 +4812,17 @@ test.each([true, false])("period advances the Auto chevrons to the next input sq
   expect(across.dataset.entryIndicator).toBeUndefined();
   expect(down.dataset.entryIndicator).toBeUndefined();
   await user.keyboard("C.");
-  const laterAcross = screen.getByRole("button", { name: skipPlayedTiles ? /^L8:/ : /^J8:/ });
+  expect(across.dataset.entryIndicator).toBe("across");
+  expect(down.dataset.entryIndicator).toBe("down");
+  await user.keyboard(".");
+  const laterAcross = cell("J8: T");
   const laterDown = screen.getByRole("button", { name: /^H10:/ });
   expect(laterAcross.dataset.entryIndicator).toBe("across");
   expect(laterDown.dataset.entryIndicator).toBe("down");
   expect(anchor.querySelector(".tile-letter")?.textContent).toBe("C");
+  await user.keyboard("{Backspace}");
+  expect(across.dataset.entryIndicator).toBe("across");
+  expect(down.dataset.entryIndicator).toBe("down");
 });
 
 test("skipping a played run down to the edge stops pasted entry in that column", async () => {
