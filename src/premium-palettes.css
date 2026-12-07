@@ -69,11 +69,11 @@
 :where(:root:not([data-standard-game-colors])) .app-shell[data-premium-palette="crossplay"] .board-grid {
   --tile: #3c72bb;
   --tile-edge: #2c5389;
-  --tile-word-highlight: #568bce;
+  --tile-word-highlight: #6496d8;
 }
 
-:where(:root:not([data-standard-game-colors])) .app-shell[data-premium-palette="crossplay"] .square.word-hover:not(.blank, .archive-edit, .trial-tile, [data-revealed-premium], [data-draft-tile], [data-missing-rack]) {
-  color: #101b2b;
+:where(:root:not([data-standard-game-colors])) .app-shell[data-premium-palette="crossplay"] .square.word-hover:not(.blank, .archive-edit, .trial-tile, [data-revealed-premium], [data-draft-tile], [data-missing-rack]) :is(.tile-letter, .tile-points) {
+  text-shadow: 0 0 1px #112d50, 0 1px 1px #112d50;
 }
 
 :where(:root:not([data-standard-game-colors])) .app-shell[data-premium-palette="crossplay"] .replay-draw-shelf .rack-face.blank {
