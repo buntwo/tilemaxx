@@ -2390,6 +2390,9 @@ label + label {
   color: #f0fff4;
 }
 .move-heatmap-board .square.occupied:not(.ghost) > .board-cell-overlay[data-dimmed] { opacity: .4; }
+.move-heatmap-board .square.occupied:not(.ghost):has(> .board-cell-overlay[data-dimmed]) > .tile-face-content {
+  color: #000;
+}
 .heatmap-mini-tile {
   --mini-tile-color: light-dark(var(--tile), #d4c29c);
   --mini-tile-padding: clamp(.65px, 8.2cqi, 4px);

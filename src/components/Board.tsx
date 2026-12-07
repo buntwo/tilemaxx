@@ -321,7 +321,7 @@ export default function Board({
             rules={template.rules}
             hidePoints={!!missing}
             premium={revealedPremium}
-            mini={showHeatmapMiniTiles && !!board[i] && !draft}
+            mini={showHeatmapMiniTiles && !!overlay && !overlay.dimmed && !!board[i] && !draft}
           />
         ) : i === template.start ? (
           <>

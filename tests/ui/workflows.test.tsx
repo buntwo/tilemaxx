@@ -8438,7 +8438,7 @@ test("the rounded heatmap outline follows holes and keeps diagonally touching re
   expect(outline()?.match(/Q/g)).toHaveLength(8);
 });
 
-test.each([390, 1200])("the heatmap keeps played tiles marked and preserves the outline during previews at %s px", async (width) => {
+test.each([390, 1200])("the heatmap marks covered played tiles and preserves the outline during previews at %s px", async (width) => {
   const base = { ...game(), rack: "CATS" };
   const play = solve(new Lexicon(["CAT"]), base.board, base.rack, base.template)[0];
   remote.games[0] = { ...playTrackedMove(base, play), revision: 1 };
@@ -8478,6 +8478,11 @@ test.each([390, 1200])("the heatmap keeps played tiles marked and preserves the 
   expect(played.querySelector(".board-cell-overlay")).toBe(layer);
   expect(layer?.hasAttribute("data-dimmed")).toBe(true);
   expect(played.querySelector(".tile-premium")).toBeNull();
+  expect(played.querySelector(".heatmap-mini-tile")).toBeNull();
+  expect(played.querySelector(".tile-points")?.textContent).toBe(playedValue);
+
+  await user.click(screen.getByRole("button", { name: /^A1:/ }));
+  await waitFor(() => expect(layer?.hasAttribute("data-dimmed")).toBe(false));
   expect(played.querySelector(".heatmap-mini-tile .tile-points")?.textContent).toBe(playedValue);
 
   await user.click(cell("Done"));
