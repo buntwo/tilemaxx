@@ -528,9 +528,15 @@ export function BoardInput({
   const boardSelection =
     !readOnly && !preview && !toggleMark && !locating && !defining ? selected : null;
   const showingAutoEntry = !!autoDraft && boardSelection !== null;
+  const visibleSelection = focused || onCursorChange || (showingAutoEntry && autoDraft.letters.length)
+    ? boardSelection
+    : null;
   const autoBlankPreviews = pendingBlank && showingAutoEntry && autoDraft.mode === "auto"
     ? autoEntry?.blankPreviews()
     : undefined;
+  const entryChevrons = visibleSelection === null ? undefined : autoDraft?.mode === "auto"
+    ? autoEntry?.chevrons(autoBlankPreviews)
+    : new Map([[visibleSelection, direction]]);
   const lookupLanguage = readOnly || toggleMark || locating ? undefined : definitionLanguage;
   const definitionBoard = useMemo(() => {
     if (!definePreview || !preview) return board;
@@ -952,7 +958,7 @@ export function BoardInput({
         preview={preview}
         previewPlayer={previewPlayer}
         disabled={readOnly}
-        selected={focused || onCursorChange || (showingAutoEntry && autoDraft?.letters.length) ? boardSelection : null}
+        selected={visibleSelection}
         markedSquares={moveFilter?.marks}
         selectingSquares={!!toggleMark}
         cellOverlay={coverage && ((index) => {
@@ -973,9 +979,7 @@ export function BoardInput({
           resetHistory();
           togglePlacedBlank(index);
         }}
-        entryDirection={showingAutoEntry && autoDraft?.mode === "auto"
-          ? autoDraft.letters.length ? undefined : autoDraft.choice ?? "both"
-          : direction}
+        entryChevrons={entryChevrons}
         entryTiles={showingAutoEntry ? entryTiles : undefined}
         blankPreviews={autoBlankPreviews ?? (pendingBlank && boardSelection !== null
           ? new Map([[boardSelection, [direction]]])

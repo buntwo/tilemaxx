@@ -2089,7 +2089,7 @@ label + label {
 .tile-face-content[data-letter="Æ"] .tile-points {
   left: min(calc(67% + 3px), 82%);
 }
-.square.selected { z-index: 1; }
+.square:is(.selected, [data-entry-indicator]) { z-index: 1; }
 .square.selected::after {
   content: "";
   z-index: -1;
@@ -5067,12 +5067,6 @@ label + label {
 .entry-chevron-outline { color: #000; }
 .square.occupied > .entry-chevrons { z-index: 0; }
 .square.occupied[data-entry-indicator] > .tile-face-content { z-index: 1; }
-.square.pending-blank > .entry-chevrons {
-  inset: -2.5% auto auto -1%;
-  width: 36%;
-  height: 36%;
-  margin: 0;
-}
 .entry-chevrons > svg {
   position: absolute;
   inset: 50% auto auto 50%;

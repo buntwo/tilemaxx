@@ -4747,12 +4747,30 @@ test("Auto shows the blank immediately at the next square in each direction", as
   await user.keyboard(" ");
   expect(cell("H8: blank awaiting a letter, across or down, start")).toBe(anchor);
   expect(anchor.querySelector(".entry-blank text")?.textContent).toBe("?");
-  await user.keyboard("{Backspace}C ");
+  expect(anchor.dataset.entryIndicator).toBe("both");
+  await user.keyboard("{Backspace}C");
+  expect(anchor.dataset.entryIndicator).toBe("both");
+  await user.keyboard(" ");
   expect(anchor.querySelector(".tile-letter")?.textContent).toBe("C");
+  expect(anchor.dataset.entryIndicator).toBeUndefined();
+  expect(selectedCell()).toBe("112");
   expect(cell("I8: blank awaiting a letter, across").querySelector(".entry-blank text")?.textContent).toBe("?");
+  expect(cell("I8: blank awaiting a letter, across").dataset.entryIndicator).toBe("across");
   expect(cell("H9: blank awaiting a letter, down").querySelector(".entry-blank text")?.textContent).toBe("?");
-  await user.keyboard("AT{ArrowDown}");
+  expect(cell("H9: blank awaiting a letter, down").dataset.entryIndicator).toBe("down");
+  await user.keyboard("A");
   expect(document.querySelector(".entry-blank")).toBeNull();
+  expect(cell("I8: A blank, across preview").dataset.entryIndicator).toBe("across");
+  expect(cell("H9: A blank, down preview").dataset.entryIndicator).toBe("down");
+  await user.keyboard("T");
+  expect(cell("J8: T, across preview").dataset.entryIndicator).toBe("across");
+  expect(cell("H10: T, down preview").dataset.entryIndicator).toBe("down");
+  await user.keyboard("{Backspace}");
+  expect(cell("I8: A blank, across preview").dataset.entryIndicator).toBe("across");
+  expect(cell("H9: A blank, down preview").dataset.entryIndicator).toBe("down");
+  await user.keyboard("T{ArrowDown}");
+  expect(cell("J8: T, across preview").dataset.entryIndicator).toBeUndefined();
+  expect(cell("H10: T, down preview").dataset.entryIndicator).toBe("down");
   expect(cell("H9: A blank, down preview").dataset.entryPreview).toBe("solid");
   expect(current().board[112]).toBe("");
   await user.keyboard("{Enter}");
@@ -4768,8 +4786,8 @@ test("the Auto blank preview follows the skip setting from a played anchor", asy
   await user.click(anchor);
   await user.keyboard(" ");
   expect(anchor.querySelector(".tile-letter")?.textContent).toBe("C");
-  expect(cell("K8: blank awaiting a letter, across")).toBeTruthy();
-  expect(cell("H9: blank awaiting a letter, down")).toBeTruthy();
+  expect(cell("K8: blank awaiting a letter, across").dataset.entryIndicator).toBe("across");
+  expect(cell("H9: blank awaiting a letter, down").dataset.entryIndicator).toBe("down");
 });
 
 test("skipping a played run down to the edge stops pasted entry in that column", async () => {

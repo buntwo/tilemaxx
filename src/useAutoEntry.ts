@@ -8,6 +8,7 @@ import type {
 } from "./word-list-checker.worker";
 
 type Direction = Move["direction"];
+export type EntryChevron = Direction | "both";
 type EntryMode = Direction | "auto";
 type Draft = {
   base: Board;
@@ -299,6 +300,21 @@ export function useAutoEntry(
     return previews;
   }
 
+  function chevrons(blanks: ReadonlyMap<number, readonly Direction[]> | undefined) {
+    const indicators = new Map<number, EntryChevron>();
+    if (active?.mode !== "auto") return indicators;
+    for (const direction of active.choice ? [active.choice] : directions) {
+      const blank = blanks && [...blanks].find(([, paths]) => paths.includes(direction));
+      const path = paths.find((path) => path.direction === direction);
+      const index = blank?.[0] ?? Math.max(
+        path?.tiles.at(-1)?.index ?? active.anchor,
+        path?.overwrites.at(-1)?.index ?? active.anchor,
+      );
+      indicators.set(index, indicators.has(index) ? "both" : direction);
+    }
+    return indicators;
+  }
+
   function begin(anchor: number, mode: EntryMode = "auto") {
     setAttempted(false);
     setDraft(
@@ -372,6 +388,7 @@ export function useAutoEntry(
     unavailable,
     error: issue ?? selectionError,
     blankPreviews,
+    chevrons,
     begin,
     choose,
     type,

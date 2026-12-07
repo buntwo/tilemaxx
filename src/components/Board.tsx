@@ -24,7 +24,7 @@ import { canHoverWithMouse } from "../move-preview";
 import { BoardZoomPreview } from "./LayoutThumbnail";
 import TileFace from "./TileFace";
 import type { BoardZoom } from "./useBoardZoom";
-import type { AutoEntryTile } from "../useAutoEntry";
+import type { AutoEntryTile, EntryChevron } from "../useAutoEntry";
 
 const TILE_HOLD_MS = 450;
 const premiumNames: Record<Exclude<Premium, "">, string> = {
@@ -36,7 +36,7 @@ const premiumNames: Record<Exclude<Premium, "">, string> = {
   QW: "quadruple word",
 };
 
-function EntryChevrons({ direction }: { direction: "across" | "down" | "both" }) {
+function EntryChevrons({ direction }: { direction: EntryChevron }) {
   return (
     <span className="entry-chevrons" aria-hidden="true">
       {direction !== "down" && (
@@ -72,7 +72,7 @@ export default function Board({
   onTileHold,
   paint,
   compact = false,
-  entryDirection,
+  entryChevrons,
   entryTiles,
   blankPreviews,
   keepInputFocus = false,
@@ -106,7 +106,7 @@ export default function Board({
   onTileHold?: (index: number) => void;
   paint?: boolean;
   compact?: boolean;
-  entryDirection?: "across" | "down" | "both";
+  entryChevrons?: ReadonlyMap<number, EntryChevron>;
   entryTiles?: ReadonlyMap<number, AutoEntryTile>;
   blankPreviews?: ReadonlyMap<number, readonly Move["direction"][]>;
   keepInputFocus?: boolean;
@@ -179,6 +179,7 @@ export default function Board({
 
   function renderSquare(i: number) {
     const entryTile = entryTiles?.get(i);
+    const entryDirection = entryChevrons?.get(i);
     const replaced = entryTile && board[i];
     const tile = entryTile?.letter || board[i] || placed.get(i) || "",
       trial = trialTiles?.has(i),
@@ -198,7 +199,7 @@ export default function Board({
         type="button"
         key={i}
         data-cell={i}
-        data-entry-indicator={selected === i ? entryDirection : undefined}
+        data-entry-indicator={entryDirection}
         data-entry-preview={entryTile?.tone}
         data-draft-tile={draft || undefined}
         data-missing-rack={!!missing || undefined}
@@ -348,7 +349,7 @@ export default function Board({
               {word.score}
             </span>
           ))}
-        {selected === i && entryDirection && (
+        {entryDirection && (
           <EntryChevrons direction={entryDirection} />
         )}
       </button>
