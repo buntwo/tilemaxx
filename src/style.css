@@ -1852,6 +1852,7 @@ label + label {
   --board-gap: clamp(2px, .58cqw, 4px);
   --board-cell-size: max(0px, calc((100cqw - var(--axis-width) - var(--size) * var(--board-gap)) / var(--size)));
   --tile-face-width: var(--board-cell-size);
+  --word-highlight: #d6ecfa;
   display: grid;
   grid-template-columns: var(--axis-width) repeat(var(--size), minmax(0, 1fr));
   gap: var(--board-gap);
@@ -5238,7 +5239,6 @@ label + label {
   color: var(--archive-blank-ink);
 }
 .square.occupied.word-hover {
-  --word-highlight: #6496d8;
   --tile-letter-shadow: none;
   background-color: var(--word-highlight);
 }

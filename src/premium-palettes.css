@@ -69,6 +69,7 @@
 :where(:root:not([data-standard-game-colors])) .app-shell[data-premium-palette="crossplay"] .board-grid {
   --tile: #3c72bb;
   --tile-edge: #2c5389;
+  --word-highlight: #6496d8;
 }
 
 :where(:root:not([data-standard-game-colors])) .app-shell[data-premium-palette="crossplay"] .square.word-hover:not(.blank, .archive-edit, .trial-tile, [data-revealed-premium], [data-draft-tile], [data-missing-rack]) :is(.tile-letter, .tile-points) {
