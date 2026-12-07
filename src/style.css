@@ -5170,7 +5170,7 @@ label + label {
 }
 @media (prefers-reduced-motion: no-preference) {
   .move-heatmap-board .square.occupied.ghost:not(.app-shell[data-static-previews] *)::before {
-    animation: heatmap-preview-breath 1550ms ease-in-out 2;
+    animation: heatmap-preview-breath 1550ms ease-in-out infinite;
   }
 }
 @keyframes heatmap-preview-breath {
