@@ -2760,14 +2760,17 @@ test("a phone tap chooses a path in Auto and keeps the opening in preview until 
   };
   await user.click(square(112));
   expect(square(112).dataset.entryIndicator).toBe("both");
-  expect(square(112).querySelectorAll(".entry-chevrons > svg")).toHaveLength(2);
+  expect(square(112).querySelectorAll(".entry-chevron-outline")).toHaveLength(2);
   for (const direction of ["across", "down", "both"]) {
     tap(112);
     expect(square(112).dataset.entryIndicator).toBe(direction);
-    const right = square(112).querySelector(".entry-chevrons .lucide-chevron-right");
-    const down = square(112).querySelector(".entry-chevrons .lucide-chevron-down");
-    expect(right?.getAttribute("stroke-width")).toBe(direction === "down" ? undefined : "2.7");
-    expect(down?.getAttribute("stroke-width")).toBe(direction === "across" ? undefined : "2.7");
+    const strokes = (side: "right" | "down") =>
+      Array.from(
+        square(112).querySelectorAll(`.entry-chevrons .lucide-chevron-${side}`),
+        chevron => chevron.getAttribute("stroke-width"),
+      );
+    expect(strokes("right")).toEqual(direction === "down" ? [] : ["5.2", "2.7"]);
+    expect(strokes("down")).toEqual(direction === "across" ? [] : ["5.2", "2.7"]);
   }
   await user.keyboard("CAT{Enter}");
   await waitFor(() => expect(square(113).dataset.entryPreview).toBe("ghost"));

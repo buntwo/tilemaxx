@@ -5006,8 +5006,8 @@ label + label {
 .entry-chevrons {
   --entry-chevron-reach: 58%;
   color: #fff;
-  filter: drop-shadow(0 0 0.65px #101712) drop-shadow(0 0.55px 0.4px #101712);
 }
+.entry-chevron-outline { color: #000; }
 .square.occupied > .entry-chevrons { z-index: 0; }
 .square.occupied[data-entry-indicator] > .tile-face-content { z-index: 1; }
 .square.pending-blank > .entry-chevrons {

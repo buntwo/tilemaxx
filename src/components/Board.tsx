@@ -39,8 +39,18 @@ const premiumNames: Record<Exclude<Premium, "">, string> = {
 function EntryChevrons({ direction }: { direction: "across" | "down" | "both" }) {
   return (
     <span className="entry-chevrons" aria-hidden="true">
-      {direction !== "down" && <ChevronRight strokeWidth={2.7} />}
-      {direction !== "across" && <ChevronDown strokeWidth={2.7} />}
+      {direction !== "down" && (
+        <>
+          <ChevronRight className="entry-chevron-outline" strokeWidth={5.2} />
+          <ChevronRight strokeWidth={2.7} />
+        </>
+      )}
+      {direction !== "across" && (
+        <>
+          <ChevronDown className="entry-chevron-outline" strokeWidth={5.2} />
+          <ChevronDown strokeWidth={2.7} />
+        </>
+      )}
     </span>
   );
 }
