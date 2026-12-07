@@ -5982,18 +5982,19 @@ label + label {
   font-size: 12px;
 }
 .tile-pool-grid {
-  display: flex;
-  flex-wrap: wrap;
+  --tile-pool-badge-min-width: 62px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-pool-badge-min-width), 1fr));
   gap: 4px;
   list-style: none;
   padding: 0;
   margin: 0;
 }
+.tile-pool-grid[data-wide-counts] { --tile-pool-badge-min-width: 76px; }
 .tile-pool-tile {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-width: 40px;
   gap: 3px;
   border: 1px solid transparent;
   border-radius: 4px;

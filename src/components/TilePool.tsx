@@ -21,6 +21,7 @@ export default function TilePool({
 }) {
   const [filter, setFilter] = useState("all");
   const { tiles, totals, total, excess } = pool;
+  const wideCounts = tiles.some(({ startingCount, excess }) => startingCount >= 100 || excess >= 100);
   const visible = tiles.filter((tile) => {
     switch (filter) {
       case "remaining":
@@ -116,7 +117,7 @@ export default function TilePool({
               <span className="count-mid">3–5</span>
               <span className="count-high">6+</span>
             </div>
-            <ul className="tile-pool-grid" aria-label="Unseen tile counts">
+            <ul className="tile-pool-grid" aria-label="Unseen tile counts" data-wide-counts={wideCounts || undefined}>
               {visible.map(({ symbol, count, startingCount, kind, excess: extra }) => (
                 <li
                   key={symbol}
