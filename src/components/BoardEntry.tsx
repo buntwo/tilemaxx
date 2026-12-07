@@ -811,7 +811,7 @@ export function BoardInput({
       return;
     }
     if (autoDraft?.mode === "auto") {
-      if (backspace || autoDraft.letters.length) {
+      if (autoDraft.letters.length) {
         autoEntry?.erase();
         return;
       }

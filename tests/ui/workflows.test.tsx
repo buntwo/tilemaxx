@@ -4518,7 +4518,7 @@ test("a correction on the shared anchor needs no direction and records no turn",
   expect(current().board[112]).toBe("C");
 });
 
-test.each([true, false])("Delete erases a played tile only when the Auto draft is empty (skip=%s)", async (skipPlayedTiles) => {
+test.each([true, false])("Backspace erases a played tile only when the Auto draft is empty (skip=%s)", async (skipPlayedTiles) => {
   localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({ skipPlayedTiles }));
   const initial = { ...game(), revision: 1 };
   initial.board.splice(112, 3, ..."CAT");
@@ -4526,11 +4526,11 @@ test.each([true, false])("Delete erases a played tile only when the Auto draft i
   opponentEntryWorker(undefined, new Set(["CAT", "CATS"]));
   const user = await start();
   await user.click(await screen.findByRole("button", { name: /^H8: C/ }));
-  await user.keyboard("{Backspace}S{Delete}");
+  await user.keyboard("S{Backspace}");
   expect(current().board).toEqual(initial.board);
   expect(boardDirection()).toBe("Auto");
 
-  await user.keyboard("{Delete}");
+  await user.keyboard("{Backspace}");
   expect(current().board.slice(112, 115)).toEqual(["", "A", "T"]);
   expect(selectedCell()).toBe("112");
   expect(boardDirection()).toBe("Auto");
@@ -4553,7 +4553,7 @@ test("Auto protects played letters while entering your play with skipping off", 
   await user.click(cell("Enter your play"));
   await user.click(cell("H8: C, start"));
   expect(boardDirection()).toBe("Auto");
-  await user.keyboard("{Delete}R{Enter}");
+  await user.keyboard("{Backspace}R{Enter}");
   expect(screen.getByText("Letter conflicts with a played tile")).toBeTruthy();
   expect(current().board[112]).toBe("C");
   await user.keyboard("{Backspace}C..S{Enter}");
