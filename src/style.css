@@ -28,9 +28,11 @@
   --tile: #e8d8b4;
   --tile-edge: #c7b691;
   --tile-text: #26332a;
+  --white-tile-letter-shadow: 0 1px 1px light-dark(#20292261, #070d0961);
   --blank-tile: #d1e5f2;
   --blank-ink: #294c67;
   --blank-letter-ink: #fff;
+  --blank-tile-letter-shadow: var(--white-tile-letter-shadow);
   --archive-tile: #8054a5;
   --archive-tile-edge: #5b357c;
   --archive-tile-ink: #fff9ff;
@@ -2020,8 +2022,12 @@ label + label {
 }
 :where(:root[data-blank-tile-text]) .tile-face:is(.blank, .pending-blank) {
   --tile-face-edge: var(--tile-edge);
+  --tile-letter-shadow: var(--blank-tile-letter-shadow);
   background: var(--tile);
   color: var(--blank-letter-ink);
+}
+:is(.reply-heat-board, .move-heatmap-board, .replay-draw-shelf, .flying-tile) {
+  --blank-tile-letter-shadow: none;
 }
 .tile-face-content {
   --tile-letter-size: clamp(6px, 56cqi, 24px);
@@ -2051,6 +2057,9 @@ label + label {
   font-size: var(--tile-points-size);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.rack-face.blank .tile-points {
+  text-shadow: var(--tile-letter-shadow, none);
 }
 .tile-points[data-double-digit] {
   font-weight: 650;
