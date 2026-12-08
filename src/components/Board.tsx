@@ -195,7 +195,7 @@ export default function Board({
       marked = markedSquares?.has(i),
       overlay = cellOverlay?.(i),
       awaitingBlank = blankPreviews?.get(i),
-      autoEntryStar = showAutoEntryStar && selected === i && !tile && !awaitingBlank,
+      autoEntryStar = showAutoEntryStar && selected === i && !bonus,
       revealedPremium = showPremiums && tile && !awaitingBlank ? bonus : "";
     return (
       <button
@@ -328,18 +328,16 @@ export default function Board({
             premium={revealedPremium}
             mini={showHeatmapMiniTiles && !!overlay && !overlay.dimmed && !!board[i] && !draft}
           />
-        ) : (
+        ) : autoEntryStar ? (
+          <Sparkles className="auto-entry-star" aria-hidden="true" />
+        ) : i === template.start ? (
           <>
-            {autoEntryStar ? (
-              <Sparkles className="auto-entry-star" aria-hidden="true" />
-            ) : i === template.start ? (
-              <Star className="center-star" size={15} fill="currentColor" />
-            ) : null}
-            {bonus && (
-              <span className={i === template.start || autoEntryStar ? "start-bonus" : "premium-label"}>{bonus}</span>
-            )}
+            <Star className="center-star" size={15} fill="currentColor" />
+            <span className="start-bonus">{bonus}</span>
           </>
-        )}
+        ) : bonus ? (
+          <span className="premium-label">{bonus}</span>
+        ) : null}
         {!entryTile && !awaitingBlank && words
           ?.filter(({ cells }) => cells.at(-1) === i)
           .map((word) => (

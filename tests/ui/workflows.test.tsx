@@ -4444,20 +4444,18 @@ test("a played tile starts in Auto and still supports manual correction", async 
   expect(boardDirection()).toBe("Auto");
 });
 
-test("the green Auto star marks only an empty selection before typing", async () => {
+test("the green Auto star marks only an empty non-premium selection before typing", async () => {
   const initial = { ...game(), revision: 1 };
   initial.board[113] = "A";
   remote.games[0] = initial;
   opponentEntryWorker();
   const user = await start();
   const played = await screen.findByRole("button", { name: /^I8: A/ });
-  const startSquare = cell("H8: DW, start");
+  const empty = cell("H9: empty");
   const star = () => document.querySelector(".board-entry .auto-entry-star");
-  await user.click(startSquare);
-  expect(star()).toBe(startSquare.querySelector(".lucide-sparkles"));
+  await user.click(empty);
+  expect(star()).toBe(empty.querySelector(".lucide-sparkles"));
   expect(star()).toBeTruthy();
-  expect(startSquare.querySelector(".center-star")).toBeNull();
-  expect(startSquare.querySelector(".start-bonus")?.textContent).toBe("DW");
 
   await user.keyboard(" ");
   expect(star()).toBeNull();
@@ -4470,16 +4468,23 @@ test("the green Auto star marks only an empty selection before typing", async ()
   await user.keyboard("C");
   expect(star()).toBeNull();
   await user.keyboard("{Escape}{Escape}");
+
+  const startSquare = cell("H8: DW, start");
+  await user.click(startSquare);
+  expect(boardDirection()).toBe("Auto");
+  expect(star()).toBeNull();
   expect(startSquare.querySelector(".center-star")).toBeTruthy();
+  expect(startSquare.querySelector(".start-bonus")?.textContent).toBe("DW");
 
   await user.click(played);
   expect(boardDirection()).toBe("Auto");
   expect(star()).toBeNull();
   const premium = cell("H1: TW");
   await user.click(premium);
-  expect(star()).toBe(premium.querySelector(".lucide-sparkles"));
-  expect(star()).toBeTruthy();
-  expect(premium.querySelector(".start-bonus")?.textContent).toBe("TW");
+  expect(boardDirection()).toBe("Auto");
+  expect(star()).toBeNull();
+  expect(premium.querySelector(".premium-label")?.textContent).toBe("TW");
+  await user.click(empty);
   await chooseManualEntry(user);
   expect(star()).toBeNull();
 });
