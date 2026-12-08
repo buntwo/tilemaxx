@@ -5781,6 +5781,14 @@ test.each(["phone Define", "desktop Define", "desktop right-click", "desktop in 
     expect(entry()).toHaveProperty("disabled", true);
     expect(empty).toHaveProperty("disabled", true);
     expect(tile).toHaveProperty("disabled", false);
+    if (!phone) {
+      touch(tile, "pointerover", { pointerType: "mouse" });
+      expect([...grid.querySelectorAll(".word-hover")].map((square) => Number(square.getAttribute("data-cell"))))
+        .toEqual([70, 85, 100, 112, 113, 114, 115]);
+      expect(grid.querySelector(".board-word-score")).toBeNull();
+      touch(empty, "pointerover", { pointerType: "mouse" });
+      expect(grid.querySelector(".word-hover")).toBeNull();
+    }
     expect(screen.queryByRole(phone ? "dialog" : "region", {
       name: phone ? "Words at K8" : "Word definitions",
     })).toBeNull();

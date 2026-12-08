@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { ChevronDown, ChevronRight, Sparkles, Star } from "lucide-react";
-import type { boardWordsAt } from "../../shared/game-scoring";
+import { boardWordsThrough, type boardWordsAt } from "../../shared/game-scoring";
 import {
   type Board as BoardState,
   type BoardTemplate,
@@ -140,6 +140,7 @@ export default function Board({
   const holdAction = useRef(onTileHold);
   holdAction.current = onTileHold;
   const canHoldTile = !!onTileHold;
+  const canHoverWords = !!wordScores || (defining && !disabled && !definedWordCells);
   const [hoveredTile, setHoveredTile] = useState<number | null>(null);
   const zoomLayout = zoom?.enabled;
   const zoomAllowed = !coordinateSelection && !overlay;
@@ -155,8 +156,8 @@ export default function Board({
     else if (selected != null) reveal?.([selected]);
   }, [previewTiles, selected, reveal]);
   useLayoutEffect(() => {
-    if (!wordScores) setHoveredTile(null);
-  }, [wordScores]);
+    if (!canHoverWords) setHoveredTile(null);
+  }, [canHoverWords]);
 
   useEffect(() => () => clearTimeout(holdTimer.current), [board, canHoldTile]);
   function cancelPress(pointerId?: number) {
@@ -169,7 +170,10 @@ export default function Board({
     () => (hoveredTile === null ? undefined : wordScores?.(hoveredTile)),
     [hoveredTile, wordScores],
   );
-  const wordTiles = new Set(words?.flatMap(({ cells }) => cells));
+  const highlightedWords = defining && canHoverWords && hoveredTile !== null
+    ? boardWordsThrough(board, template.size, hoveredTile)
+    : words;
+  const wordTiles = new Set(highlightedWords?.flatMap(({ cells }) => cells));
   const n = template.size,
     placed = new Map(preview?.tiles.map((t) => [t.index, t.letter]) || []);
   const columns = Array.from({ length: n }, (_, column) => (
@@ -391,7 +395,7 @@ export default function Board({
         data-definition-open={!!definedWordCells || undefined}
         data-show-premiums={showPremiums || undefined}
         onPointerOver={
-          wordScores &&
+          canHoverWords ?
           ((event) => {
             if (
               event.pointerType !== "mouse" ||
@@ -404,9 +408,9 @@ export default function Board({
             // Keep the last tile active in the gap between squares.
             if (index != null)
               setHoveredTile(board[Number(index)] ? Number(index) : null);
-          })
+          }) : undefined
         }
-        onPointerLeave={wordScores && (() => setHoveredTile(null))}
+        onPointerLeave={canHoverWords ? () => setHoveredTile(null) : undefined}
         onContextMenu={onDefine && !defining ? (event) => {
           if (
             event.defaultPrevented ||
