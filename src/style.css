@@ -1647,7 +1647,25 @@ label + label {
   vertical-align: top;
 }
 .score-history-section td:has(.score-review-link[aria-current="step"]) {
-  background: var(--soft);
+  background-color: var(--soft);
+}
+.score-history-section tr[data-score-leader="you"] {
+  --score-history-lead-color: color-mix(in srgb, var(--value-good) 23%, transparent);
+}
+.score-history-section tr[data-score-leader="opponent"] {
+  --score-history-lead-color: color-mix(in srgb, var(--value-bad) 23%, transparent);
+}
+.score-history-section [data-score-lead-side="first"] td:first-child,
+.score-history-section [data-score-lead-side="second"] td:last-child {
+  background-image: linear-gradient(var(--score-history-lead-color), var(--score-history-lead-color));
+  background-size: var(--score-history-lead-width) 100%;
+  background-repeat: no-repeat;
+}
+.score-history-section [data-score-lead-side="first"] td:first-child {
+  background-position: right center;
+}
+.score-history-section [data-score-lead-side="second"] td:last-child {
+  background-position: left center;
 }
 .score-history-section .score-history-empty {
   color: var(--muted);

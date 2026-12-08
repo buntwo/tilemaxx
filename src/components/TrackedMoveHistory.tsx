@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Play, Plus } from "lucide-react";
 import type { scoreHistoryMoves } from "../../shared/game-scoring";
 import type { BoardTemplate } from "../../shared/model";
@@ -17,17 +17,26 @@ const playerNames = { you: "You", opponent: "Opponent" } as const;
 
 function historyRows(moves: readonly HistoryMove[], solo: boolean) {
   const opener = moves[0]?.player ?? "you";
-  const rows: { number: number; slots: (HistoryMove | undefined)[] }[] = [];
+  const totals = { you: 0, opponent: 0 };
+  const rows: { number: number; slots: (HistoryMove | undefined)[]; lead: number }[] = [];
+  // Keep small leads comparable across games and expand the scale for larger leads.
+  let leadScale = 80;
   for (let index = 0; index < moves.length; index++) {
     const move = moves[index];
     const next = moves[index + 1];
     // Keep the opener on the left even when a saved history skips a turn.
     const reply = !solo && move.player === opener && next && next.player !== opener ? next : undefined;
-    if (reply) index++;
+    totals[move.player] = move.total;
+    if (reply) {
+      totals[reply.player] = reply.total;
+      index++;
+    }
     const slots = solo ? [move] : move.player === opener ? [move, reply] : [undefined, move];
-    rows.push({ number: move.number, slots });
+    const lead = solo ? 0 : totals.you - totals.opponent;
+    leadScale = Math.max(leadScale, Math.abs(lead));
+    rows.push({ number: move.number, slots, lead });
   }
-  return rows;
+  return { rows, leadScale };
 }
 
 function MoveCell({
@@ -82,7 +91,7 @@ export default function TrackedMoveHistory({
   const opener = moves[0]?.player ?? "you";
   const reply = opener === "you" ? "opponent" : "you";
   const players: HistoryMove["player"][] = solo ? ["you"] : [opener, reply];
-  const rows = useMemo(() => historyRows(moves, !!solo), [moves, solo]);
+  const { rows, leadScale } = useMemo(() => historyRows(moves, !!solo), [moves, solo]);
   // Board and rack edits can recreate the history without changing any of the comparisons.
   const requestKey = useMemo(() => JSON.stringify({
     kind: "move-strength",
@@ -210,11 +219,21 @@ export default function TrackedMoveHistory({
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ number, slots }) => (
-              <tr key={number}>
-                {players.map((player, column) => renderMove(slots[column], player))}
-              </tr>
-            ))}
+            {rows.map(({ number, slots, lead }) => {
+              const leader = lead > 0 ? "you" : lead < 0 ? "opponent" : undefined;
+              const magnitude = Math.abs(lead);
+              return (
+                <tr
+                  key={number}
+                  data-score-leader={leader}
+                  data-score-lead-side={leader && (leader === opener ? "first" : "second")}
+                  aria-description={leader && `${leader === "you" ? "You lead" : "Opponent leads"} by ${magnitude} ${magnitude === 1 ? "point" : "points"}`}
+                  style={leader ? { "--score-history-lead-width": `${100 * magnitude / leadScale}%` } as CSSProperties : undefined}
+                >
+                  {players.map((player, column) => renderMove(slots[column], player))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       ) : <p>No tracked moves yet.</p>}

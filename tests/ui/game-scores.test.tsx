@@ -239,17 +239,52 @@ test.each(["live", "replay"])("%s history keeps the opening player first across 
   const history = within(screen.getByRole("table", { name: "Tracked moves" }));
   expect(history.getAllByRole("columnheader").map((header) => header.getAttribute("aria-label")))
     .toEqual(["Opponent", "You"]);
-  expect(history.getAllByRole("row").slice(1).map((row) =>
+  const rows = history.getAllByRole("row").slice(1);
+  expect(rows.map((row) =>
     within(row).getAllByRole("cell").map((cell) =>
       cell.querySelector(".score-move-index, .score-edit-move")?.textContent ?? "—",
     ),
   )).toEqual([["1", "2"], ["—", "3"], ["4", "5"]]);
+  expect(rows.map((row) => [
+    row.dataset.scoreLeader,
+    row.dataset.scoreLeadSide,
+    row.style.getPropertyValue("--score-history-lead-width"),
+  ])).toEqual([
+    ["opponent", "first", "6.25%"],
+    ["you", "second", "6.25%"],
+    ["you", "second", "6.25%"],
+  ]);
   if (view === "replay") {
     const current = history.getByRole("button", { name: "Replay move 3: RAT" });
     expect(current.getAttribute("aria-current")).toBe("step");
     fireEvent.click(history.getByRole("button", { name: "Replay move 1: CAT" }));
     expect(seek).toHaveBeenCalledWith(1);
   }
+});
+
+test("history tint scales with the running lead and leaves a tied score unshaded", () => {
+  const game = gameWithScores(130, 130);
+  game.trackedMoves = [
+    { player: "you", word: "CAT", score: 110, at: "" },
+    { player: "opponent", word: "ART", score: 10, at: "" },
+    { player: "you", word: "RAT", score: 20, at: "" },
+    { player: "opponent", word: "STARE", score: 70, at: "" },
+    { player: "you", word: "PASS", score: 0, at: "", action: { kind: "pass" } },
+    { player: "opponent", word: "AT", score: 50, at: "" },
+  ];
+  show(game);
+
+  const history = within(screen.getByRole("table", { name: "Tracked moves" }));
+  const rows = history.getAllByRole("row").slice(1);
+  expect(rows.map((row) => [
+    row.getAttribute("aria-description"),
+    row.dataset.scoreLeadSide,
+    row.style.getPropertyValue("--score-history-lead-width"),
+  ])).toEqual([
+    ["You lead by 100 points", "first", "100%"],
+    ["You lead by 50 points", "first", "50%"],
+    [null, undefined, ""],
+  ]);
 });
 
 test("solo move history uses one column with one move per row", () => {
@@ -262,7 +297,9 @@ test("solo move history uses one column with one move per row", () => {
   show(game);
   const history = within(screen.getByRole("table", { name: "Tracked moves" }));
   expect(history.getAllByRole("columnheader")).toEqual([history.getByRole("columnheader", { name: "You" })]);
-  expect(history.getAllByRole("row").slice(1).map((row) =>
+  const rows = history.getAllByRole("row").slice(1);
+  expect(rows.some((row) => row.hasAttribute("data-score-leader"))).toBe(false);
+  expect(rows.map((row) =>
     within(row).getAllByRole("button", { name: /^Review move/ }).map((move) => move.getAttribute("aria-label")),
   )).toEqual([["Review move 1: CAT"], ["Review move 2: ART"]]);
 });
