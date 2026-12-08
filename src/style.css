@@ -1191,7 +1191,6 @@ label + label {
   height: 21px;
   padding-inline: 5px;
   place-items: center;
-  border-radius: 10px;
   background: var(--soft);
   color: var(--muted);
   font-size: 11px;
@@ -2279,6 +2278,10 @@ label + label {
   border-radius: 4px;
   color: var(--primary);
   font-variant-numeric: tabular-nums;
+}
+.game-picker-count,
+.game-list-count {
+  border-radius: 10px;
 }
 .result-bingo-count {
   display: inline-flex;
