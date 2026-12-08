@@ -35,7 +35,7 @@ import { Lexicon } from "../../shared/lexicon";
 import { inspectBoard, solve, solvePositionWithBaseline } from "../../shared/solver";
 import { analyzeMoves, type AnalysisRequest } from "../../shared/move-analysis";
 import { REPLY_LIMIT, REPLY_SAMPLES, replyEndgameLine, type ReplyDistribution, type ReplyRequest, type ReplyWorkerMessage } from "../../shared/reply-analysis";
-import { countMoveCoverage, MoveResultIndex } from "../../shared/move-results";
+import { MoveResultIndex } from "../../shared/move-results";
 import { createPlayerProfiles } from "../../shared/player-profiles";
 import { isSoloSimulatedStyle } from "../../shared/simulated-styles";
 import { createSoloStyleSearch } from "../../shared/solo-styles";
@@ -110,12 +110,13 @@ const current = () => store.getSnapshot().games.g;
 class SolverWorker {
   onmessage: ((e: { data: unknown }) => void) | null = null;
   terminate = vi.fn();
-  results = new Map<number, MoveResultIndex>();
+  results = new Map<number, MoveResultIndex & { board?: Game["board"] }>();
   private readonly reply: boolean;
   constructor(url?: URL) {
     this.reply = !!url?.pathname.endsWith("/reply.worker.ts");
   }
   protected rackOdds = {};
+  protected words = ["AT", "CAT", "CATS", "ACT", "DOG", "RAT", "ART", "TAR"];
   protected boardWarnings(
     _lexicon: Lexicon,
     _request: Extract<SolverRequest, { kind: "solve" }>,
@@ -141,7 +142,7 @@ class SolverWorker {
     }
     if (request.kind === "move-coverage") {
       const result = this.results.get(request.searchId);
-      const coverage = result && countMoveCoverage(result.moves, request.squares.size, request.squares);
+      const coverage = result?.board && result.coverage(result.board, request.squares.size, request.squares);
       queueMicrotask(() => this.onmessage?.({ data: { kind: request.kind, id: request.id, coverage } }));
       return;
     }
@@ -163,9 +164,9 @@ class SolverWorker {
       return;
     }
     if (request.kind !== "solve") return;
-    const lexicon = new Lexicon(["AT", "CAT", "CATS", "ACT", "DOG", "RAT", "ART", "TAR"]);
+    const lexicon = new Lexicon(this.words);
     const { moves, topScore } = solvePositionWithBaseline(lexicon, request, request.template);
-    const result = new MoveResultIndex(moves, request.template);
+    const result = Object.assign(new MoveResultIndex(moves, request.template), { board: request.board });
     this.results.set(request.id, result);
     queueMicrotask(() => {
       this.onmessage?.({
@@ -173,7 +174,7 @@ class SolverWorker {
           kind: "moves",
           solo: request.solo,
           id: request.id,
-          results: { ...result.summary(request.id, topScore), squareCoverage: countMoveCoverage(moves, request.template.size) },
+          results: { ...result.summary(request.id, topScore), squareCoverage: result.coverage(request.board, request.template.size) },
           warnings: this.boardWarnings(lexicon, request),
           stages: { moves: 1, indexing: 0.5 },
           exchange: this.exchangeRequest(request),
@@ -8849,6 +8850,36 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   await user.click(cell("Close possible moves"));
   expect(document.querySelector(".move-heatmap-board")).toBeNull();
   expect((entry() as HTMLInputElement).disabled).toBe(false);
+});
+
+test("the Possible moves heatmap marks bingo endpoints and updates them with the square filter", async () => {
+  vi.stubGlobal("Worker", class extends SolverWorker {
+    protected override words = ["ART", "RETAINS"];
+  });
+  const user = await start(390);
+  await typeRack(user, "RETAINS");
+  await user.click(cell("Find moves"));
+  await screen.findAllByRole("button", { name: /^RETAINS, / });
+  const trophies = () => document.querySelectorAll(".board-entry .heatmap-bingo-end .lucide-trophy");
+  expect(trophies()).toHaveLength(0);
+  await user.click(cell("Move heatmap"));
+
+  const center = screen.getByRole("button", { name: /^H8:.*far end of a possible bingo/ });
+  const east = screen.getByRole("button", { name: /^I8:.*far end of a possible bingo/ });
+  const south = screen.getByRole("button", { name: /^H9:.*far end of a possible bingo/ });
+  expect(center.querySelectorAll(".heatmap-bingo-end")).toHaveLength(1);
+  expect(trophies()).toHaveLength(13);
+  await user.click(east);
+  await waitFor(() => expect(trophies()).toHaveLength(6));
+  expect(center.title).toMatch(/^[1-9]\d* possible moves/);
+  expect(center.querySelector(".heatmap-bingo-end")).toBeNull();
+  expect(south.querySelector(".heatmap-bingo-end")).toBeNull();
+  expect(east.querySelector(".heatmap-bingo-end")).toBeTruthy();
+
+  await user.click(cell("Clear"));
+  expect(trophies()).toHaveLength(13);
+  await user.click(cell("Done"));
+  expect(trophies()).toHaveLength(0);
 });
 
 test.each([

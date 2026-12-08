@@ -2392,7 +2392,7 @@ label + label {
   font-size: min(var(--tile-points-size), 10px);
   transform-origin: right bottom;
 }
-.move-heatmap-board .square:not(.occupied):has(> .board-cell-overlay:not([data-dimmed])) > :is(.premium-label, .start-bonus:not(:empty)) {
+.move-heatmap-board .square:not(.occupied):has(> .board-cell-overlay:where(:not([data-dimmed]))) > :is(.premium-label, .start-bonus:not(:empty)) {
   position: static;
   background: var(--premium-color);
   color: var(--premium-label, #fff);
@@ -2404,6 +2404,34 @@ label + label {
   display: none;
 }
 .move-heatmap-board .square.move-filter-square::after { z-index: 3; }
+.move-heatmap-board .square > .heatmap-bingo-end {
+  --bingo-badge-size: clamp(6px, 58%, 26px);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  color: #f5df9e;
+  background: transparent;
+  pointer-events: none;
+}
+.heatmap-bingo-end > svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 .6px #182519);
+}
+.move-heatmap-board .square:has(> .heatmap-bingo-end) > .tile-face-content {
+  transform: translate(-28%, 27%) scale(.5);
+}
+.move-heatmap-board .square:not(.occupied):has(> .heatmap-bingo-end) > :is(.premium-label, .start-bonus:not(:empty)) {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  padding: 0 .12em;
+  font-size: clamp(4px, calc(.18 * var(--board-cell-size)), 7px);
+}
 .reply-heat-board .square.defense-square {
   outline: 2px solid var(--text);
   z-index: 2;

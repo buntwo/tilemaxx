@@ -28,6 +28,7 @@ import { boardWordsAt, boardWordsThrough, recordOpponentPlay } from "../../share
 import { definitionLanguageForRules, type DefinitionLanguage } from "../../shared/definitions";
 import { moveLocation } from "../../shared/notation";
 import { missingRackLabel, prepareOwnPlay, type OwnPlayRackCorrection } from "../../shared/own-play";
+import type { MoveCoverage } from "../../shared/move-results";
 import { useAutoEntry, type AutoEntryTile } from "../useAutoEntry";
 import {
   coordinate,
@@ -45,7 +46,7 @@ type Direction = "across" | "down";
 type EditKind = "enter" | "erase" | "blank";
 type MoveFilterSelection = {
   marks: ReadonlySet<number>;
-  coverage?: Uint32Array;
+  coverage?: MoveCoverage;
   coveragePeak: number;
   coveragePending?: boolean;
   onToggle?: (index: number) => void;
@@ -962,18 +963,20 @@ export function BoardInput({
         markedSquares={moveFilter?.marks}
         selectingSquares={!!toggleMark}
         cellOverlay={coverage && ((index) => {
-          const count = coverage[index];
+          const count = coverage.counts[index];
           const density = peakCoverage > 0 ? count / peakCoverage : 0;
+          const bingoEnd = !!coverage.bingoEnds[index];
           return {
             style: count ? {
               "--move-heat-density": `${100 * density}%`,
             } as CSSProperties : {},
-            label: `${count.toLocaleString()} ${count === 1 ? "possible move" : "possible moves"}`,
+            label: `${count.toLocaleString()} ${count === 1 ? "possible move" : "possible moves"}${bingoEnd ? ", far end of a possible bingo" : ""}`,
             dimmed: count === 0,
             lightInk: count > 0 && density < .5,
+            bingoEnd,
           };
         })}
-        gridOverlay={coverage && <MoveHeatmapOutline coverage={coverage} size={n} />}
+        gridOverlay={coverage && <MoveHeatmapOutline coverage={coverage.counts} size={n} />}
         onSelect={toggleMark ?? select}
         onTileHold={readOnly || toggleMark || locating || defining ? undefined : (index) => {
           resetHistory();

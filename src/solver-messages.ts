@@ -4,6 +4,7 @@ import type { BoardOdds, BoardOddsResult, RackOdds } from "../shared/bingo-odds"
 import type { BoardTemplate, Move, Position, TrackedMove, TurnPosition } from "../shared/model";
 import type {
   EndgameRanking,
+  MoveCoverage,
   MovePage,
   MoveQuery,
   MoveResults,
@@ -105,6 +106,6 @@ export type SolverMessage =
   | { kind: "replay-style"; id: number; error: string }
   | (SolverUpdate & { id: number })
   | { kind: "page"; id: number; page?: MovePage }
-  | { kind: "move-coverage"; id: number; coverage?: Uint32Array }
+  | { kind: "move-coverage"; id: number; coverage?: MoveCoverage }
   | { kind: "shortlist"; id: number; shortlist?: ShortlistEntry[] }
   | { kind: "endgame"; id: number; ranking?: EndgameRanking };

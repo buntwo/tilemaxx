@@ -25,7 +25,7 @@ import { computeWorkerLimit } from "./compute-workers";
 import { checkPremiumDefense } from "../shared/premium-defense";
 import { extraReplyCandidates } from "../shared/reply-candidates";
 import { REPLY_LIMIT } from "../shared/reply-analysis";
-import { MOVE_CACHE_LIMIT, MoveResultIndex, countMoveCoverage, profileQueryKey, type MoveQuery } from "../shared/move-results";
+import { MOVE_CACHE_LIMIT, MoveResultIndex, profileQueryKey, type MoveQuery } from "../shared/move-results";
 import { exchangeAdvicePlays } from "../shared/exchange-advice";
 import {
   prepareEndgameEstimate,
@@ -470,7 +470,7 @@ self.onmessage = async (event: MessageEvent<SolverRequest>) => {
       return fetchPage(request);
     case "move-coverage": {
       const result = results.get(request.searchId);
-      const coverage = result && countMoveCoverage(result.moves, result.position.template.size, request.squares);
+      const coverage = result?.coverage(result.position.board, result.position.template.size, request.squares);
       post({ id: request.id, kind: request.kind, coverage });
       return;
     }
@@ -539,7 +539,7 @@ self.onmessage = async (event: MessageEvent<SolverRequest>) => {
       id,
       kind: "moves",
       ...(request.solo && { solo: request.solo }),
-      results: { ...result.summary(id, topScore), squareCoverage: countMoveCoverage(moves, template.size) },
+      results: { ...result.summary(id, topScore), squareCoverage: result.coverage(board, template.size) },
       warnings,
       replyCandidatesPending,
       stages: {

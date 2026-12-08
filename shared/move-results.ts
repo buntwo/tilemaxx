@@ -1,7 +1,7 @@
 import { isSimulatedStyle, type SimulatedStyle } from "./simulated-styles";
 import type { BoardOddsResult, RackOdds } from "./bingo-odds";
 import type { EndgameEstimate } from "./endgame-estimate";
-import { isBingo, type BingoRules, type Move } from "./model";
+import { isBingo, type BingoRules, type Board, type Move } from "./model";
 import { leaveValue } from "./move-analysis";
 import { shortlistMoves } from "./move-shortlist";
 import { usesLearnerPolicy, type PlayerProfile, type ProfileUtility, type RankedProfileMove } from "./player-profiles";
@@ -43,7 +43,12 @@ export interface MoveResults {
   // The best score with rack marks cleared. Null means the reference search timed out or hit a work limit.
   topScore: number | null;
   head: Move[];
-  squareCoverage?: Uint32Array;
+  squareCoverage?: MoveCoverage;
+}
+
+export interface MoveCoverage {
+  counts: Uint32Array;
+  bingoEnds: Uint8Array;
 }
 
 export interface RequiredSquares {
@@ -140,18 +145,19 @@ export function coversRequiredSquares(
   });
 }
 
-export function countMoveCoverage(moves: readonly Move[], size: number, requiredSquares?: RequiredSquares) {
-  const counts = new Uint32Array(size * size);
-  for (const move of moves) {
-    if (requiredSquares && !coversRequiredSquares(move, requiredSquares)) continue;
-    const { row, col, direction, word } = move;
-    const start = row * size + col;
-    const step = direction === "across" ? 1 : size;
-    for (let letter = 0; letter < word.length; letter++) {
-      counts[start + letter * step]++;
-    }
+function nearestPlayedTileDistances(board: Board, size: number) {
+  const distance = new Uint16Array(board.length).fill(2 * size);
+  // Sweep from opposite corners to find the nearest played tile in grid steps.
+  for (let i = 0; i < distance.length; i++) {
+    if (board[i]) distance[i] = 0;
+    if (i >= size) distance[i] = Math.min(distance[i], distance[i - size] + 1);
+    if (i % size) distance[i] = Math.min(distance[i], distance[i - 1] + 1);
   }
-  return counts;
+  for (let i = distance.length - 1; i >= 0; i--) {
+    if (i + size < distance.length) distance[i] = Math.min(distance[i], distance[i + size] + 1);
+    if ((i + 1) % size) distance[i] = Math.min(distance[i], distance[i + 1] + 1);
+  }
+  return distance;
 }
 
 export type ShortlistOptions = Parameters<typeof shortlistMoves>[1];
@@ -295,6 +301,26 @@ export class MoveResultIndex {
       if (isBingo(this.bingoRules, move.tiles.length)) bingoCount++;
     }
     return bingoCount;
+  }
+
+  coverage(board: Board, size: number, requiredSquares?: RequiredSquares): MoveCoverage {
+    const counts = new Uint32Array(size * size);
+    const bingoEnds = new Uint8Array(counts.length);
+    const distance = this.bingoCount ? nearestPlayedTileDistances(board, size) : undefined;
+    for (const move of this.moves) {
+      if (requiredSquares && !coversRequiredSquares(move, requiredSquares)) continue;
+      const { row, col, direction, word } = move;
+      const start = row * size + col;
+      const step = direction === "across" ? 1 : size;
+      for (let letter = 0; letter < word.length; letter++) {
+        counts[start + letter * step]++;
+      }
+      if (distance && isBingo(this.bingoRules, move.tiles.length)) {
+        const end = start + (word.length - 1) * step;
+        bingoEnds[distance[start] > distance[end] ? start : end] = 1;
+      }
+    }
+    return { counts, bingoEnds };
   }
 
   summary(

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Lexicon } from "../shared/lexicon";
 import { emptyBoard, type Move } from "../shared/model";
-import { countMoveCoverage, coversRequiredSquares, MoveResultIndex, MOVE_PAGE_SIZE } from "../shared/move-results";
+import { coversRequiredSquares, MoveResultIndex, MOVE_PAGE_SIZE } from "../shared/move-results";
 import { PRESETS } from "../shared/presets";
 import { solve } from "../shared/solver";
 import { compileMoveWordFilter } from "../shared/move-word-filter";
@@ -65,22 +65,53 @@ test("move coverage matches the square filter across every placement, including 
   assert.ok(moves.length > MOVE_PAGE_SIZE);
   assert.ok(moves.some(({ direction }) => direction === "across"));
   assert.ok(moves.some(({ direction }) => direction === "down"));
-  const counts = countMoveCoverage(moves, size);
+  const result = new MoveResultIndex(moves, template);
+  const { counts, bingoEnds } = result.coverage(board, size);
   assert.deepEqual([...counts], board.map((_, index) =>
     moves.filter((move) => coversRequiredSquares(move, { size, indices: [index] })).length,
   ));
   assert.ok(counts[start] > 0);
   assert.equal(counts[0], 0);
+  assert.ok(!bingoEnds.some(Boolean));
   assert.ok(moves.every((move) => move.tiles.every(({ index }) => index !== start)));
 
   const required = { size, indices: [start, start + 1] };
   const matching = moves.filter((move) => coversRequiredSquares(move, required));
-  const filtered = countMoveCoverage(moves, size, required);
+  const filtered = result.coverage(board, size, required);
   assert.ok(matching.length > 0 && matching.length < counts[start]);
-  assert.deepEqual(filtered, countMoveCoverage(matching, size));
-  assert.equal(filtered[start], matching.length);
-  assert.equal(filtered[start + size], 0);
-  assert.deepEqual(countMoveCoverage(moves, size, { size, indices: [0, start] }), new Uint32Array(size * size));
+  assert.deepEqual(filtered, new MoveResultIndex(matching, template).coverage(board, size));
+  assert.equal(filtered.counts[start], matching.length);
+  assert.equal(filtered.counts[start + size], 0);
+  assert.deepEqual(result.coverage(board, size, { size, indices: [0, start] }).counts, new Uint32Array(size * size));
+});
+
+test("bingo trophies mark the farther word end and follow the rules and required squares", () => {
+  const template = PRESETS.find(({ id }) => id === "lexulous")!;
+  const { size, start } = template;
+  const board = emptyBoard(size);
+  board[start] = "S";
+  const moves = solve(new Lexicon(["TRAINERS", "TRAINS"]), board, "TRAINER", template);
+  const result = new MoveResultIndex(moves, template);
+  const required = { size, indices: [start - 1, start - 7] };
+  const { counts, bingoEnds } = result.coverage(board, size, required);
+  assert.equal(counts[start], 1);
+  assert.deepEqual(Array.from(bingoEnds.keys()).filter((index) => bingoEnds[index]), [start - 7]);
+  assert.ok(result.coverage(board, size, { size, indices: [start - size, start - 7 * size] }).bingoEnds[start - 7 * size]);
+  assert.ok(!result.coverage(board, size, { size, indices: [0, start] }).bingoEnds.some(Boolean));
+  const fullRackOnly = new MoveResultIndex(moves, { ...template, additionalBonuses: {} });
+  assert.ok(!fullRackOnly.coverage(board, size).bingoEnds.some(Boolean));
+});
+
+test("equally distant bingo ends use the last square of the word", () => {
+  const template = PRESETS[0];
+  const { size, start } = template;
+  const board = emptyBoard(size);
+  const first = start - 4;
+  const last = start + 4;
+  board[first] = board[last] = "S";
+  const moves = solve(new Lexicon(["STRAINERS"]), board, "TRAINER", template);
+  const { bingoEnds } = new MoveResultIndex(moves, template).coverage(board, size, { size, indices: [first, last] });
+  assert.deepEqual(Array.from(bingoEnds.keys()).filter((index) => bingoEnds[index]), [last]);
 });
 
 test("reply-adjusted sorting keeps moves without a checked reply below ranked moves", () => {

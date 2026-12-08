@@ -116,7 +116,7 @@ export default function Board({
   highlight?: number;
   cellOverlay?: (
     index: number,
-  ) => { style: CSSProperties; label: string; dimmed?: boolean; lightInk?: boolean } | undefined;
+  ) => { style: CSSProperties; label: string; dimmed?: boolean; lightInk?: boolean; bingoEnd?: boolean } | undefined;
   gridOverlay?: ReactNode;
   coordinateSelection?: CoordinateSelection;
   overlay?: ReactNode;
@@ -309,6 +309,9 @@ export default function Board({
             data-light-ink={overlay.lightInk || undefined}
             aria-hidden="true"
           />
+        )}
+        {overlay?.bingoEnd && (
+          <BingoBadge className="heatmap-bingo-end" title="Far end of a possible bingo" />
         )}
         {uncertain?.has(i) && (
           <span

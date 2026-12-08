@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Game } from "../../shared/model";
-import type { MoveResults, RequiredSquares } from "../../shared/move-results";
+import type { MoveCoverage, MoveResults, RequiredSquares } from "../../shared/move-results";
 
 const noSquares: readonly number[] = [];
 type SquareSelectionMode = "mark" | "heatmap";
@@ -8,7 +8,7 @@ type SquareSelectionMode = "mark" | "heatmap";
 export function useMoveSquareFilter(
   game: Game | undefined,
   results: MoveResults | undefined,
-  fetchCoverage: (searchId: number, squares: RequiredSquares) => Promise<Uint32Array | undefined>,
+  fetchCoverage: (searchId: number, squares: RequiredSquares) => Promise<MoveCoverage | undefined>,
 ) {
   const size = game?.template.size ?? 0;
   const searchId = results?.searchId;
@@ -32,12 +32,12 @@ export function useMoveSquareFilter(
   );
   const heatmap = mode === "heatmap";
   const squares = heatmap ? requiredSquares : undefined;
-  const [filtered, setFiltered] = useState<{ searchId: number; squares: RequiredSquares; counts?: Uint32Array }>();
+  const [filtered, setFiltered] = useState<{ searchId: number; squares: RequiredSquares; coverage?: MoveCoverage }>();
   useEffect(() => {
     if (searchId === undefined || !squares) return;
     let current = true;
-    void fetchCoverage(searchId, squares).then((counts) => {
-      if (current) setFiltered({ searchId, squares, counts });
+    void fetchCoverage(searchId, squares).then((coverage) => {
+      if (current) setFiltered({ searchId, squares, coverage });
     });
     return () => { current = false; };
   }, [searchId, squares, fetchCoverage]);
@@ -45,7 +45,7 @@ export function useMoveSquareFilter(
   const coveragePending = !!squares && lastCoverage?.squares !== squares;
   const fullCoverage = results?.squareCoverage;
   const coverage = squares
-    ? coveragePending ? lastCoverage?.counts ?? fullCoverage : lastCoverage?.counts
+    ? coveragePending ? lastCoverage?.coverage ?? fullCoverage : lastCoverage?.coverage
     : fullCoverage;
 
   return {
@@ -54,7 +54,7 @@ export function useMoveSquareFilter(
     selecting: mode !== undefined,
     heatmap,
     coverage: heatmap ? coverage : undefined,
-    coveragePeak: heatmap && fullCoverage ? Math.max(...fullCoverage) : 0,
+    coveragePeak: heatmap && fullCoverage ? Math.max(...fullCoverage.counts) : 0,
     coveragePending,
     setMode(mode?: SquareSelectionMode) {
       setSelection((current) => ({ ...current, mode, heatmapSearchId: mode === "heatmap" ? searchId : undefined }));
