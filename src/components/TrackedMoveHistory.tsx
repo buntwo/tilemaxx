@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Play, Plus } from "lucide-react";
 import type { scoreHistoryMoves } from "../../shared/game-scoring";
 import type { BoardTemplate } from "../../shared/model";
@@ -14,6 +14,7 @@ import { useScoreTooltip } from "./useScoreTooltip";
 type HistoryMove = ReturnType<typeof scoreHistoryMoves>[number];
 type StrengthRequest = Extract<PracticeRequest, { kind: "move-strength" }>;
 const playerNames = { you: "You", opponent: "Opponent" } as const;
+const strengthSegmentStarts = [0, 20, 40, 60, 80];
 
 function historyRows(moves: readonly HistoryMove[], solo: boolean) {
   const opener = moves[0]?.player ?? "you";
@@ -43,25 +44,30 @@ function MoveCell({
   move,
   onSelect,
   replayIndex,
+  strengthMeter,
 }: {
   move: HistoryMove;
   onSelect: (number: number) => void;
   replayIndex?: number;
+  strengthMeter: ReactNode;
 }) {
   return (
     <div className="score-move-play">
-      <button
-        type="button"
-        className="score-review-link"
-        aria-label={`${replayIndex === undefined ? "Review" : "Replay"} move ${move.number}: ${trackedTurnLabel(move)}`}
-        aria-current={move.number === replayIndex ? "step" : undefined}
-        onClick={() => onSelect(move.number)}
-      >
-        {move.action ? <span className="score-history-action">{trackedTurnLabel(move, "compact")}</span> :
-        <DefinitionWord word={move.word} className="score-history-word move-notation">
-          {move.notation}
-        </DefinitionWord>}
-      </button>
+      <div className="score-move-word">
+        <button
+          type="button"
+          className="score-review-link"
+          aria-label={`${replayIndex === undefined ? "Review" : "Replay"} move ${move.number}: ${trackedTurnLabel(move)}`}
+          aria-current={move.number === replayIndex ? "step" : undefined}
+          onClick={() => onSelect(move.number)}
+        >
+          {move.action ? <span className="score-history-action">{trackedTurnLabel(move, "compact")}</span> :
+          <DefinitionWord word={move.word} className="score-history-word move-notation">
+            {move.notation}
+          </DefinitionWord>}
+        </button>
+        {strengthMeter}
+      </div>
       {move.bingo && <BingoBadge className="score-history-bingo" />}
     </div>
   );
@@ -144,6 +150,19 @@ export default function TrackedMoveHistory({
     if (!move) return <td key={column} className="score-history-empty" aria-label="No recorded move">—</td>;
     const strength = strengths?.[move.number];
     const percent = strength && Math.round(100 * move.score / strength.best);
+    const strengthMeter = percent === undefined ? null : (
+      <button
+        className="score-strength-trigger"
+        {...scoreTooltip.triggerProps({ number: move.number }, `strength-${move.number}`, `Move strength ${percent}%`)}
+      >
+        <span className="score-strength-track" data-band={percent <= 60 ? "green" : percent <= 80 ? "yellow" : "red"} aria-hidden="true">
+          {strengthSegmentStarts.map((start) => {
+            const fill = Math.max(0, Math.min(100, (percent - start) * 5));
+            return <span key={start} className="score-strength-segment" style={{ "--strength-fill": `${fill}%` } as CSSProperties} />;
+          })}
+        </span>
+      </button>
+    );
     const mainPoints = move.breakdown?.words[0].score;
     const crosses = move.breakdown ? move.breakdown.words.length - 1 : move.action ? 0 : undefined;
     return (
@@ -160,7 +179,7 @@ export default function TrackedMoveHistory({
               {move.number}
             </button>
           ) : <span className="score-move-index">{move.number}</span>}
-          <MoveCell move={move} onSelect={onSelect} replayIndex={replayIndex} />
+          <MoveCell move={move} onSelect={onSelect} replayIndex={replayIndex} strengthMeter={strengthMeter} />
           <button
             className="score-history-points"
             {...scoreTooltip.triggerProps(
@@ -179,16 +198,7 @@ export default function TrackedMoveHistory({
             >
               Xs {crosses ?? "—"}
             </button>
-            {percent !== undefined ? (
-              <button
-                className="score-strength-trigger"
-                {...scoreTooltip.triggerProps({ number: move.number }, `strength-${move.number}`, `Move strength ${percent}%`)}
-              >
-                <span className="score-strength-track" data-band={percent <= 60 ? "green" : percent <= 80 ? "yellow" : "red"} aria-hidden="true">
-                  <span className="score-strength-fill" style={{ width: `${percent}%` }} />
-                </span>
-              </button>
-            ) : !move.action && <span aria-label="Move strength unavailable">—</span>}
+            {percent === undefined && !move.action && <span aria-label="Move strength unavailable">—</span>}
           </div>
           <span className="score-move-total" aria-label={`Running total ${move.total}`}>{move.total}</span>
         </div>

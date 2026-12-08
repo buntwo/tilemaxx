@@ -430,16 +430,20 @@ test("visible move history calculates strength and discards results for a change
   } } };
   act(() => workers[0].onmessage?.(result));
   const table = within(screen.getByRole("table", { name: "Tracked moves" }));
-  for (const [percent, band, tooltip] of [
-    [93, "red", "93% · 76/82 pts"],
-    [60, "green", "60% · 12/20 pts"],
-    [80, "yellow", "80% · 16/20 pts"],
+  for (const [word, percent, band, fills, tooltip] of [
+    ["CAT", 93, "red", [100, 100, 100, 100, 65], "93% · 76/82 pts"],
+    ["AT", 60, "green", [100, 100, 100, 0, 0], "60% · 12/20 pts"],
+    ["ACT", 80, "yellow", [100, 100, 100, 100, 0], "80% · 16/20 pts"],
   ] as const) {
-    const pill = table.getByRole("button", { name: `Move strength ${percent}%` });
-    expect(pill.querySelector(".score-strength-track")?.getAttribute("data-band")).toBe(band);
-    expect(pill.querySelector<HTMLElement>(".score-strength-fill")?.style.width).toBe(`${percent}%`);
-    expect(pill.textContent).toBe("");
-    fireEvent.click(pill);
+    const meter = table.getByRole("button", { name: `Move strength ${percent}%` });
+    const playedWord = table.getByRole("button", { name: new RegExp(`^Review move \\d+: ${word}$`) });
+    expect(playedWord.nextElementSibling).toBe(meter);
+    expect(meter.querySelector(".score-strength-track")?.getAttribute("data-band")).toBe(band);
+    expect(Array.from(meter.querySelectorAll<HTMLElement>(".score-strength-segment"), (segment) =>
+      segment.style.getPropertyValue("--strength-fill"),
+    )).toEqual(fills.map((fill) => `${fill}%`));
+    expect(meter.textContent).toBe("");
+    fireEvent.click(meter);
     expect(screen.getByRole("tooltip").textContent).toBe(tooltip);
     fireEvent.keyDown(document, { key: "Escape" });
   }
@@ -452,8 +456,8 @@ test("visible move history calculates strength and discards results for a change
   act(() => workers[1].onmessage?.({
     data: { result: { 1: { best: 76, percent: 100, assumedEmptyBag: true } } },
   }));
-  const endgamePill = table.getByRole("button", { name: "Move strength 100%" });
-  fireEvent.click(endgamePill);
+  const endgameMeter = table.getByRole("button", { name: "Move strength 100%" });
+  fireEvent.click(endgameMeter);
   expect(screen.getByRole("tooltip").textContent).toBe("100% · 76/76 pts");
 });
 
