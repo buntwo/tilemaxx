@@ -11,17 +11,20 @@ import {
 export function BingoBadge({
   title = "Bingo",
   className = "",
+  heatmap = false,
 }: {
   title?: string;
   className?: string;
+  heatmap?: boolean;
 }) {
   return (
     <span
-      className={`bingo-badge ${className}`}
+      className={`bingo-badge${heatmap ? " heatmap-bingo-end" : ""} ${className}`}
       role="img"
       aria-label="Bingo"
       title={title}
     >
+      {heatmap && <Trophy className="heatmap-bingo-rim" aria-hidden="true" />}
       <Trophy size={10} aria-hidden="true" />
     </span>
   );

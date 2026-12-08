@@ -313,7 +313,7 @@ export default function Board({
           />
         )}
         {bingoEnd && (
-          <BingoBadge className="heatmap-bingo-end" title="Far end of a possible bingo" />
+          <BingoBadge heatmap title="Far end of a possible bingo" />
         )}
         {uncertain?.has(i) && (
           <span

@@ -8859,8 +8859,9 @@ test.each([390, 1200])("the Possible moves heatmap updates bingo trophies during
   const user = await start(width);
   await typeRack(user, "RETAINS");
   await user.click(cell("Find moves"));
-  await screen.findAllByRole("button", { name: /^RETAINS, / });
-  const trophies = () => document.querySelectorAll(".board-entry .heatmap-bingo-end .lucide-trophy");
+  const [result] = await screen.findAllByRole("button", { name: /^RETAINS, / });
+  expect(result.querySelectorAll(".bingo-badge .lucide-trophy")).toHaveLength(1);
+  const trophies = () => document.querySelectorAll(".board-entry .heatmap-bingo-end");
   expect(trophies()).toHaveLength(0);
   await user.click(cell("Move heatmap"));
 
@@ -8868,6 +8869,7 @@ test.each([390, 1200])("the Possible moves heatmap updates bingo trophies during
   const east = screen.getByRole("button", { name: /^I8:.*far end of a possible bingo/ });
   const south = screen.getByRole("button", { name: /^H9:.*far end of a possible bingo/ });
   expect(center.querySelectorAll(".heatmap-bingo-end")).toHaveLength(1);
+  expect(center.querySelector(".heatmap-bingo-end > .heatmap-bingo-rim")).toBeTruthy();
   expect(trophies()).toHaveLength(13);
   await user.click(east);
   await waitFor(() => expect(trophies()).toHaveLength(6));
