@@ -506,3 +506,33 @@ test("selected lines share a slice deadline and give queued moves a turn before 
   pool.close();
   await retry;
 });
+
+test("selected lines grow to the worker limit and keep unfinished moves on their original workers", async (t) => {
+  const { createEndgamePrecompute, ENDGAME_SLICE_MS } = await import("../src/endgame-precompute");
+  const moves = choices.slice(0, 5);
+  assert.equal(moves.length, 5);
+  const workers: TestWorker[] = [];
+  const pool = createEndgamePrecompute(lexicon, { ...position, bagSize: 0 }, moves.slice(0, 3), 4, () => {
+    const worker = new TestWorker();
+    workers.push(worker);
+    return worker as unknown as Worker;
+  }, true);
+  t.after(() => pool.close());
+  const lastJob = (worker: TestWorker) => {
+    const { job } = worker.requests.at(-1)!;
+    assert.equal(job.kind, "endgame");
+    return job.move.id;
+  };
+
+  const first = pool.run(moves.slice(0, 3), ENDGAME_SLICE_MS, () => {});
+  assert.deepEqual(workers.map(lastJob), moves.slice(0, 3).map(({ id }) => id));
+  const timeLimit = { kind: "limit", message: "Time limit reached.", elapsed: ENDGAME_SLICE_MS } as const;
+  workers.forEach((worker) => worker.onmessage?.({ data: timeLimit }));
+  await first;
+
+  const next = pool.run(moves, ENDGAME_SLICE_MS, () => {});
+  assert.deepEqual(workers.map(lastJob), [moves[4].id, moves[1].id, moves[2].id, moves[3].id]);
+  assert.ok(workers.slice(0, 3).every(({ requests }) => requests.at(-1)?.dictionary === undefined));
+  pool.close();
+  await next;
+});

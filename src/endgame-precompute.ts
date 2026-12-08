@@ -34,8 +34,7 @@ type Slot = {
 };
 
 /** Keep each move on its original lane so another slice reuses the same table.
- * Exact searches have large tables: at most two lanes stay resident, regardless
- * of the browser's hardware hint. The compute setting can lower this further.
+ * Workers start when assigned a move. Automatic precomputation uses at most two.
  */
 export function createEndgamePrecompute(
   lexicon: Lexicon,
@@ -48,7 +47,7 @@ export function createEndgamePrecompute(
     }),
   sharedBudget = false,
 ) {
-  const count = Math.max(1, Math.min(2, workerLimit, sharedBudget ? Infinity : moves.length));
+  const count = Math.max(1, sharedBudget ? workerLimit : Math.min(2, workerLimit, moves.length));
   const slots: Slot[] = Array.from({ length: count }, () => ({
     initialized: false,
     analyze: createCandidateAnalyzer(lexicon),
