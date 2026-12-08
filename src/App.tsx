@@ -48,7 +48,7 @@ import BoardEntry, {
 } from "./components/BoardEntry";
 import BoardFinishOverlay from "./components/BoardFinishOverlay";
 import { useBoardZoom } from "./components/useBoardZoom";
-import LastPlay, { TileCountWarning, type LastPlayBag } from "./components/LastPlay";
+import LastPlay, { type LastPlayBag } from "./components/LastPlay";
 import { useGameFinish } from "./useGameFinish";
 import { useGameReplay } from "./useGameReplay";
 import { ReplayControls, ReplayScores } from "./components/GameReplay";
@@ -369,6 +369,12 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const trial = gameReplay.trial;
   const boardUnavailable = historical && !replay?.frame.board;
   const replayRackFrame = historical && (!trial || boardUnavailable) ? replay?.frame : undefined;
+  const replayPool = replayRackFrame?.unseenBefore;
+  const replayBag = replayRackFrame?.bag && {
+    bagSize: replayRackFrame.bag.count,
+    bagConfirmed: !replayRackFrame.bag.estimated,
+    unseenPool: !replayRackFrame.unseenRackUnknown || replayPool?.excess.length ? replayPool : undefined,
+  };
   const recordedPreview = replay?.showRecorded ? replay.frame.position : undefined;
   const alternativePreview = replay?.alternativePreview;
   const replayDrawShelf = replay?.frames.some(({ draw }) => draw !== undefined) ?? false;
@@ -989,7 +995,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
         motion && {
           ...motion,
           before: game,
-          bag: {
+          bag: replayBag ?? {
             bagSize: replyAnalysis.bagSize,
             bagConfirmed: replyAnalysis.bagConfirmed,
             unseenPool: replyAnalysis.unseenPool,
@@ -1601,27 +1607,13 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   }
                 }}
               >
-                {historical && replay ? (
-                  <div className="last-play-lane">
-                    <div className="last-play-row">
-                      <span>{trial ? `Trial from move ${replay.index || 1}` : `Before move ${replay.index || 1}`}</span>
-                      {replay.frame.board && replay.rackLayout?.incomplete && (
-                        <span className="replay-rack-incomplete">Rack incomplete</span>
-                      )}
-                      {trial && (
-                        <button type="button" className="text-button" onClick={() => {
-                          editPosition();
-                          gameReplay.backToTurn();
-                        }}>Back to move {replay.index || 1}</button>
-                      )}
-                      {(replayRackFrame?.bag?.invalid ?? replyAnalysis.invalid) && <TileCountWarning />}
-                    </div>
-                  </div>
-                ) : <LastPlay
+                <LastPlay
                   game={activeFlight?.before ?? game}
-                  bag={activeFlight?.bag ?? replyAnalysis}
+                  bag={activeFlight?.bag ?? replayBag ?? replyAnalysis}
+                  recordedPlay={historical && !(activeFlight?.before ?? trial)?.past.some(({ player }) => player)
+                    ? replay?.lastPlay ?? null : undefined}
                   reserveSpace={narrowLayout}
-                />}
+                />
                 {!narrowLayout && boardWarnings}
                 <BoardEntry
                   ref={boardEntry}
@@ -1762,6 +1754,15 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                     {...replay}
                     archived={!!savedGame?.archived}
                     detailsTarget={replayDetails}
+                    positionStatus={trial ? (
+                      <>
+                        <span>Trial from move {replay.index || 1}</span>
+                        <button type="button" className="text-button" onClick={() => {
+                          editPosition();
+                          gameReplay.backToTurn();
+                        }}>Back to move {replay.index || 1}</button>
+                      </>
+                    ) : historical && replay.frame.board && replay.rackLayout?.incomplete ? "Rack incomplete" : undefined}
                     onToggleAlternative={() => {
                       setPreview(null);
                       setOwnPlay(undefined);

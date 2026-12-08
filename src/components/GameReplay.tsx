@@ -96,6 +96,7 @@ export function ReplayControls({
   canPreviewAlternative,
   onToggleAlternative,
   detailsTarget,
+  positionStatus,
   playing,
   pause,
   reanalysis,
@@ -116,6 +117,7 @@ export function ReplayControls({
   canPreviewAlternative: boolean;
   onToggleAlternative: () => void;
   detailsTarget?: HTMLElement | null;
+  positionStatus?: ReactNode;
   playing: boolean;
   pause: () => void;
   reanalysis?: ReturnType<typeof useReplayStyleAnalysis> & {
@@ -307,6 +309,7 @@ export function ReplayControls({
           <span>{Math.min(index, recordedCount)} / {recordedCount}</span>
         </span>
       </div>
+      {positionStatus && <div className="replay-position-status">{positionStatus}</div>}
       {detailsTarget ? createPortal(details, detailsTarget) : details}
     </div>
   );

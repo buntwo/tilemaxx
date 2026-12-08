@@ -3332,12 +3332,18 @@ test("replay uses compact labels for recorded exchanges", async () => {
   const replay = within(await screen.findByRole("group", { name: "Game replay" }));
   const strip = within(replay.getByRole("status"));
   const slider = replay.getByRole("slider", { name: "Replay moves" });
+  const topStrip = () => screen.getByRole("region", { name: "Game board" }).querySelector(".last-play-lane");
   expect(strip.getByText("Exch")).toBeTruthy();
+  expect(topStrip()?.querySelector(".last-play-word")?.textContent).toBe("Pass");
   fireEvent.change(slider, { target: { value: "1" } });
   expect(strip.getByText("Exch CAT")).toBeTruthy();
+  expect(topStrip()).toBeNull();
   expect(slider.getAttribute("aria-valuetext")).toContain("Exchange CAT");
   fireEvent.change(slider, { target: { value: "2" } });
   expect(strip.getByText("Exch 4")).toBeTruthy();
+  expect(topStrip()?.querySelector(".last-play-word")?.textContent).toBe("Exch CAT");
+  fireEvent.change(slider, { target: { value: "3" } });
+  expect(topStrip()?.querySelector(".last-play-word")?.textContent).toBe("Exch 4");
 });
 
 test("the replay strip reserves the Why slot through passes and exchanges", async () => {
@@ -3644,6 +3650,11 @@ test("live replay opens at the latest recorded move and keeps an in-progress pla
   expect(controls.getByText("2 / 2")).toBeTruthy();
   expect(strip.getByText("AR(T)")).toBeTruthy();
   expect(strip.getByText("4 pts")).toBeTruthy();
+  const topStrip = () => screen.getByRole("region", { name: "Game board" }).querySelector(".last-play-lane");
+  const latestPlay = within(topStrip() as HTMLElement).getByRole("button", { name: "You CAT 10 pts 8G" });
+  expect(topStrip()?.querySelector(".last-play-bag")?.textContent).toBe("Bag: 83 · 40% V · 2 B");
+  await user.click(latestPlay);
+  expect(within(topStrip() as HTMLElement).getByRole("table", { name: "Last play point breakdown" })).toBeTruthy();
   const replayScore = screen.getByRole("group", { name: "Replay score" });
   const scorePanel = within(screen.getByRole("region", { name: "Game scores" }));
   expect(replayScore.getAttribute("data-turn")).toBe("opponent");
@@ -3661,6 +3672,7 @@ test("live replay opens at the latest recorded move and keeps an in-progress pla
   act(() => slider.focus());
   await user.keyboard("{ArrowLeft}");
   expect(slider).toHaveProperty("value", "1");
+  expect(topStrip()).toBeNull();
   expect(document.activeElement).not.toBe(slider);
   expect(cell("I6: empty")).toHaveProperty("disabled", false);
   expect(screen.getByRole("group", { name: "Replay score" }).textContent).toContain("10–0");
@@ -3742,7 +3754,10 @@ test("replay always highlights opponent placements and exposes tile counts when 
   expect(partial.querySelectorAll(".move-preview")).toHaveLength(2);
   const bag = screen.getByRole("button", { name: /Unseen tiles, .*check tile counts/ });
   expect(bag.hasAttribute("data-overdrawn")).toBe(true);
-  expect(screen.getByText("Check tile counts", { selector: ".last-play-tile-warning" }).closest(".last-play-row")).toBeTruthy();
+  expect(screen.queryByText("Check tile counts", { selector: ".last-play-tile-warning" })).toBeNull();
+  const lastPlay = cell("You CAT 10 pts 8G");
+  expect(lastPlay.closest(".last-play-row")?.querySelector(".last-play-bag")).toBeNull();
+  expect(controls.getByText("Rack incomplete")).toBeTruthy();
   await user.click(bag);
   expect(screen.getByText("Your rack wasn’t recorded. These counts include any tiles it held.")).toBeTruthy();
   const breakdown = screen.getByRole("list", { name: "Unseen tile counts" });
@@ -4058,7 +4073,7 @@ test("Auto edits a replay trial without changing the archive", async () => {
   window.history.replaceState({}, "", "/games/g?move=1");
   opponentEntryWorker();
   const user = await start();
-  await screen.findByText("Before move 1");
+  expect(await screen.findByRole("slider", { name: "Replay moves" })).toHaveProperty("value", "1");
   const anchor = screen.getByRole("button", { name: /^H8:/ });
   await user.click(anchor);
   expect(anchor.dataset.entryIndicator).toBe("both");

@@ -3,7 +3,7 @@ import { gameReplayTimeline, hasRecordedMoves, replayGamePosition } from "../sha
 import type { Game } from "../shared/model";
 import { profileWordHash } from "../shared/player-profiles";
 import { endgameStreaks } from "../shared/endgame";
-import { crossplayTurnsRemaining } from "../shared/game-scoring";
+import { crossplayTurnsRemaining, summarizeRecordedBoardPlay } from "../shared/game-scoring";
 import { useReplayStyleAnalysis, type ReplayStylePosition } from "./useReplayStyleAnalysis";
 
 const STEP_MS = 1100;
@@ -50,6 +50,14 @@ export function useGameReplay(
   const historical = !!current && index <= recordedCount;
   const frame = timeline?.frames[Math.min(index, recordedCount)];
   const trial = historical ? current?.trial : undefined;
+  const lastPlay = useMemo(() => {
+    if (!historical || !frame?.board || !timeline || index === timeline.scoreStart + 1) return null;
+    const previous = timeline.frames[index - 1];
+    if (!previous?.move) return null;
+    return summarizeRecordedBoardPlay(
+      previous.move, previous.position, trial?.board ?? frame.board, trial?.template ?? frame.template,
+    ) ?? null;
+  }, [historical, frame, timeline, index, trial?.board, trial?.template]);
   const playing = !!current?.playing;
   const setup = useMemo(() => {
     if (!historical || !frame || !timeline || !current?.source) return;
@@ -234,6 +242,7 @@ export function useGameReplay(
     active: current && timeline && frame && {
       ...timeline,
       frame,
+      lastPlay,
       rackLayout: trial ? undefined : setup?.rackLayout,
       index,
       last,

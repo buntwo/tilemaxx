@@ -16,7 +16,7 @@ export type LastPlayBag = {
   unseenPool: ReturnType<typeof unseenTiles> | undefined;
 };
 
-export function TileCountWarning() {
+function TileCountWarning() {
   return (
     <span className="last-play-tile-warning">
       <TriangleAlert size={14} aria-hidden="true" />
@@ -74,13 +74,18 @@ function multiplierText(word: ScoredWord) {
 export default function LastPlay({
   game,
   bag,
+  recordedPlay,
   reserveSpace = false,
 }: {
   game: Game;
   bag?: LastPlayBag;
+  recordedPlay?: RecordedPlay | null;
   reserveSpace?: boolean;
 }) {
-  const play = useMemo(() => lastRecordedBoardPlay(game), [game]);
+  const play = useMemo(
+    () => recordedPlay === undefined ? lastRecordedBoardPlay(game) : recordedPlay,
+    [game, recordedPlay],
+  );
   if (!play) {
     if (bag?.unseenPool?.excess.length) return (
       <div className="last-play-lane">

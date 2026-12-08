@@ -36,6 +36,7 @@ export type ReplayFrame = {
   draw?: ReplayDraw;
   opponentPlayedTiles?: string;
   unseen?: ReturnType<typeof unseenTiles>;
+  unseenBefore?: ReturnType<typeof unseenTiles>;
   unseenRackUnknown?: boolean;
   bag?: { count: number; estimated: boolean; invalid: boolean };
   scores: Record<Player, number>;
@@ -171,7 +172,7 @@ function replayPlacement(
   template: BoardTemplate,
   solo: boolean,
   inferredObserverRack: string | undefined,
-): Pick<ReplayFrame, "rack" | "playedSlots" | "opponentPlayedTiles" | "bag" | "unseen" | "unseenRackUnknown"> {
+): Pick<ReplayFrame, "rack" | "playedSlots" | "opponentPlayedTiles" | "bag" | "unseen" | "unseenBefore" | "unseenRackUnknown"> {
   const { board, tiles } = position;
   const ownRack = player === "you" ? position.rack : position.observerRack ?? inferredObserverRack;
   const pool = unseenTiles({ board, rack: ownRack ?? "" }, template);
@@ -185,7 +186,7 @@ function replayPlacement(
     ...replayBag(pool, ownRack, template, solo),
     invalid: unseen.excess.length > 0,
   };
-  const details = { bag, unseen, unseenRackUnknown };
+  const details = { bag, unseen, unseenBefore: pool, unseenRackUnknown };
   if (player === "you") {
     return {
       ...details,
@@ -306,6 +307,7 @@ function recoverReplay(
       rack: firstRack,
       bag: firstPool && replayBag(firstPool, firstRack, firstTemplate, solo),
       unseen: firstPool,
+      unseenBefore: firstPool,
       unseenRackUnknown: firstRack === undefined,
       scores: gameScoreTotals(zero),
       stats: zero,

@@ -438,19 +438,24 @@ export function lastRecordedBoardPlay(game: Game) {
   const moves = trackedMoveHistory(game);
   const index = moves.length - 1;
   const move = moves[index];
-  if (
-    !move ||
-    index < currentScoreStart(game, moves) ||
-    (!move.action && !game.board.some(Boolean))
-  )
-    return;
+  if (!move || index < currentScoreStart(game, moves)) return;
+  const position = move.action ? undefined : move.review ?? reviewTurns(game)[index]?.position;
+  return summarizeRecordedBoardPlay(move, position, game.board, game.template);
+}
+
+export function summarizeRecordedBoardPlay(
+  move: TrackedMove,
+  position: TurnPosition | undefined,
+  board: Board,
+  template: BoardTemplate,
+) {
   if (move.action) return { move, bingo: false };
-  const position = move.review ?? reviewTurns(game)[index]?.position;
+  if (!board.some(Boolean)) return;
   if (!position) return { move, bingo: move.bingo };
-  if (position.tiles.some(({ index, letter }) => game.board[index] !== letter))
+  if (position.tiles.some(({ index, letter }) => board[index] !== letter))
     return;
 
-  const { main, breakdown, bingo } = recordedPlacement(move, position, game.template);
+  const { main, breakdown, bingo } = recordedPlacement(move, position, template);
   return {
     move,
     bingo: move.bingo ?? bingo,

@@ -7402,7 +7402,6 @@ label + label {
 }
 .compact-game .board-column { grid-area: 1 / 1; }
 .compact-game .results-column { grid-area: 1 / 3; }
-.replay-rack-incomplete { color: var(--muted); margin-inline-start: 6px; }
 .app-shell:not(.phone-layout) .board-panel { padding-top: 5px; }
 .app-shell:not(.phone-layout) .board-panel .board-wrap { padding: 1px 14px 2px 9px; }
 .app-shell:not(.phone-layout) .board-panel .board-entry .axis.corner { min-height: 11px; }
@@ -7855,10 +7854,6 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
 }
 .board-panel[data-replay] .board-wrap { position: relative; }
 .board-panel[data-replay] .square:disabled { opacity: 1; }
-.board-panel[data-replay] .last-play-row > :first-child {
-  color: var(--primary);
-  font-weight: 650;
-}
 .replay-board-unavailable {
   position: absolute;
   inset: 0;
@@ -7882,6 +7877,15 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
   container-type: inline-size;
 }
 .phone-layout .board-replay-controls { --replay-hit: 30px; }
+.replay-position-status {
+  flex: 0 0 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
 .replay-move-strip {
   --replay-player-color: var(--value-good);
   flex: 0 0 100%;
