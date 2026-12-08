@@ -357,7 +357,7 @@ test.each(["live", "archive"])("%s history shows crosses and opens the points br
   const history = within(screen.getByRole("table", { name: "Tracked moves" }));
   expect(history.getByRole("columnheader", { name: "Opponent" })).toBeTruthy();
   const points = history.getByRole("button", { name: "Score breakdown for move 1: 70 points, 14 from the main word" });
-  expect(points.textContent).toBe("(14) 70");
+  expect(points.textContent).toBe("(14)70");
   expect(within(points.closest("td")!).getByRole("button", { name: "Xs 1 for move 1" })).toBeTruthy();
 
   const user = userEvent.setup();

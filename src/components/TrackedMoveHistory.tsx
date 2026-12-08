@@ -169,7 +169,8 @@ export default function TrackedMoveHistory({
               `Score breakdown for move ${move.number}: ${move.score} points${mainPoints === undefined ? "" : `, ${mainPoints} from the main word`}`,
             )}
           >
-            {mainPoints !== undefined && <><small>({mainPoints})</small>{" "}</>}<span>{move.score}</span>
+            {mainPoints !== undefined && <small>({mainPoints})</small>}
+            <span>{move.score}</span>
           </button>
           <div className="score-history-details">
             <button
