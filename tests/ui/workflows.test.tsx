@@ -8908,6 +8908,40 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   expect((entry() as HTMLInputElement).disabled).toBe(false);
 });
 
+test("Browser settings can hide the move heatmap outline while square filtering stays active", async () => {
+  const key = "tilemaxx:workspace-preferences";
+  localStorage.setItem(key, JSON.stringify({ autoUpdate: false }));
+  const user = await start(1200);
+  await typeRack(user, "CATS");
+  await user.click(cell("Find moves"));
+  await screen.findAllByRole("button", { name: /^CAT, / });
+  await user.click(cell("Move heatmap"));
+  const outline = () => document.querySelector(".move-heatmap-outline path");
+  expect(outline()).toBeTruthy();
+
+  await user.click(cell("Settings"));
+  const settings = () => within(screen.getByRole("dialog", { name: "Settings" }));
+  const option = () => settings().getByRole<HTMLInputElement>("checkbox", { name: "Show move heatmap outline" });
+  expect(option().checked).toBe(true);
+  await user.click(option());
+  expect(JSON.parse(localStorage.getItem(key)!).showMoveHeatmapOutline).toBe(false);
+  await user.click(settings().getByRole("button", { name: "Close dialog" }));
+  expect(outline()).toBeNull();
+  expect(document.querySelectorAll(".move-heatmap-board .board-cell-overlay:not([data-dimmed])").length).toBeGreaterThan(0);
+  const east = screen.getByRole("button", { name: /^I8:.*possible moves/ });
+  await user.click(east);
+  await screen.findByRole("button", { name: /^H9:.*\b0 possible moves/ });
+  expect(east.getAttribute("aria-pressed")).toBe("true");
+  expect(outline()).toBeNull();
+
+  await user.click(cell("Settings"));
+  expect(option().checked).toBe(false);
+  await user.click(option());
+  await user.click(settings().getByRole("button", { name: "Close dialog" }));
+  expect(outline()).toBeTruthy();
+  expect(east.getAttribute("aria-pressed")).toBe("true");
+});
+
 test.each([390, 1200])("the Possible moves heatmap updates bingo trophies during filtering and previews at %s px", async (width) => {
   vi.stubGlobal("Worker", class extends SolverWorker {
     protected override words = ["ART", "RETAINS"];
@@ -8993,6 +9027,19 @@ test("the rounded heatmap outline follows holes and keeps diagonally touching re
   rerender(<MoveHeatmapOutline coverage={diagonal} size={2} />);
   expect(outline()?.match(/Z/g)).toHaveLength(2);
   expect(outline()?.match(/Q/g)).toHaveLength(8);
+});
+
+test("the heatmap outline insets outer edges and extends around holes toward the shaded squares", () => {
+  const ring = Uint32Array.of(1, 1, 1, 1, 0, 1, 1, 1, 1);
+  const { container } = render(
+    <div style={{ columnGap: "4px" }}>
+      <style>{".move-heatmap-outline { width: 60px; }"}</style>
+      <MoveHeatmapOutline coverage={ring} size={3} />
+    </div>,
+  );
+  const path = container.querySelector("path")?.getAttribute("d");
+  expect(path).toContain("Q0.1 0.1");
+  expect(path).toContain("Q0.9 0.9");
 });
 
 test.each([390, 1200])("the heatmap marks covered played tiles and preserves the outline during previews at %s px", async (width) => {
@@ -10273,7 +10320,7 @@ test("workspace settings keep board previews visible with plain rack tiles and p
       (name) =>
         within(dialog().getByRole("group", { name })).getAllByRole("checkbox").length,
     ),
-  ).toEqual([2, 4, 1]);
+  ).toEqual([2, 5, 1]);
   expect(hardwareInfo().getByText("Browser concurrency hint").nextElementSibling?.textContent).toBe("8");
   expect(computeLimit()).toBe("8");
   expect(option(workerOption).checked).toBe(false);

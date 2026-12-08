@@ -1722,6 +1722,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                     coverage: squareFilter.coverage,
                     coveragePeak: squareFilter.coveragePeak,
                     coveragePending: squareFilter.coveragePending,
+                    showOutline: preferences.showMoveHeatmapOutline,
                     onToggle: squareFilter.selecting ? (index) => {
                       squareFilter.toggle(index);
                       setPreview(null);

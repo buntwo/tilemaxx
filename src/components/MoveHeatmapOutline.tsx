@@ -1,9 +1,9 @@
-import { memo } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 const cornerRadius = 0.14;
 type Point = { x: number; y: number };
 
-function roundedContour(points: readonly Point[]) {
+function roundedContour(points: readonly Point[], inset: number) {
   return points.map(({ x, y }, index) => {
     const before = points[(index + points.length - 1) % points.length];
     const after = points[(index + 1) % points.length];
@@ -11,9 +11,12 @@ function roundedContour(points: readonly Point[]) {
     const beforeY = Math.sign(before.y - y);
     const afterX = Math.sign(after.x - x);
     const afterY = Math.sign(after.y - y);
-    const entry = `${x + cornerRadius * beforeX} ${y + cornerRadius * beforeY}`;
-    const exit = `${x + cornerRadius * afterX} ${y + cornerRadius * afterY}`;
-    return `${index === 0 ? "M" : "L"}${entry} Q${x} ${y} ${exit}`;
+    // The shaded squares lie to the right of both directed edges, including around holes.
+    const cornerX = x + inset * (beforeY - afterY);
+    const cornerY = y + inset * (afterX - beforeX);
+    const entry = `${cornerX + cornerRadius * beforeX} ${cornerY + cornerRadius * beforeY}`;
+    const exit = `${cornerX + cornerRadius * afterX} ${cornerY + cornerRadius * afterY}`;
+    return `${index === 0 ? "M" : "L"}${entry} Q${cornerX} ${cornerY} ${exit}`;
   }).join(" ") + " Z";
 }
 
@@ -57,10 +60,30 @@ export default memo(function MoveHeatmapOutline({ coverage, size }: {
   coverage: Uint32Array;
   size: number;
 }) {
-  const path = outlineContours(coverage, size).map(roundedContour).join(" ");
-  if (!path) return null;
+  const svg = useRef<SVGSVGElement>(null);
+  const contours = useMemo(() => outlineContours(coverage, size), [coverage, size]);
+  const hasOutline = contours.length > 0;
+  const [inset, setInset] = useState(0);
+  useLayoutEffect(() => {
+    const element = svg.current;
+    const grid = element?.parentElement;
+    if (!element || !grid) return;
+    const measure = () => {
+      const gap = parseFloat(getComputedStyle(grid).columnGap);
+      const width = parseFloat(getComputedStyle(element).width);
+      // The viewBox uses one grid pitch per square. Move from mid-gap to the tile edge.
+      setInset(gap > 0 && width > 0 ? gap * size / (2 * width) : 0);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasOutline, size]);
+  if (!hasOutline) return null;
+  const path = contours.map((contour) => roundedContour(contour, inset)).join(" ");
   return (
-    <svg className="move-heatmap-outline" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+    <svg ref={svg} className="move-heatmap-outline" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
       <path d={path} vectorEffect="non-scaling-stroke" />
     </svg>
   );

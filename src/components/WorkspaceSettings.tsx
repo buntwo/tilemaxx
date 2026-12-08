@@ -16,6 +16,7 @@ const defaults = {
   skipPlayedTiles: true,
   showBoardLetterButtons: false,
   showBoardZoomPreview: true,
+  showMoveHeatmapOutline: true,
   autoUpdate: true,
   limitComputeWorkers: false,
   computeWorkerCap: 1,
@@ -37,6 +38,7 @@ const sections = [
       ["skipPlayedTiles", "Skip played tiles during board entry"],
       ["showBoardLetterButtons", "Show board and rack letter buttons (e.g. Æ, Ø, Å, Ü)"],
       ["showBoardZoomPreview", "Show board preview when zoomed in"],
+      ["showMoveHeatmapOutline", "Show move heatmap outline"],
     ],
   },
   {
@@ -58,6 +60,7 @@ function readPreferences(): Preferences {
       skipPlayedTiles: saved?.skipPlayedTiles !== false,
       showBoardLetterButtons: saved?.showBoardLetterButtons === true,
       showBoardZoomPreview: saved?.showBoardZoomPreview !== false,
+      showMoveHeatmapOutline: saved?.showMoveHeatmapOutline !== false,
       autoUpdate: saved?.autoUpdate !== false,
       limitComputeWorkers: (saved?.limitComputeWorkers ?? saved?.singleComputeWorker) === true,
       computeWorkerCap: isWorkerCount(saved?.computeWorkerCap)

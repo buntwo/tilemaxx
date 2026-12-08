@@ -49,6 +49,7 @@ type MoveFilterSelection = {
   coverage?: MoveCoverage;
   coveragePeak: number;
   coveragePending?: boolean;
+  showOutline: boolean;
   onToggle?: (index: number) => void;
 };
 type MoveReviewStrip = (controls: {
@@ -975,7 +976,7 @@ export function BoardInput({
             bingoEnd: !!coverage.bingoEnds[index],
           };
         })}
-        gridOverlay={coverage && <MoveHeatmapOutline coverage={coverage.counts} size={n} />}
+        gridOverlay={coverage && moveFilter?.showOutline && <MoveHeatmapOutline coverage={coverage.counts} size={n} />}
         onSelect={toggleMark ?? select}
         onTileHold={readOnly || toggleMark || locating || defining ? undefined : (index) => {
           resetHistory();

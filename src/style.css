@@ -2368,7 +2368,7 @@ label + label {
   overflow: visible;
   fill: none;
   stroke: var(--move-heat-outline-color);
-  stroke-width: 1.5px;
+  stroke-width: 1px;
   pointer-events: none;
 }
 .board-tiles > .move-heatmap-outline { grid-area: auto; }
