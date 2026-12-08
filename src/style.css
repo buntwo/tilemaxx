@@ -2412,15 +2412,14 @@ label + label {
   z-index: 2;
   margin: 0;
   transform: translate(-50%, -50%);
-  color: #f5df9e;
   background: transparent;
   pointer-events: none;
 }
 .heatmap-bingo-end > svg {
   width: 100%;
   height: 100%;
-  stroke-width: 2.5;
-  filter: drop-shadow(0 0 .6px #182519);
+  stroke-width: 2;
+  fill: var(--bingo-badge-fill);
 }
 .move-heatmap-board .square:has(> .heatmap-bingo-end) > .tile-face-content {
   transform: translate(-28%, 27%) scale(.5);
@@ -3342,8 +3341,9 @@ label + label {
 }
 .bingo-badge,
 .result-bingo-count {
+  --bingo-badge-fill: #f5df9e;
   color: #62460b;
-  background: #f5df9e;
+  background: var(--bingo-badge-fill);
 }
 .move-notation { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .bingo-move-word { color: #8a6418; }

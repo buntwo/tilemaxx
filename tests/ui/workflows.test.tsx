@@ -8852,11 +8852,11 @@ test.each([390, 1200])("the Possible moves heatmap shades and outlines the moves
   expect((entry() as HTMLInputElement).disabled).toBe(false);
 });
 
-test("the Possible moves heatmap marks bingo endpoints and updates them with the square filter", async () => {
+test.each([390, 1200])("the Possible moves heatmap updates bingo trophies during filtering and previews at %s px", async (width) => {
   vi.stubGlobal("Worker", class extends SolverWorker {
     protected override words = ["ART", "RETAINS"];
   });
-  const user = await start(390);
+  const user = await start(width);
   await typeRack(user, "RETAINS");
   await user.click(cell("Find moves"));
   await screen.findAllByRole("button", { name: /^RETAINS, / });
@@ -8876,7 +8876,21 @@ test("the Possible moves heatmap marks bingo endpoints and updates them with the
   expect(south.querySelector(".heatmap-bingo-end")).toBeNull();
   expect(east.querySelector(".heatmap-bingo-end")).toBeTruthy();
 
+  const move = await screen.findByRole("button", { name: /^RETAINS, .*8C across/ });
+  if (width === 390) await user.pointer([{ keys: "[TouchA]", target: move }, { keys: "[/TouchA]" }]);
+  else await user.hover(move);
+  expect(east.classList.contains("ghost")).toBe(true);
+  expect(east.querySelector(".tile-letter")?.textContent).toBe("S");
+  expect(east.querySelector(".heatmap-bingo-end")).toBeNull();
+  expect(east.title).not.toContain("far end of a possible bingo");
+  expect(trophies()).toHaveLength(5);
+  if (width !== 390) {
+    await user.unhover(move);
+    expect(trophies()).toHaveLength(6);
+  }
   await user.click(cell("Clear"));
+  expect(east.classList.contains("ghost")).toBe(false);
+  expect(east.querySelector(".heatmap-bingo-end")).toBeTruthy();
   expect(trophies()).toHaveLength(13);
   await user.click(cell("Done"));
   expect(trophies()).toHaveLength(0);

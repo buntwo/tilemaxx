@@ -194,6 +194,8 @@ export default function Board({
       bonus = template.premiums[i],
       marked = markedSquares?.has(i),
       overlay = cellOverlay?.(i),
+      bingoEnd = overlay?.bingoEnd && !ghost,
+      overlayLabel = overlay && `${overlay.label}${bingoEnd ? ", far end of a possible bingo" : ""}`,
       awaitingBlank = blankPreviews?.get(i),
       autoEntryStar = showAutoEntryStar && selected === i && !bonus,
       revealedPremium = showPremiums && tile && !awaitingBlank ? bonus : "";
@@ -210,9 +212,9 @@ export default function Board({
         data-revealed-premium={revealedPremium || undefined}
         disabled={disabled || (defining && !board[i])}
         tabIndex={compact && !overlay ? -1 : undefined}
-        title={selectingSquares ? overlay?.label : undefined}
+        title={selectingSquares ? overlayLabel : undefined}
         className={`square ${bonus.toLowerCase()} ${tile ? "occupied" : ""} ${tile || awaitingBlank ? "tile-face" : ""} ${ghost ? "ghost" : ""} ${archiveEdit ? "archive-edit" : ""} ${trial ? "trial-tile" : ""} ${selected === i ? "selected" : ""} ${tile && tile === tile.toLowerCase() ? "blank" : ""} ${awaitingBlank ? "pending-blank" : ""}${highlight === i ? " defense-square" : ""}${!entryTile && !awaitingBlank && wordTiles.has(i) ? " word-hover" : ""}${marked ? " move-filter-square" : ""}`}
-        aria-label={`${coordinate(i, n)}${awaitingBlank ? `: blank awaiting a letter, ${awaitingBlank.join(" or ")}` : tile ? `: ${tile.toUpperCase()}${tile === tile.toLowerCase() ? " blank" : ""}` : bonus ? `: ${bonus}` : ": empty"}${revealedPremium ? `, ${premiumNames[revealedPremium]}` : ""}${i === template.start ? ", start" : ""}${archiveEdit ? ", edited after archiving" : ""}${trial ? ", trial tile" : ""}${overlay ? `, ${overlay.label}` : ""}${marked && !selectingSquares ? ", required for move filter" : ""}${missing ? `, missing ${missing} from rack` : draft ? ", draft tile" : ""}${entryTile ? `, ${entryTile.directions.join(" or ")} preview` : ""}${replaced ? `, replaces ${replaced.toUpperCase()}` : ""}${entryTile?.invalidWords.length ? `, invalid word ${entryTile.invalidWords.join(", ")}` : ""}`}
+        aria-label={`${coordinate(i, n)}${awaitingBlank ? `: blank awaiting a letter, ${awaitingBlank.join(" or ")}` : tile ? `: ${tile.toUpperCase()}${tile === tile.toLowerCase() ? " blank" : ""}` : bonus ? `: ${bonus}` : ": empty"}${revealedPremium ? `, ${premiumNames[revealedPremium]}` : ""}${i === template.start ? ", start" : ""}${archiveEdit ? ", edited after archiving" : ""}${trial ? ", trial tile" : ""}${overlayLabel ? `, ${overlayLabel}` : ""}${marked && !selectingSquares ? ", required for move filter" : ""}${missing ? `, missing ${missing} from rack` : draft ? ", draft tile" : ""}${entryTile ? `, ${entryTile.directions.join(" or ")} preview` : ""}${replaced ? `, replaces ${replaced.toUpperCase()}` : ""}${entryTile?.invalidWords.length ? `, invalid word ${entryTile.invalidWords.join(", ")}` : ""}`}
         aria-pressed={
           selectingSquares
             ? !!marked
@@ -310,7 +312,7 @@ export default function Board({
             aria-hidden="true"
           />
         )}
-        {overlay?.bingoEnd && (
+        {bingoEnd && (
           <BingoBadge className="heatmap-bingo-end" title="Far end of a possible bingo" />
         )}
         {uncertain?.has(i) && (

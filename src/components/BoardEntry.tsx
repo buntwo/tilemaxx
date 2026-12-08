@@ -965,15 +965,14 @@ export function BoardInput({
         cellOverlay={coverage && ((index) => {
           const count = coverage.counts[index];
           const density = peakCoverage > 0 ? count / peakCoverage : 0;
-          const bingoEnd = !!coverage.bingoEnds[index];
           return {
             style: count ? {
               "--move-heat-density": `${100 * density}%`,
             } as CSSProperties : {},
-            label: `${count.toLocaleString()} ${count === 1 ? "possible move" : "possible moves"}${bingoEnd ? ", far end of a possible bingo" : ""}`,
+            label: `${count.toLocaleString()} ${count === 1 ? "possible move" : "possible moves"}`,
             dimmed: count === 0,
             lightInk: count > 0 && density < .5,
-            bingoEnd,
+            bingoEnd: !!coverage.bingoEnds[index],
           };
         })}
         gridOverlay={coverage && <MoveHeatmapOutline coverage={coverage.counts} size={n} />}
