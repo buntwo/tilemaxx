@@ -2479,6 +2479,15 @@ label + label {
   margin-top: 23px;
 }
 .results-search-actions .button { font-size: 11px; }
+.opponent-endgame-action {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 12px 8px;
+}
+.opponent-endgame-action .button {
+  min-height: 30px;
+  font-size: 11px;
+}
 .opponent-endgame { --move-row-height: 50px; }
 .opponent-endgame .opponent-endgame-note {
   margin: 0;
@@ -6170,6 +6179,34 @@ label + label {
   font-size: 11px;
   padding: 5px 8px;
 }
+.selected-endgames-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.selected-endgames-heading h3 { margin: 0; }
+.selected-endgames .analysis-picks {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  max-height: 116px;
+  overflow: auto;
+}
+.selected-endgames .analysis-picks li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.selected-endgame-move {
+  padding: 5px 8px;
+  font-size: 11px;
+}
+.selected-endgames .analysis-controls {
+  align-items: center;
+  margin-bottom: 0;
+}
+.selected-endgames .optimal-reply { margin-top: 8px; }
 .analysis-results {
   margin-top: 12px;
 }
@@ -6535,8 +6572,7 @@ label + label {
   box-shadow: 0 6px 16px #0002;
   font-size: 11px;
 }
-.move-list-option,
-.move-list-options-panel .solve-endgame-action {
+.move-list-option {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -6563,10 +6599,10 @@ label + label {
 }
 .move-list-options-panel p,
 .bingo-odds-messages p { margin: 4px 0; }
-.move-list-options-panel > :is(p, .reply-settings, .button:not(.solve-endgame-action)) {
+.move-list-options-panel > :is(p, .reply-settings, .button) {
   margin-inline: 7px;
 }
-.move-list-options-panel .button:not(.solve-endgame-action) {
+.move-list-options-panel .button {
   min-height: 30px;
   padding: 5px 8px;
   font-size: 11px;
@@ -6647,8 +6683,7 @@ label + label {
 }
 @media (pointer: coarse) {
   .move-word-filter { font-size: 16px; }
-  .move-list-option,
-  .move-list-options-panel .solve-endgame-action { min-height: 40px; }
+  .move-list-option { min-height: 40px; }
 }
 .results-title .results-close {
   flex: none;

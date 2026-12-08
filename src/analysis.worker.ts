@@ -3,7 +3,12 @@ import { Lexicon, parseWords } from "../shared/lexicon";
 import { analyzeMoves, type AnalysisRequest } from "../shared/move-analysis";
 import { createPlayerProfiles } from "../shared/player-profiles";
 import { loadProfileVocabulary } from "./word-frequencies";
-import { createEndgamePrecompute } from "./endgame-precompute";
+import {
+  createEndgamePrecompute,
+  ENDGAME_SLICE_MS,
+  type EndgamePrecomputeMessage,
+  type EndgamePrecomputeRequest,
+} from "./endgame-precompute";
 import {
   createExactEndgameSearch,
   type ExactEndgameContinuation,
@@ -11,10 +16,6 @@ import {
   type ExactEndgameRequest,
   type OpponentEndgameMessage,
 } from "./parallel-opponent-endgame";
-import type {
-  EndgamePrecomputeMessage,
-  EndgamePrecomputeRequest,
-} from "./useEndgameLines";
 
 let dictionary: { id: string; rules: string; lexicon: Lexicon; words: string[] } | undefined;
 let endgames:
@@ -39,19 +40,19 @@ async function precomputeEndgames(request: EndgamePrecomputeRequest) {
   try {
     const { dictionaryId, moves, workerLimit, kind, id, ...position } = request;
     const key = JSON.stringify([dictionaryId, position]);
-    if (kind === "precompute-endgames") {
+    if (kind !== "continue-endgames") {
       endgames?.pool.close();
       const { lexicon } = await loadDictionary(dictionaryId, position.template.rules);
       endgames = {
         key,
-        pool: createEndgamePrecompute(lexicon, position, moves, workerLimit),
+        pool: createEndgamePrecompute(lexicon, position, moves, workerLimit, undefined, kind === "solve-endgame-lines"),
       };
     }
     if (!endgames || endgames.key !== key)
       throw new Error("This endgame position is no longer active.");
     await endgames.pool.run(
       moves,
-      kind === "continue-endgames" ? 10_000 : 5_000,
+      kind === "precompute-endgames" ? 5_000 : ENDGAME_SLICE_MS,
       (move, result) => {
         const { id: moveId } = move;
         if (result.kind === "endgame")
@@ -94,6 +95,7 @@ self.onmessage = async (
   if ("kind" in request) {
     if (
       request.kind === "precompute-endgames" ||
+      request.kind === "solve-endgame-lines" ||
       request.kind === "continue-endgames"
     ) {
       await precomputeEndgames(request);

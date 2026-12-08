@@ -501,6 +501,7 @@ export function useReplyAnalysis(
     scorelessTurns,
     trackedFinalReply,
     opponentHasFinalTurn,
+    endgamePosition: !solo && bagSize === 0 && !invalid ? position : undefined,
     cachedEndgame,
     cachedEndgameLines,
     exactEndgameSpreads,

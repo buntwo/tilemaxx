@@ -3,22 +3,11 @@ import type { EndgameLine } from "../shared/endgame";
 import type { Move } from "../shared/model";
 import { MOVE_CACHE_LIMIT } from "../shared/move-results";
 import type { ReplyPosition } from "../shared/reply-analysis";
+import type { EndgamePrecomputeMessage, EndgamePrecomputeRequest } from "./endgame-precompute";
 import type { ExactLineTiming } from "./move-timing";
 
 const PRECOMPUTED_MOVES = 3;
 const ENDGAME_LINES_PER_POSITION = 20;
-
-export type EndgamePrecomputeRequest = ReplyPosition & {
-  id: number;
-  dictionaryId: string;
-  moves: Move[];
-  workerLimit: number;
-} & ({ kind: "precompute-endgames" } | { kind: "continue-endgames" });
-export type EndgamePrecomputeMessage = { id: number } & (
-  | { moveId: string; line: EndgameLine; elapsed: number }
-  | { moveId: string; limit: string; elapsed: number }
-  | { done: true; error?: string }
-);
 
 type EndgamePrecomputeProgress = {
   moves: Move[];

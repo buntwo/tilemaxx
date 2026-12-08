@@ -87,7 +87,7 @@ export type CandidateJob =
       racks: string[];
       deadline: number;
     }
-  | (CandidateMove & { kind: "endgame"; timeLimitMs?: 5_000 | 10_000 })
+  | (CandidateMove & { kind: "endgame"; timeLimitMs?: 5_000 | 10_000; deadline?: number })
   | {
       kind: "opponent-endgame";
       position: ExactEndgamePosition;
@@ -275,17 +275,18 @@ export function createCandidateAnalyzer(
             ),
           };
         case "endgame": {
+          const deadline = job.deadline === undefined
+            ? started + (job.timeLimitMs ?? 5_000)
+            : job.deadline - performance.timeOrigin;
+          if (deadline <= started)
+            return { kind: "limit", message: "The endgame reached its time limit.", elapsed: 0 };
           const key = JSON.stringify(job.position);
           if (endgame?.key !== key)
             endgame = {
               key,
               session: createReplyEndgameSession(lexicon, job.position),
             };
-          const timeLimitMs = job.timeLimitMs ?? 5_000;
-          const remaining = Math.max(
-            0,
-            timeLimitMs - (performance.now() - started),
-          );
+          const remaining = Math.max(0, deadline - performance.now());
           const line = endgame.session.run(job.move, remaining);
           return {
             kind: "endgame",

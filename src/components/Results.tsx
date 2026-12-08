@@ -64,6 +64,7 @@ import { definitionLanguageForRules } from "../../shared/definitions";
 import { useMoveDefinitions } from "./useMoveDefinitions";
 import { DefinitionWord, useMoveDefinitionContext } from "./MoveDefinitions";
 import MoveAnalysis from "./MoveAnalysis";
+import SelectedEndgameLines from "./SelectedEndgameLines";
 import HighCeilingSetups from "./HighCeilingSetups";
 import PremiumLookaheadDetails from "./PremiumLookaheadDetails";
 import EmptyMoveTiles from "./EmptyMoveTiles";
@@ -390,11 +391,13 @@ export default function Results({
   const exactEndgame = useExactEndgame(endgameKey, workerLimit, restoredEndgame, clearRestoredEndgame);
   const endgameSearch = exactEndgame.current;
   const ownSolveButton = useRef<HTMLButtonElement>(null);
-  const restoreSolveFocus = useRef(false);
+  const opponentSolveButton = useRef<HTMLButtonElement>(null);
+  const restoreSolveFocus = useRef<Player>(undefined);
   useLayoutEffect(() => {
     if (!endgameSearch && restoreSolveFocus.current) {
-      restoreSolveFocus.current = false;
-      ownSolveButton.current?.focus({ preventScroll: true });
+      const button = restoreSolveFocus.current === "you" ? ownSolveButton : opponentSolveButton;
+      restoreSolveFocus.current = undefined;
+      button.current?.focus({ preventScroll: true });
     }
   }, [endgameSearch]);
   function startEndgame(firstPlayer: Player) {
@@ -402,7 +405,7 @@ export default function Results({
     const { board, rack, template, dictionaryId } = analysisGame;
     setLocked(null);
     setInspectedReply(undefined);
-    setAnalyzing(false);
+    setSelectionMode(undefined);
     onPreview(null);
     const position = { board, rack, template, ...opponentPosition };
     if (firstPlayer === "you") {
@@ -417,7 +420,7 @@ export default function Results({
   }
 
   function closeEndgame() {
-    restoreSolveFocus.current = exactEndgame.firstPlayer === "you";
+    restoreSolveFocus.current = exactEndgame.firstPlayer;
     onPreview(null);
     exactEndgame.close();
   }
@@ -465,9 +468,13 @@ export default function Results({
     menu.open = false;
     if (restoreFocus) menu.querySelector("summary")?.focus({ preventScroll: true });
   }
-  const [analyzing, setAnalyzing] = useState(false);
+  const [selectionMode, setSelectionMode] = useState<"analysis" | { endgameKey: string }>();
+  const analyzing = selectionMode === "analysis";
+  const selectingEndgames = !!endgameKey && typeof selectionMode === "object" && selectionMode.endgameKey === endgameKey;
+  const selectingCandidates = analyzing || selectingEndgames;
   const replyMetricId = useId();
   const [candidates, setCandidates] = useState<Move[]>([]);
+  const candidateIds = useMemo(() => new Set(candidates.map(({ id }) => id)), [candidates]);
   const searchId = resultSet?.searchId;
   const [expandedSearchId, setExpandedSearchId] = useState<number>();
   const { view, style, rememberedStyle, returnView } = navigation;
@@ -544,7 +551,7 @@ export default function Results({
     inspectedReply?.searchId === resultSet?.searchId ? inspectedReply : undefined;
   const histogramSelection = replyInspection?.histogramSelected ? replyInspection.move : undefined;
   const replyMove =
-    (analyzing ? null : histogramSelection ?? preview) ?? replyInspection?.move;
+    selectingCandidates ? undefined : histogramSelection ?? preview ?? replyInspection?.move;
   const replyDetail = replyMove && replies?.[replyMove.id];
   const requestedHistogram = replyMove &&
     replyAnalysis.detail?.key === `reply-histogram:${replyMove.id}`
@@ -816,7 +823,7 @@ export default function Results({
     if (cache.size > 2 * MOVE_CACHE_LIMIT) cache.delete(cache.keys().next().value!);
   }, [timingKey, page.profileTiming]);
   const timingStages: MoveTimingStage[] = [];
-  const previewUtility = premiumProfile && !analyzing && preview ? page.utilities?.[preview.id] : undefined;
+  const previewUtility = premiumProfile && !selectingCandidates && preview ? page.utilities?.[preview.id] : undefined;
   const premiumLine = previewUtility && "kind" in previewUtility && previewUtility.kind === "premium-lookahead"
     ? previewUtility.bestLine : undefined;
   const profileRanking = page.profileTiming ?? (timingKey && profileTimings.current.get(timingKey));
@@ -898,14 +905,14 @@ export default function Results({
   const formattedBingoCount = bingoCount.toLocaleString();
   const bingoLabel = `${formattedBingoCount} ${bingoCount === 1 ? "bingo" : "bingos"}`;
   useEffect(() => {
-    setAnalyzing(false);
+    setSelectionMode(undefined);
     setCandidates([]);
   }, [resultSet]);
   function toggleCandidate(move: Move) {
     setCandidates((current) =>
       current.some((candidate) => candidate.id === move.id)
         ? current.filter((candidate) => candidate.id !== move.id)
-        : current.length < ANALYSIS_LIMIT
+        : !analyzing || current.length < ANALYSIS_LIMIT
           ? [...current, move]
           : current,
     );
@@ -1059,30 +1066,29 @@ export default function Results({
   const moveHeatmap = squareFilter?.heatmap;
   const analyzeLabel = analyzing ? "Close analysis" : "Analyze";
   const title = endgame && !replyAnalysis.invalid ? "Possible moves - Endgame" : "Possible moves";
-  function toggleAnalysis() {
-    if (!analyzing)
-      setCandidates(
-        shortlistActive
-          ? filteredShortlist.slice(0, ANALYSIS_LIMIT)
-          : [preview ?? page.head[0]],
-      );
+  function changeSelectionMode(mode: typeof selectionMode) {
+    const first = preview ?? (shortlistActive ? filteredShortlist[0] : page.head[0]);
+    setCandidates(!mode ? [] : mode === "analysis" && shortlistActive
+      ? filteredShortlist.slice(0, ANALYSIS_LIMIT)
+      : first ? [first] : []);
     setLocked(null);
     setInspectedReply(undefined);
     onPreview(null);
-    setAnalyzing(!analyzing);
-    closeMoveOptions();
+    setSelectionMode(mode);
+    if (moveOptions.current?.open) closeMoveOptions();
+    else moveOptions.current?.querySelector("summary")?.focus({ preventScroll: true });
   }
   const solveEndgame = opponentPosition && (
     <button
       className={`button ${highlightEndgame ? "primary" : "secondary"} solve-endgame-action`}
       type="button"
-      aria-label="Solve endgame"
-      title={emptyRackEndgame ? emptyRackMessage : "Solve endgame"}
+      ref={opponentSolveButton}
+      title={emptyRackEndgame ? emptyRackMessage : "Solve opponent endgame"}
       disabled={emptyRackEndgame}
       onClick={() => startEndgame("opponent")}
     >
       <Swords size={16} aria-hidden="true" />
-      <span>Solve endgame</span>
+      <span>Solve opponent endgame</span>
     </button>
   );
   const bingoOddsControls = !busy && !error && resultSet && !!totalMoves &&
@@ -1400,10 +1406,21 @@ export default function Results({
                       pagePending ||
                       (!shortlistActive && page.unavailable))
                   }
-                  onClick={toggleAnalysis}
+                  onClick={() => changeSelectionMode(analyzing ? undefined : "analysis")}
                 >
                   <ChartNoAxesCombined size={15} aria-hidden="true" />
                   {analyzeLabel}
+                </button>
+              )}
+              {endgameKey && !!totalMoves && (
+                <button
+                  type="button"
+                  className="move-list-option"
+                  aria-expanded={selectingEndgames}
+                  onClick={() => changeSelectionMode(selectingEndgames ? undefined : { endgameKey })}
+                >
+                  <Swords size={16} aria-hidden="true" />
+                  Solve endgame lines
                 </button>
               )}
               {squareFilter && (
@@ -1424,7 +1441,6 @@ export default function Results({
                   )}
                 </button>
               )}
-              {solveEndgame}
               {resampleStyle}
               {bingoOddsControls}
               {bingoOddsControls && replyEnabled && <ReplySettings analysis={replyAnalysis} />}
@@ -1451,6 +1467,7 @@ export default function Results({
           </button>
         )}
       </header>
+      {showFilters && solveEndgame && <div className="opponent-endgame-action">{solveEndgame}</div>}
       {bingoOddsControls && bagSize > 0 && (rackOdds?.error || boardOddsError) && (
         <div className="bingo-odds-messages">
           {rackOdds?.error && <p role="status">{rackOdds.error}</p>}
@@ -1464,6 +1481,19 @@ export default function Results({
           candidates={candidates}
           onRemove={toggleCandidate}
           endgameSettings={replyAnalysis}
+        />
+      )}
+      {selectingEndgames && analysisGame && replyAnalysis.endgamePosition && (
+        <SelectedEndgameLines
+          key={JSON.stringify([endgameKey, searchId, workerLimit])}
+          game={analysisGame}
+          position={replyAnalysis.endgamePosition}
+          opponentRack={opponentRack}
+          candidates={candidates}
+          cachedLines={replyAnalysis.cachedEndgameLines}
+          workerLimit={workerLimit}
+          onRemove={toggleCandidate}
+          onClose={() => changeSelectionMode(undefined)}
         />
       )}
       {busy ? (
@@ -1818,7 +1848,7 @@ export default function Results({
                     profileReplyTargets.has(m.id) && !(m.id in activeProfileReplies.results)) ||
                   (!!replyAnalysis.detail?.pending &&
                     replyAnalysis.detail.key === `reply-histogram:${m.id}`);
-                const checkHistogram = !analyzing && replyEnabled && replyAnalysis.canRequestHistogram;
+                const checkHistogram = !selectingCandidates && replyEnabled && replyAnalysis.canRequestHistogram;
                 const sacrifice = topScore === null ? 0 : topScore - m.score;
                 const sacrificeLabel =
                   topScore === null
@@ -1831,9 +1861,7 @@ export default function Results({
                   : undefined;
                 const scoreRank = short?.scoreRank ?? page.scoreRanks?.[m.id] ?? headScoreRanks[m.id];
                 const scoreRankLabel = scoreRank === undefined ? "" : `Rank ${scoreRank} by points`;
-                const selected =
-                  analyzing &&
-                  candidates.some((candidate) => candidate.id === m.id);
+                const selected = selectingCandidates && candidateIds.has(m.id);
                 const histogramSelected = histogramSelection?.id === m.id;
                 const pinned = locked === m.id || histogramSelected;
                 const definitionId = definitions.descriptionId(m.id);
@@ -1848,15 +1876,15 @@ export default function Results({
                         event.preventDefault();
                         return;
                       }
-                      if (analyzing) return;
+                      if (selectingCandidates) return;
                       event.preventDefault();
                       togglePin(m);
                     }}
                     onPointerEnter={(e) => {
                       if (locked || histogramSelection || !canHoverWithMouse(e.pointerType)) return;
-                      previewCandidate(m, analyzing);
+                      previewCandidate(m, selectingCandidates);
                       if (
-                        !analyzing &&
+                        !selectingCandidates &&
                         searchId !== undefined &&
                         (reply || exactLine || (compact && replyPending))
                       )
@@ -1876,7 +1904,7 @@ export default function Results({
                     )}
                     <button
                       className={`result-row${bingo ? " bingo" : ""}${preview?.id === m.id || selected || histogramSelected ? " active" : ""}${pinned ? " pinned" : ""}`}
-                      aria-pressed={analyzing ? selected : undefined}
+                      aria-pressed={selectingCandidates ? selected : undefined}
                       aria-describedby={definitionId
                         ? [metricId, definitionId].filter(Boolean).join(" ")
                         : metricId}
@@ -1890,16 +1918,16 @@ export default function Results({
                         pointer.current = e.pointerType;
                       }}
                       onFocus={() => {
-                        if (!locked && !histogramSelection) previewCandidate(m, analyzing);
+                        if (!locked && !histogramSelection) previewCandidate(m, selectingCandidates);
                       }}
                       onKeyDown={(event) => {
-                        if (analyzing || event.key.toLowerCase() !== "p")
+                        if (selectingCandidates || event.key.toLowerCase() !== "p")
                           return;
                         event.preventDefault();
                         if (!event.repeat) togglePin(m);
                       }}
                       onClick={(e) => {
-                        if (analyzing) {
+                        if (selectingCandidates) {
                           toggleCandidate(m);
                           onPreview(m, true);
                           return;
@@ -2136,7 +2164,7 @@ export default function Results({
       <footer className="results-foot">
         {analyzing ? (
           <span>Choose up to three moves to analyze</span>
-        ) : (
+        ) : !selectingEndgames && (
           <>
             <span className="hover-hint">
               Hover to preview · right-click or P to pin/unpin · click to play

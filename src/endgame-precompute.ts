@@ -1,11 +1,30 @@
 import type { Lexicon } from "../shared/lexicon";
 import type { Move } from "../shared/model";
 import type { ReplyPosition } from "../shared/reply-analysis";
+import type { EndgameLine } from "../shared/endgame";
 import {
   createCandidateAnalyzer,
   type CandidateRequest,
   type CandidateResult,
 } from "./candidate-analysis-jobs";
+
+export type EndgamePrecomputeRequest = ReplyPosition & {
+  id: number;
+  dictionaryId: string;
+  moves: Move[];
+  workerLimit: number;
+} & (
+  | { kind: "precompute-endgames" }
+  | { kind: "solve-endgame-lines" }
+  | { kind: "continue-endgames" }
+);
+export type EndgamePrecomputeMessage = { id: number } & (
+  | { moveId: string; line: EndgameLine; elapsed: number }
+  | { moveId: string; limit: string; elapsed: number }
+  | { done: true; error?: string }
+);
+
+export const ENDGAME_SLICE_MS = 10_000;
 
 type Slot = {
   worker?: Worker;
@@ -27,13 +46,16 @@ export function createEndgamePrecompute(
     new Worker(new URL("./candidate-analysis.worker.ts", import.meta.url), {
       type: "module",
     }),
+  sharedBudget = false,
 ) {
-  const count = Math.max(1, Math.min(2, workerLimit, moves.length));
+  const count = Math.max(1, Math.min(2, workerLimit, sharedBudget ? Infinity : moves.length));
   const slots: Slot[] = Array.from({ length: count }, () => ({
     initialized: false,
     analyze: createCandidateAnalyzer(lexicon),
   }));
   const lanes = new Map(moves.map((move, index) => [move.id, index % count]));
+  const attempted = new Map<string, number>();
+  let slice = 0;
   let closed = false,
     running = false;
   async function compute(
@@ -86,20 +108,28 @@ export function createEndgamePrecompute(
     ) {
       if (closed || running)
         throw new Error("Endgame batch is unavailable or already running.");
-      if (candidates.some((move) => !lanes.has(move.id)))
-        throw new Error("Endgame candidate belongs to another position.");
+      for (const { id } of candidates) {
+        if (lanes.has(id)) continue;
+        if (!sharedBudget) throw new Error("Endgame candidate belongs to another position.");
+        lanes.set(id, lanes.size % count);
+      }
+      const deadline = sharedBudget ? performance.timeOrigin + performance.now() + timeLimitMs : undefined;
+      const revision = ++slice;
       running = true;
       try {
         await Promise.all(
           slots.map(async (slot, index) => {
-            for (const move of candidates.filter(
-              (move) => lanes.get(move.id) === index,
-            )) {
-              if (closed) return;
+            const queue = candidates.filter((move) => lanes.get(move.id) === index);
+            // Try queued moves before retrying roots that used up a prior slice.
+            if (sharedBudget)
+              queue.sort((a, b) => (attempted.get(a.id) ?? 0) - (attempted.get(b.id) ?? 0));
+            for (const move of queue) {
+              if (closed || (deadline !== undefined && performance.timeOrigin + performance.now() >= deadline)) return;
               const result = await compute(slot, {
-                job: { kind: "endgame", position, move, timeLimitMs },
+                job: { kind: "endgame", position, move, timeLimitMs, deadline },
               });
               if (closed) return;
+              attempted.set(move.id, revision);
               receive(move, result);
               // Let a single-worker parent process cancel or query messages.
               await new Promise((resolve) => setTimeout(resolve, 0));

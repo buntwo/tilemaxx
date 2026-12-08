@@ -38,7 +38,7 @@ import type { RankEndgame } from "../../src/useSolver";
 import type {
   EndgamePrecomputeMessage,
   EndgamePrecomputeRequest,
-} from "../../src/useEndgameLines";
+} from "../../src/endgame-precompute";
 const moves: Move[] = [
   {
     id: "a",
@@ -207,6 +207,7 @@ function setup(
         rackOdds={options.rackOdds}
         boardOdds={boardOdds}
         analysisGame={options.analysisGame}
+        analysisKey={options.analysisGame?.id}
         replyAnalysis={replyAnalysis}
         replyEnabled={options.replyEnabled}
         defense={options.defense}
@@ -872,6 +873,60 @@ const endgame: Game = {
   updatedAt: "",
   archived: false,
 };
+
+test("selected endgame lines can solve more than three moves and resume just the unfinished moves", async () => {
+  const selected = [...moves, { ...moves[1], id: "d", word: "ACT", score: 8 }];
+  const workers: SelectedLinesWorker[] = [];
+  class SelectedLinesWorker {
+    requests: EndgamePrecomputeRequest[] = [];
+    onmessage?: (event: { data: EndgamePrecomputeMessage }) => void;
+    terminate = vi.fn();
+    postMessage(request: EndgamePrecomputeRequest) {
+      this.requests.push(request);
+    }
+    publish(message: Omit<Extract<EndgamePrecomputeMessage, { line: unknown }>, "id"> | { done: true }) {
+      this.onmessage?.({ data: { id: this.requests.at(-1)!.id, ...message } });
+    }
+  }
+  vi.stubGlobal("Worker", class extends SelectedLinesWorker {
+    constructor() {
+      super();
+      workers.push(this);
+    }
+  });
+  const { user, onPlay, rerun } = setup(false, { analysisGame: endgame, replyEnabled: false, moves: selected });
+  await screen.findByRole("button", { name: /^CATS, 20 points,/ });
+  await chooseMoveOption(user, "Solve endgame lines");
+  const panel = within(screen.getByRole("region", { name: "Solve endgame lines" }));
+  for (const row of rows().filter((row) => row.getAttribute("aria-pressed") === "false"))
+    await user.click(row);
+  expect(rows().filter((row) => row.getAttribute("aria-pressed") === "true")).toHaveLength(4);
+  expect(onPlay).not.toHaveBeenCalled();
+  await user.click(panel.getByRole("button", { name: "Solve selected moves" }));
+  const worker = workers.find(({ requests }) => requests[0]?.kind === "solve-endgame-lines")!;
+  const [first] = worker.requests;
+  expect(first.moves.map(({ id }) => id).sort()).toEqual(["a", "b", "c", "d"]);
+  act(() => {
+    worker.publish({ moveId: moves[0].id, line: { line: [moves[0]], points: { you: 20, opponent: 0 }, spread: 20 }, elapsed: 1 });
+    worker.publish({ done: true });
+  });
+  expect(panel.getByRole("status").textContent).toBe("1 of 4 solved");
+  await user.click(panel.getByRole("button", { name: /CATS.*8H.*\+20/ }));
+  expect(panel.getByRole("table", { name: "Optimal endgame line" })).toBeTruthy();
+  await user.click(panel.getByRole("button", { name: "Run another 10 seconds" }));
+  expect(worker.requests[1].kind).toBe("continue-endgames");
+  expect(worker.requests[1].moves.map(({ id }) => id).sort()).toEqual(["b", "c", "d"]);
+  rerun();
+  expect(worker.terminate).toHaveBeenCalledTimes(1);
+  act(() => worker.publish({ done: true }));
+  expect(screen.queryByRole("region", { name: "Solve endgame lines" })).toBeNull();
+});
+
+test("the selected endgame option is hidden with tiles in the bag", async () => {
+  const { user } = setup(false, { analysisGame: { ...endgame, template: PRESETS[0] }, replyEnabled: false });
+  const menu = await openMoveOptions(user);
+  expect(menu.queryByRole("button", { name: "Solve endgame lines" })).toBeNull();
+});
 
 test("empty-bag style queries send the current score spread to the worker", async () => {
   const scoring = emptyScoring();

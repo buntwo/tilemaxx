@@ -470,3 +470,39 @@ test("closing retained endgame workers cancels pending batches without publishin
   assert.deepEqual(completed, []);
   assert.ok(workers.every((w) => w.stopped));
 });
+
+test("selected lines share a slice deadline and give queued moves a turn before retries", async (t) => {
+  const { createEndgamePrecompute, ENDGAME_SLICE_MS } = await import("../src/endgame-precompute");
+  const moves = choices.slice(0, 4);
+  assert.equal(moves.length, 4);
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  const workers: TestWorker[] = [];
+  const pool = createEndgamePrecompute(lexicon, { ...position, bagSize: 0 }, moves, 2, () => {
+    const worker = new TestWorker();
+    workers.push(worker);
+    return worker as unknown as Worker;
+  }, true);
+  t.after(() => pool.close());
+  const dispatched = () => workers.map((worker) => worker.requests.map(({ job }) => {
+    assert.equal(job.kind, "endgame");
+    return [job.move.id, job.deadline! - performance.timeOrigin];
+  }));
+  const timeLimit = { kind: "limit", message: "Time limit reached.", elapsed: ENDGAME_SLICE_MS } as const;
+  const first = pool.run(moves, ENDGAME_SLICE_MS, () => {});
+  assert.deepEqual(dispatched(), [[[moves[0].id, 10_000]], [[moves[1].id, 10_000]]]);
+  now = 10_000;
+  workers.forEach((worker) => worker.onmessage?.({ data: timeLimit }));
+  await first;
+  assert.deepEqual(workers.map(({ requests }) => requests.length), [1, 1]);
+
+  const next = pool.run(moves, ENDGAME_SLICE_MS, () => {});
+  assert.deepEqual(dispatched().map((jobs) => jobs.at(-1)), [[moves[2].id, 20_000], [moves[3].id, 20_000]]);
+  now = 20_000;
+  workers.forEach((worker) => worker.onmessage?.({ data: timeLimit }));
+  await next;
+  const retry = pool.run(moves, ENDGAME_SLICE_MS, () => {});
+  assert.deepEqual(dispatched().map((jobs) => jobs.at(-1)), [[moves[0].id, 30_000], [moves[1].id, 30_000]]);
+  pool.close();
+  await retry;
+});
