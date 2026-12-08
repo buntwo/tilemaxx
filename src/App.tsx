@@ -456,7 +456,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     solver.moveCoverage,
   );
   const canReplayGame = gameReplay.available && !boardLocked && !activeFlight;
-  const [liveOwnPlay, setLiveOwnPlay] = useState<{ gameId: string; board: string }>();
+  const [liveOwnPlay, setLiveOwnPlay] = useState<{ gameId: string; board: string; startedOnTurn?: number }>();
   const [trialOwnPlay, setTrialOwnPlay] = useState<typeof liveOwnPlay>();
   const liveDraft = useRef<DraftHistory>(undefined);
   const trialDraft = useRef<DraftHistory>(undefined);
@@ -465,8 +465,11 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const draft = historical ? trialDraft : liveDraft;
   const canEnterOwnPlay = !!game && workspace === "games" &&
     !game.archived && !gameOver && !boardLocked && !activeFlight;
+  const turnCount = game?.trackedMoves?.length ?? 0;
   const enteringOwnPlay = canEnterOwnPlay && ownPlay?.gameId === game.id &&
-    ownPlay.board === game.board.join(".");
+    ownPlay.board === game.board.join(".") &&
+    (ownPlay.startedOnTurn === undefined || ownPlay.startedOnTurn === turnCount);
+  const explicitOwnPlay = enteringOwnPlay && ownPlay.startedOnTurn === undefined;
   useEffect(() => {
     if (!enteringOwnPlay) setOwnPlay(undefined);
   }, [enteringOwnPlay, setOwnPlay]);
@@ -549,6 +552,9 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     fitBoard,
   );
   const opponentToMove = boardTurns.player === "opponent";
+  // A partially typed opponent move may already look scoreable to the turn controls.
+  const canStartOwnPlayOnBoard = canEnterOwnPlay && !historical && !enteringOwnPlay &&
+    (game.solo || (boardTurns.knownPlayer === "you" && !game.scoring?.pendingBase));
   const [blockedPlay, setBlockedPlay] = useState(false);
   const warnings = blockedPlay && opponentToMove
     ? ["It’s your opponent’s turn. Record their move, pass, or exchange before playing.", ...solverWarnings]
@@ -1609,7 +1615,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                 {!narrowLayout && boardWarnings}
                 <BoardEntry
                   ref={boardEntry}
-                  key={`${game.id}:${enteringOwnPlay ? "own-play" : "board"}`}
+                  key={`${game.id}:${explicitOwnPlay ? "own-play" : "board"}`}
                   game={game}
                   skipPlayedTiles={preferences.skipPlayedTiles}
                   showBoardLetterButtons={preferences.showBoardLetterButtons}
@@ -1656,6 +1662,11 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   opponentTurn={!historical && !game.archived && !gameOver && !game.solo &&
                     tracksScores(game) && boardTurns.player === "opponent" && !game.scoring?.pendingBase}
                   storedDraft={draft}
+                  onStartOwnPlay={canStartOwnPlayOnBoard ? () => {
+                    draft.current = undefined;
+                    setOwnPlay({ gameId: game.id, board: game.board.join("."), startedOnTurn: turnCount });
+                  } : undefined}
+                  focusOwnPlayStart={explicitOwnPlay}
                   ownPlay={enteringOwnPlay ? {
                     onPlay: (move) => play(move, { useRackMarks: false }),
                     onRecordAnyway: (correction) => play(correction.move, { correction }),

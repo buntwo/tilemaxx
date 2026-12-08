@@ -338,7 +338,7 @@ export function useAutoEntry(
   }
 
   function type(text: string, pendingBlank: boolean) {
-    if (!active) return pendingBlank;
+    if (!active) return { pendingBlank, letters: [] };
     const letters = active.letters.slice();
     for (const char of text.normalize("NFC")) {
       if (char === " ") {
@@ -354,7 +354,7 @@ export function useAutoEntry(
     }
     setAttempted(false);
     setDraft({ ...active, base: board, letters, previousPreview: preview });
-    return pendingBlank;
+    return { pendingBlank, letters };
   }
 
   function erase() {

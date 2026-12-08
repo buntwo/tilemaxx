@@ -28,7 +28,8 @@ export function useBoardTurnActions(
   const countId = useId();
   const groupId = useId();
   const inferred = useMemo(() => game && boardActionPlayer(game), [game]);
-  const player = inferred ?? (opening?.gameId === game?.id ? opening?.player : undefined) ?? "you";
+  const knownPlayer = inferred ?? (opening?.gameId === game?.id ? opening?.player : undefined);
+  const player = knownPlayer ?? "you";
   const key = game && showControls ? JSON.stringify([
     game.id, game.board, game.rack, game.past.at(-1)?.at, game.past.length, player,
   ]) : undefined;
@@ -78,7 +79,7 @@ export function useBoardTurnActions(
 
   if (!game) return {};
   const label = player === "you" ? "Your turn" : "Opponent’s turn";
-  if (!key) return { player, label };
+  if (!key) return { player, knownPlayer, label };
 
   const startExchange = (slots: number[]) => {
     onStart();
@@ -201,7 +202,7 @@ export function useBoardTurnActions(
   } : undefined;
 
   return {
-    player, label, controls, details, rackExchange,
+    player, knownPlayer, label, controls, details, rackExchange,
     reviewRackExchange: player === "you" ? startExchange : undefined,
     dismiss: () => {
       setDraft(undefined);

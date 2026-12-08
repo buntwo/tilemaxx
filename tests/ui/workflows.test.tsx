@@ -4006,16 +4006,15 @@ test("archiving drops undo history, keeps replay and endgame racks, and allows l
   expect(remote.games[0].board).toEqual(saved.board);
 });
 
-test("entering your play infers a blank and records the move without searching", async () => {
+test("typing Across on your turn drafts and records a blank without searching", async () => {
   remote.games[0] = {
-    ...game(), rack: "CA?E", excludedRackSlots: [0], requiredRackSlots: [3], revision: 1,
+    ...game(), firstPlayer: "you", rack: "CA?E", excludedRackSlots: [0], requiredRackSlots: [3], revision: 1,
   };
   const user = await start(1200);
   await waitFor(() => expect(current().rack).toBe("CA?E"));
 
-  await user.click(screen.getByText("Rack tools", { selector: "summary" }));
-  await user.click(cell("Enter your play"));
   await user.click(cell("H8: DW, start"));
+  expect(screen.queryByRole("group", { name: "Enter your play" })).toBeNull();
   await chooseManualEntry(user);
   await user.keyboard("CAT");
   expect(cell("J8: T blank, draft tile")).toBeTruthy();
@@ -4023,6 +4022,7 @@ test("entering your play infers a blank and records the move without searching",
   expect(current().board.every((tile) => !tile)).toBe(true);
   expect(current().rack).toBe("CA?E");
   expect(current().past).toHaveLength(0);
+  expect(document.querySelector(".own-play-rack-confirmation")).toBeNull();
 
   await user.keyboard("{Enter}");
   expect(current().board.slice(112, 115).join("")).toBe("CAt");
@@ -4030,6 +4030,8 @@ test("entering your play infers a blank and records the move without searching",
   expect(current().scoring?.you.points).toBe(8);
   expect(current().trackedMoves).toMatchObject([{ player: "you", word: "CAT", score: 8 }]);
   expect(cell("Find moves")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Rack letters" }));
+  expect(cell("Rack tile 2: empty").getAttribute("aria-pressed")).toBe("true");
   await user.click(cell("Undo"));
   expect(current().rack).toBe("CA?E");
   expect(current().excludedRackSlots).toEqual([0]);
@@ -4044,8 +4046,6 @@ test.each([false, true])("Auto records your play with a rack blank (solo=%s)", a
   remote.games[0] = { ...game(), rack: "CA?E", solo: solo || undefined, firstPlayer: solo ? undefined : "you", revision: 1 };
   opponentEntryWorker();
   const user = await start(solo ? 390 : 1200);
-  await user.click(solo ? screen.getByTitle("Rack tools") : screen.getByText("Rack tools", { selector: "summary" }));
-  await user.click(cell("Enter your play"));
   const anchor = cell("H8: DW, start");
   await user.click(anchor);
   expect(anchor.dataset.entryIndicator).toBe("both");
@@ -4076,8 +4076,6 @@ test("Auto keeps your preview available while correcting a missing rack tile", a
   remote.games[0] = { ...game(), rack: "CAE", firstPlayer: "you", revision: 1 };
   opponentEntryWorker();
   const user = await start();
-  await user.click(screen.getByText("Rack tools", { selector: "summary" }));
-  await user.click(cell("Enter your play"));
   const anchor = cell("H8: DW, start");
   await user.click(anchor);
   expect(anchor.dataset.entryIndicator).toBe("both");
@@ -4151,7 +4149,7 @@ test("your play warns on a missing tile and stays drafted through a rack correct
   const user = await start(390);
   await waitFor(() => expect(current().board[112]).toBe("A"));
   const strip = () => document.querySelector(".direct-entry-status")!.textContent;
-  const ownPlay = () => within(document.querySelector<HTMLElement>(".own-play-actions")!);
+  const ownPlay = () => within(screen.getByRole("group", { name: "Enter your play" }));
   const play = () => ownPlay().getByRole<HTMLButtonElement>("button", { name: "Play" });
 
   await user.click(screen.getByText("Rack tools").closest("summary")!);
@@ -4162,16 +4160,19 @@ test("your play warns on a missing tile and stays drafted through a rack correct
   await user.keyboard("CTS");
   expect(strip()).toBe("8K · Missing S");
   expect(cell("J8: S, missing S from rack").dataset.missingRack).toBe("true");
-  expect(play().disabled).toBe(true);
+  expect(screen.queryByRole("form", { name: "Tiles left before drawing" })).toBeNull();
   await user.keyboard("{Enter}");
-  expect(document.activeElement).toBe(entry());
+  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Tiles left before drawing" }));
   expect(current().board).toEqual(board);
 
+  await user.keyboard("{Escape}");
+  expect(document.activeElement).toBe(entry());
   await user.click(cell("Undo"));
   expect(strip()).not.toContain("Missing S");
   await user.click(cell("Redo"));
   expect(strip()).toContain("Missing S");
-  await user.click(ownPlay().getByRole("button", { name: "Fix rack" }));
+  await user.click(play());
+  await user.click(cell("Fix rack"));
   expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Rack letters" }));
   await user.keyboard("S");
   expect(strip()).not.toContain("Missing S");
@@ -4189,45 +4190,44 @@ test("your play warns on a missing tile and stays drafted through a rack correct
     { player: "opponent", word: "CAT", score: 10 },
     { player: "you", word: "CATS", score: 6 },
   ]);
-  expect(document.querySelector(".own-play-actions")).toBeNull();
+  expect(screen.queryByRole("group", { name: "Enter your play" })).toBeNull();
 });
 
-test("record anyway confirms the actual rack leave inline before saving a play", async () => {
+test("Enter focuses the inline rack leave and a second Enter records your corrected play", async () => {
+  remote.games[0] = { ...game(), firstPlayer: "you", rack: "CARES", revision: 1 };
   const user = await start(390);
-  await typeRack(user, "CAER");
-  await user.click(screen.getByText("Rack tools").closest("summary")!);
-  await user.click(cell("Enter your play"));
   await user.click(cell("H8: DW, start"));
   await chooseManualEntry(user);
   await user.keyboard("CAT");
-  const record = cell("Record anyway");
-  expect(record.getAttribute("aria-expanded")).toBe("false");
   expect(cell("J8: T, missing T from rack")).toBeTruthy();
 
-  await user.click(record);
-  const confirmation = () => within(screen.getByRole("form", { name: "Rack after play" }));
-  const leave = () => confirmation().getByRole<HTMLInputElement>("textbox", { name: "Rack after play" });
-  expect(leave().value).toBe("ER");
+  const label = "Tiles left before drawing";
+  expect(screen.queryByRole("form", { name: label })).toBeNull();
+  await user.keyboard("{Enter}");
+  const confirmation = () => within(screen.getByRole("form", { name: label }));
+  const leave = () => confirmation().getByRole<HTMLInputElement>("textbox", { name: label });
+  expect(leave().value).toBe("RES");
   expect(document.activeElement).toBe(leave());
-  expect(record.getAttribute("aria-expanded")).toBe("true");
   expect(document.querySelector(".direct-entry-status")?.textContent).toContain("Missing T");
   expect(current().board.every((tile) => !tile)).toBe(true);
-  expect(current().rack).toBe("CAER");
+  expect(current().rack).toBe("CARES");
 
+  fireEvent.keyDown(leave(), { key: "Enter", repeat: true });
+  expect(current().trackedMoves ?? []).toHaveLength(0);
   await user.click(confirmation().getByRole("button", { name: "Back" }));
-  expect(screen.queryByRole("form", { name: "Rack after play" })).toBeNull();
-  expect(document.activeElement).toBe(record);
+  expect(screen.queryByRole("form", { name: label })).toBeNull();
+  expect(document.activeElement).toBe(entry());
   expect(cell("J8: T, missing T from rack")).toBeTruthy();
-  await user.click(record);
+  await user.keyboard("{Enter}");
   await user.clear(leave());
   await user.type(leave(), "ABCDE");
-  const confirm = confirmation().getByRole<HTMLButtonElement>("button", { name: "Confirm play" });
+  const confirm = confirmation().getByRole<HTMLButtonElement>("button", { name: "Play anyway" });
   expect(confirm.disabled).toBe(true);
   expect(confirmation().getByText("Enter at most 4 tiles.")).toBeTruthy();
   await user.clear(leave());
   await user.type(leave(), "Q?");
   expect(confirm.disabled).toBe(false);
-  await user.click(confirm);
+  await user.keyboard("{Enter}");
 
   expect(current().board.slice(112, 115).join("")).toBe("CAT");
   expect(current().rack).toBe("Q?");
@@ -4235,10 +4235,12 @@ test("record anyway confirms the actual rack leave inline before saving a play",
   expect(current().trackedMoves?.[0]).toMatchObject({
     player: "you", word: "CAT", score: 10, review: { rack: "CATQ?" },
   });
-  expect(screen.queryByRole("form", { name: "Rack after play" })).toBeNull();
+  expect(screen.queryByRole("form", { name: label })).toBeNull();
   expect(cell("Find moves")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Rack letters" }));
+  expect(cell("Rack tile 3: empty").getAttribute("aria-pressed")).toBe("true");
   await user.click(cell("Undo"));
-  expect(current().rack).toBe("CAER");
+  expect(current().rack).toBe("CARES");
   expect(current().board.every((tile) => !tile)).toBe(true);
   await user.click(cell("Redo"));
   expect(current().rack).toBe("Q?");
@@ -4261,8 +4263,8 @@ test("record anyway with an empty leave can finish the game based on the correct
   await user.click(cell("H8: DW, start"));
   await chooseManualEntry(user);
   await user.keyboard("CAT");
-  await user.click(cell("Record anyway"));
-  const leave = screen.getByRole("textbox", { name: "Rack after play" });
+  await user.keyboard("{Enter}");
+  const leave = screen.getByRole("textbox", { name: "Tiles left before drawing" });
   expect(leave).toHaveProperty("value", "");
   await user.keyboard("{Enter}");
   expect(current().rack).toBe("");
@@ -4279,7 +4281,7 @@ test("cancelling your play discards the draft and returns to opponent board entr
   await user.keyboard("CAT{Escape}");
   expect(current().board.every((tile) => !tile)).toBe(true);
   expect(current().rack).toBe("CAT");
-  expect(document.querySelector(".own-play-actions")).toBeNull();
+  expect(screen.queryByRole("group", { name: "Enter your play" })).toBeNull();
 
   await user.click(cell("H8: DW, start"));
   await chooseManualEntry(user);
@@ -8655,6 +8657,7 @@ test.each([
   ];
   fixture.scoring = {
     ...emptyScoring(),
+    incomplete: true,
     opponent: { points: 10, moves: 1, best: 10, bingos: 0 },
   };
   const user = await start(width);

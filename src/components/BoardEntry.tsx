@@ -14,7 +14,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { BookOpenText, Grid2X2, Trash2, X } from "lucide-react";
+import { BookOpenText, Grid2X2, Play, Trash2, X } from "lucide-react";
 import Board from "./Board";
 import MoveHeatmapOutline from "./MoveHeatmapOutline";
 import type { BoardZoom } from "./useBoardZoom";
@@ -78,6 +78,7 @@ type OwnPlayInput = {
   tiles: ReadonlySet<number>;
   missing: ReadonlyMap<number, string>;
   cancel: () => void;
+  status?: ReactNode;
 };
 
 export default function BoardEntry({
@@ -99,6 +100,8 @@ export default function BoardEntry({
   onSelect,
   onSolve,
   opponentTurn,
+  onStartOwnPlay,
+  focusOwnPlayStart,
   ownPlay,
   storedDraft,
   moveFilter,
@@ -127,6 +130,8 @@ export default function BoardEntry({
   onSelect: () => void;
   onSolve?: () => boolean;
   opponentTurn?: boolean;
+  onStartOwnPlay?: () => void;
+  focusOwnPlayStart?: boolean;
   ownPlay?: {
     onPlay: (move: Move) => void;
     onRecordAnyway: (correction: OwnPlayRackCorrection) => void;
@@ -144,8 +149,8 @@ export default function BoardEntry({
 }) {
   const history = useRef(new BoardEditHistory());
   const input = useRef<BoardInputHandle>(null);
-  const recordAnyway = useRef<HTMLButtonElement>(null);
-  const rackConfirmationId = useId();
+  const rackLeaveInput = useRef<HTMLInputElement>(null);
+  const wasEnteringOwnPlay = useRef(false);
   const [confirmingRack, setConfirmingRack] = useState(false);
   const [draftHistory, setDraftHistory] = useState<DraftHistory>(() => storedDraft?.current ?? ({
     current: { board: game.board, direction: "across" },
@@ -182,9 +187,7 @@ export default function BoardEntry({
   }, [autoEntry.marks, draft, typingAuto]);
   const placement = draft?.placement;
   const missing = !!draft?.missing.size;
-  const move = missing ? undefined : placement;
   const checkingRack = missing && confirmingRack && !!placement;
-  const displayMove = checkingRack ? placement : move;
   const enteringOwnPlay = !!ownPlay;
 
   useLayoutEffect(() => {
@@ -193,8 +196,15 @@ export default function BoardEntry({
   useEffect(() => setConfirmingRack(false), [autoEntry.active, draftHistory.current, game.rack]);
 
   useLayoutEffect(() => {
-    if (enteringOwnPlay) input.current?.focusStartSquare();
-  }, [enteringOwnPlay]);
+    if (focusOwnPlayStart) input.current?.focusStartSquare();
+  }, [focusOwnPlayStart]);
+  useLayoutEffect(() => {
+    if (wasEnteringOwnPlay.current && !enteringOwnPlay) {
+      autoEntry.clear();
+      input.current?.finishEntry();
+    }
+    wasEnteringOwnPlay.current = enteringOwnPlay;
+  }, [enteringOwnPlay, autoEntry.clear]);
   useImperativeHandle(ref, () => ({
     toggleCoordinateOverlay: () => input.current?.toggleCoordinateOverlay() ?? false,
     changeDraftHistory,
@@ -224,7 +234,11 @@ export default function BoardEntry({
   function submitEntry(direct = false) {
     if (ownPlay) {
       if (typingAuto && !autoEntry.target) takeAutoEntry("submit");
-      else if (move) ownPlay.onPlay(move);
+      else if (placement) {
+        if (checkingRack) rackLeaveInput.current?.focus({ preventScroll: true });
+        else if (missing) setConfirmingRack(true);
+        else ownPlay.onPlay(placement);
+      }
       return false;
     }
     const target = autoEntry.target;
@@ -266,7 +280,7 @@ export default function BoardEntry({
 
   function closeRackConfirmation() {
     setConfirmingRack(false);
-    recordAnyway.current?.focus({ preventScroll: true });
+    input.current?.focusEntry();
   }
 
   return (
@@ -305,25 +319,46 @@ export default function BoardEntry({
             onRedo={() => changeDraftHistory("redo")}
           />
         ) : historyControls}
-        turnActions={turnActions}
+        turnActions={ownPlay ? (
+          <div className="own-play-buttons" role="group" aria-label="Enter your play">
+            <button type="button" className="text-button" onClick={ownPlay.onCancel}
+              aria-label="Cancel play" title="Cancel play">
+              <X size={14} aria-hidden="true" />
+            </button>
+            <button type="button" className="button primary"
+              aria-label="Play" title="Play" disabled={!placement} onClick={() => submitEntry()}>
+              <Play size={14} aria-hidden="true" />
+            </button>
+          </div>
+        ) : turnActions}
         turnHint={turnHint}
         statusAction={ownPlay ? undefined : statusAction}
         overlay={overlay}
         zoom={zoom}
         onBreak={() => history.current.reset()}
+        onStartOwnPlay={onStartOwnPlay && (() => {
+          setDraftHistory({ current: { board, direction: "across" }, past: [], future: [] });
+          onStartOwnPlay();
+        })}
         ownPlay={manualDraft && ownPlay ? {
           base: game.board,
           board: manualDraft.board,
           tiles: new Set(manualDraft.tiles.map(({ index }) => index)),
           missing: (typingAuto ? draft?.missing : manualDraft.missing) ?? manualDraft.missing,
           cancel: ownPlay.onCancel,
+          status: placement && !missing
+            ? <><strong><MoveWord move={placement} rules={game.template} /></strong> · {placement.score} pts</>
+            : manualDraft.tiles.length && !placement && !typingAuto ? "Place one connected word" : undefined,
         } : undefined}
         onChange={(board, kind, direction) => {
           if (displayBoard) return;
-          if (ownPlay) {
+          const startsPlay = kind === "enter" && onStartOwnPlay &&
+            game.board.every((tile, index) => !tile || tile === board[index]);
+          if (ownPlay || startsPlay) {
+            if (!ownPlay) onStartOwnPlay?.();
             setDraftHistory(({ current, past }) => ({
               current: { board, direction },
-              past: [...past, current].slice(-100),
+              past: ownPlay ? [...past, current].slice(-100) : [{ board: game.board, direction }],
               future: [],
             }));
           } else {
@@ -332,45 +367,16 @@ export default function BoardEntry({
           }
         }}
       />
-      {ownPlay && (
-        <div className="own-play-actions" role="group" aria-label="Enter your play">
-          <span aria-live="polite">
-            {displayMove
-              ? <><strong><MoveWord move={displayMove} rules={game.template} /></strong> · {displayMove.score} pts</>
-              : draft?.tiles.length && !placement
-                ? "Place one connected word"
-                : "Your play"}
-          </span>
-          <div className="own-play-buttons">
-            {missing && (
-              <button type="button" className="text-button" onClick={() => {
-                setConfirmingRack(false);
-                ownPlay.onFixRack();
-              }}>Fix rack</button>
-            )}
-            {missing && placement && (
-              <button
-                ref={recordAnyway}
-                type="button"
-                className="text-button"
-                aria-expanded={checkingRack}
-                aria-controls={checkingRack ? rackConfirmationId : undefined}
-                onClick={() => setConfirmingRack(!checkingRack)}
-              >
-                Record anyway
-              </button>
-            )}
-            <button type="button" className="text-button" onClick={ownPlay.onCancel}>Cancel</button>
-            <button className="button primary" type="button" disabled={!move} onClick={() => submitEntry()}>Play</button>
-          </div>
-        </div>
-      )}
       {ownPlay && checkingRack && (
         <OwnPlayRackConfirmation
-          id={rackConfirmationId}
+          inputRef={rackLeaveInput}
           game={game}
           placement={placement}
           onBack={closeRackConfirmation}
+          onFixRack={() => {
+            setConfirmingRack(false);
+            ownPlay.onFixRack();
+          }}
           onConfirm={ownPlay.onRecordAnyway}
         />
       )}
@@ -396,6 +402,7 @@ export function BoardInput({
   autoEntry,
   entryTiles,
   opponentTurn,
+  onStartOwnPlay,
   onSubmitEntry,
   onBreak,
   onCursorChange,
@@ -436,6 +443,7 @@ export function BoardInput({
   autoEntry?: ReturnType<typeof useAutoEntry>;
   entryTiles?: ReadonlyMap<number, AutoEntryTile>;
   opponentTurn?: boolean;
+  onStartOwnPlay?: () => void;
   onSubmitEntry?: (direct?: boolean) => boolean;
   onBreak?: () => void;
   onCursorChange?: (index: number | null) => void;
@@ -600,11 +608,9 @@ export function BoardInput({
           ? autoStatus()
         : missing
           ? <>{cursor && `${cursor} · `}<span className="board-rack-warning">Missing {missing}</span></>
-          : cursor
+          : ownPlay?.status ?? (cursor
             ? `${cursor} · ${instruction}`
-            : ownPlay
-              ? `${phoneLayout ? "Tap" : "Click"} a square to enter your play`
-              : "Tap a square and type");
+            : "Tap a square and type"));
   const help = <BoardEntryHelp id={helpId} hidden={hideHelp} />;
 
   useImperativeHandle(ref, () => ({
@@ -648,6 +654,7 @@ export function BoardInput({
     if (autoEntry?.unavailable)
       return `${start} · Word list unavailable · ${draft.choice ? label : "Choose direction"}`;
     if (missing) return <>{start} · {mode} · <span className="board-rack-warning">Missing {missing}</span></>;
+    if (ownPlay?.status) return <>{start} · {mode} · {ownPlay.status}</>;
     if (autoEntry?.single && !label) return `${start} · Single tile`;
     if (label) return `${start} · ${mode}`;
     return `${start} · ${phoneLayout ? "Tap a preview tile" : "Tap a tile or press → / ↓"}`;
@@ -849,7 +856,15 @@ export function BoardInput({
   function enter(text: string, assignBlank = pendingBlank) {
     if (selected === null) return;
     if (autoEntry && autoDraft?.mode === "auto") {
-      setPendingBlank(autoEntry.type(text, assignBlank));
+      const { letters, pendingBlank } = autoEntry.type(text, assignBlank);
+      const anchor = board[autoDraft.anchor];
+      const first = letters[0];
+      // An intentional edit to the starting tile stays a board correction.
+      const correctsAnchor = !skipPlayedTiles && anchor && first && first !== "." &&
+        (first.toUpperCase() !== anchor.toUpperCase() || (first !== anchor && first === first.toLowerCase()));
+      if (onStartOwnPlay && !correctsAnchor && letters.some((letter) => letter !== "."))
+        onStartOwnPlay();
+      setPendingBlank(pendingBlank);
       return;
     }
     let i = selected,
@@ -859,13 +874,14 @@ export function BoardInput({
     const dr = direction === "down" ? 1 : 0;
     const dc = direction === "across" ? 1 : 0;
     let advanced = false;
+    const base = ownPlay?.base;
     for (const char of text.normalize("NFC")) {
       if (char === " ") {
         if (!end) blank = !blank;
         continue;
       }
       if (end) continue;
-      const existing = ownPlay?.base[i];
+      const existing = base?.[i];
       if (char !== ".") {
         const letter = tileInputLetter(char, template.rules);
         if (!letter || letter === "?") continue;
@@ -881,7 +897,7 @@ export function BoardInput({
       const adjacent = neighbor(i, dr, dc);
       let next = adjacent;
       if (skipPlayedTiles) {
-        const played = ownPlay?.base ?? nextBoard;
+        const played = base ?? nextBoard;
         while (next !== null && played[next]) next = neighbor(next, dr, dc);
       }
       if (next === null) end = true;
@@ -1118,13 +1134,11 @@ export function BoardInput({
               }
               break;
             case "Escape":
-              if (autoDraft?.mode === "auto") {
-                if (e.repeat) break;
-                if (autoDraft.letters.length) {
-                  setEntryMode("auto");
-                  setPendingBlank(false);
-                  break;
-                }
+              if (e.repeat) break;
+              if (autoDraft?.mode === "auto" && autoDraft.letters.length) {
+                setEntryMode("auto");
+                setPendingBlank(false);
+                break;
               } else if (ownPlay) {
                 ownPlay.cancel();
                 break;
@@ -1158,6 +1172,7 @@ export function BoardInput({
       {renderMoveReviewStrip ? renderMoveReviewStrip({ defineButton, defineHint, premiumsButton }) : <div
         className={`direct-entry-tools${historyControls ? " with-board-history" : ""}`}
         data-auto-entry={showingAutoEntry || undefined}
+        data-own-play={!!ownPlay || undefined}
       >
         {statusAction}
         <div className="direct-entry-status" role="status" data-missing-rack={!!missing || undefined}>
