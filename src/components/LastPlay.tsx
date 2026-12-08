@@ -26,8 +26,12 @@ function TileCountWarning() {
 }
 
 function BagStatus({ bagSize, bagConfirmed, unseenPool }: LastPlayBag) {
-  if (!unseenPool) return null;
-  if (unseenPool.excess.length) return <TileCountWarning />;
+  if (unseenPool?.excess.length) return <TileCountWarning />;
+  if (!unseenPool) return (
+    <span className="last-play-bag" title="Bag count estimated from the recorded tiles.">
+      {bagSize === 0 ? "Bag empty" : `Bag: ${bagSize}`}
+    </span>
+  );
   const estimatedCount = !bagConfirmed && unseenPool.total > 0;
   const includesOpponentRack = bagSize < unseenPool.total;
   const title = [
@@ -87,9 +91,9 @@ export default function LastPlay({
     [game, recordedPlay],
   );
   if (!play) {
-    if (bag?.unseenPool?.excess.length) return (
+    if (bag) return (
       <div className="last-play-lane">
-        <div className="last-play-row"><TileCountWarning /></div>
+        <div className="last-play-row"><BagStatus {...bag} /></div>
       </div>
     );
     return reserveSpace ? <div className="last-play-row" aria-hidden="true" /> : null;

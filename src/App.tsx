@@ -369,11 +369,11 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const trial = gameReplay.trial;
   const boardUnavailable = historical && !replay?.frame.board;
   const replayRackFrame = historical && (!trial || boardUnavailable) ? replay?.frame : undefined;
-  const replayPool = replayRackFrame?.unseenBefore;
-  const replayBag = replayRackFrame?.bag && {
-    bagSize: replayRackFrame.bag.count,
-    bagConfirmed: !replayRackFrame.bag.estimated,
-    unseenPool: !replayRackFrame.unseenRackUnknown || replayPool?.excess.length ? replayPool : undefined,
+  const remaining = replayRackFrame?.remaining;
+  const replayBag = remaining && {
+    bagSize: remaining.count,
+    bagConfirmed: !remaining.estimated,
+    unseenPool: remaining.pool,
   };
   const recordedPreview = replay?.showRecorded ? replay.frame.position : undefined;
   const alternativePreview = replay?.alternativePreview;
@@ -1609,7 +1609,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
               >
                 <LastPlay
                   game={activeFlight?.before ?? game}
-                  bag={activeFlight?.bag ?? replayBag ?? replyAnalysis}
+                  bag={activeFlight?.bag ?? (replayRackFrame ? replayBag : replyAnalysis)}
                   recordedPlay={historical && !(activeFlight?.before ?? trial)?.past.some(({ player }) => player)
                     ? replay?.lastPlay ?? null : undefined}
                   reserveSpace={narrowLayout}

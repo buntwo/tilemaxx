@@ -3334,16 +3334,17 @@ test("replay uses compact labels for recorded exchanges", async () => {
   const slider = replay.getByRole("slider", { name: "Replay moves" });
   const topStrip = () => screen.getByRole("region", { name: "Game board" }).querySelector(".last-play-lane");
   expect(strip.getByText("Exch")).toBeTruthy();
-  expect(topStrip()?.querySelector(".last-play-word")?.textContent).toBe("Pass");
+  expect(topStrip()?.querySelector(".last-play-word")?.textContent).toBe("Exch");
   fireEvent.change(slider, { target: { value: "1" } });
   expect(strip.getByText("Exch CAT")).toBeTruthy();
-  expect(topStrip()).toBeNull();
+  expect(topStrip()?.querySelector(".last-play-word")?.textContent).toBe("Exch CAT");
+  expect(topStrip()?.querySelector(".last-play-bag")?.textContent).toBe("Bag: 86");
   expect(slider.getAttribute("aria-valuetext")).toContain("Exchange CAT");
   fireEvent.change(slider, { target: { value: "2" } });
   expect(strip.getByText("Exch 4")).toBeTruthy();
-  expect(topStrip()?.querySelector(".last-play-word")?.textContent).toBe("Exch CAT");
-  fireEvent.change(slider, { target: { value: "3" } });
   expect(topStrip()?.querySelector(".last-play-word")?.textContent).toBe("Exch 4");
+  fireEvent.change(slider, { target: { value: "3" } });
+  expect(topStrip()?.querySelector(".last-play-word")?.textContent).toBe("Pass");
 });
 
 test("the replay strip reserves the Why slot through passes and exchanges", async () => {
@@ -3651,8 +3652,8 @@ test("live replay opens at the latest recorded move and keeps an in-progress pla
   expect(strip.getByText("AR(T)")).toBeTruthy();
   expect(strip.getByText("4 pts")).toBeTruthy();
   const topStrip = () => screen.getByRole("region", { name: "Game board" }).querySelector(".last-play-lane");
-  const latestPlay = within(topStrip() as HTMLElement).getByRole("button", { name: "You CAT 10 pts 8G" });
-  expect(topStrip()?.querySelector(".last-play-bag")?.textContent).toBe("Bag: 83 · 40% V · 2 B");
+  const latestPlay = within(topStrip() as HTMLElement).getByRole("button", { name: "Opponent ART 4 pts I6" });
+  expect(topStrip()?.querySelector(".last-play-bag")?.textContent).toBe("Bag: 81 · 40% V · 2 B");
   await user.click(latestPlay);
   expect(within(topStrip() as HTMLElement).getByRole("table", { name: "Last play point breakdown" })).toBeTruthy();
   const replayScore = screen.getByRole("group", { name: "Replay score" });
@@ -3672,7 +3673,8 @@ test("live replay opens at the latest recorded move and keeps an in-progress pla
   act(() => slider.focus());
   await user.keyboard("{ArrowLeft}");
   expect(slider).toHaveProperty("value", "1");
-  expect(topStrip()).toBeNull();
+  expect(within(topStrip() as HTMLElement).getByRole("button", { name: "You CAT 10 pts 8G" })).toBeTruthy();
+  expect(topStrip()?.querySelector(".last-play-bag")?.textContent).toBe("Bag: 83 · 40% V · 2 B");
   expect(document.activeElement).not.toBe(slider);
   expect(cell("I6: empty")).toHaveProperty("disabled", false);
   expect(screen.getByRole("group", { name: "Replay score" }).textContent).toContain("10–0");
@@ -3717,6 +3719,8 @@ test("live replay opens at the latest recorded move and keeps an in-progress pla
   expect(within(chart).queryByText("Yet to play")).toBeNull();
   fireEvent.change(slider, { target: { value: "0" } });
   expect(screen.getByText("Start of game")).toBeTruthy();
+  expect(topStrip()?.querySelector(".last-play-word")).toBeNull();
+  expect(topStrip()?.querySelector(".last-play-bag")?.textContent).toBe("Bag: 86 · 42% V · 2 B");
   expect(screen.getByRole("group", { name: "Your rack tiles" }).querySelector(".move-preview")).toBeNull();
   expect(screen.queryByRole("group", { name: "Tiles drawn" })).toBeNull();
   expect(controls.getByRole("button", { name: "Previous move" })).toHaveProperty("disabled", true);
@@ -3754,9 +3758,8 @@ test("replay always highlights opponent placements and exposes tile counts when 
   expect(partial.querySelectorAll(".move-preview")).toHaveLength(2);
   const bag = screen.getByRole("button", { name: /Unseen tiles, .*check tile counts/ });
   expect(bag.hasAttribute("data-overdrawn")).toBe(true);
-  expect(screen.queryByText("Check tile counts", { selector: ".last-play-tile-warning" })).toBeNull();
-  const lastPlay = cell("You CAT 10 pts 8G");
-  expect(lastPlay.closest(".last-play-row")?.querySelector(".last-play-bag")).toBeNull();
+  const lastPlay = cell("Opponent ART 3 pts I6");
+  expect(lastPlay.closest(".last-play-row")?.querySelector(".last-play-tile-warning")?.textContent).toBe("Check tile counts");
   expect(controls.getByText("Rack incomplete")).toBeTruthy();
   await user.click(bag);
   expect(screen.getByText("Your rack wasn’t recorded. These counts include any tiles it held.")).toBeTruthy();
@@ -10809,6 +10812,15 @@ test.each([false, true])("the endgame heading and opponent rack follow the bag c
   } else {
     expect(panel.getByText("Check tile counts")).toBeTruthy();
   }
+});
+
+test.each([1200, 390])("a new game shows bag details before the first move at %ipx", async (width) => {
+  const user = await start(width);
+  const board = within(screen.getByRole("region", { name: "Game board" }));
+  const bag = (text: string) => board.getByText(text, { selector: ".last-play-bag" });
+  expect(bag("Bag: 93 · 42% V · 2 B").closest(".last-play-row")?.querySelector(".last-play-summary")).toBeNull();
+  await typeRack(user, "CATERS?");
+  expect(bag("Bag: 86 · 43% V · 1 B")).toBeTruthy();
 });
 
 test("the bag and top board strip warn about excess tiles until the rack is fixed", async () => {

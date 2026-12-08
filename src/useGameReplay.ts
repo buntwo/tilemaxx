@@ -51,13 +51,14 @@ export function useGameReplay(
   const frame = timeline?.frames[Math.min(index, recordedCount)];
   const trial = historical ? current?.trial : undefined;
   const lastPlay = useMemo(() => {
-    if (!historical || !frame?.board || !timeline || index === timeline.scoreStart + 1) return null;
+    if (!historical || !frame?.move || !timeline) return null;
+    if (!trial) return summarizeRecordedBoardPlay(frame.move, frame.position, frame.template);
+    if (index === timeline.scoreStart + 1) return null;
     const previous = timeline.frames[index - 1];
-    if (!previous?.move) return null;
-    return summarizeRecordedBoardPlay(
-      previous.move, previous.position, trial?.board ?? frame.board, trial?.template ?? frame.template,
-    ) ?? null;
-  }, [historical, frame, timeline, index, trial?.board, trial?.template]);
+    if (!previous?.move || (!previous.move.action && !trial.board.some(Boolean)) ||
+      previous.position?.tiles.some(({ index, letter }) => trial.board[index] !== letter)) return null;
+    return summarizeRecordedBoardPlay(previous.move, previous.position, trial.template);
+  }, [historical, frame, timeline, index, trial]);
   const playing = !!current?.playing;
   const setup = useMemo(() => {
     if (!historical || !frame || !timeline || !current?.source) return;

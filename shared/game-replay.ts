@@ -36,9 +36,9 @@ export type ReplayFrame = {
   draw?: ReplayDraw;
   opponentPlayedTiles?: string;
   unseen?: ReturnType<typeof unseenTiles>;
-  unseenBefore?: ReturnType<typeof unseenTiles>;
   unseenRackUnknown?: boolean;
   bag?: { count: number; estimated: boolean; invalid: boolean };
+  remaining?: { count: number; estimated: boolean; pool?: ReturnType<typeof unseenTiles> };
   scores: Record<Player, number>;
   stats: Record<Player, PlayerScore>;
 };
@@ -172,7 +172,7 @@ function replayPlacement(
   template: BoardTemplate,
   solo: boolean,
   inferredObserverRack: string | undefined,
-): Pick<ReplayFrame, "rack" | "playedSlots" | "opponentPlayedTiles" | "bag" | "unseen" | "unseenBefore" | "unseenRackUnknown"> {
+): Pick<ReplayFrame, "rack" | "playedSlots" | "opponentPlayedTiles" | "bag" | "unseen" | "unseenRackUnknown"> {
   const { board, tiles } = position;
   const ownRack = player === "you" ? position.rack : position.observerRack ?? inferredObserverRack;
   const pool = unseenTiles({ board, rack: ownRack ?? "" }, template);
@@ -186,7 +186,7 @@ function replayPlacement(
     ...replayBag(pool, ownRack, template, solo),
     invalid: unseen.excess.length > 0,
   };
-  const details = { bag, unseen, unseenBefore: pool, unseenRackUnknown };
+  const details = { bag, unseen, unseenRackUnknown };
   if (player === "you") {
     return {
       ...details,
@@ -203,6 +203,22 @@ function replayPlacement(
     ? undefined
     : exactOpponentRack(board, tiles, template, pool);
   return { ...details, opponentPlayedTiles, ...exact };
+}
+
+function remainingAfterTurn(frame: ReplayFrame, solo: boolean): ReplayFrame["remaining"] {
+  const { afterRack, position, template, move, bag, unseen, draw } = frame;
+  if (!position || !move || !bag || !unseen) return;
+  const pool = move.player === "opponent" || move.action?.kind === "pass"
+    ? unseen
+    : unseenTiles({ board: boardAfter(position), rack: afterRack ?? "" }, template);
+  const remaining = replayBag(pool, afterRack, template, solo);
+  if (afterRack !== undefined || remaining.invalid) return { ...remaining, pool };
+
+  // The number of tiles drawn can be known even when their letters are missing.
+  const count = move.player !== "you" ? remaining.count
+    : move.action?.kind === "exchange" ? bag.count
+    : draw?.count !== undefined ? Math.max(0, bag.count - draw.count) : remaining.count;
+  return { count, estimated: true };
 }
 
 function recoverReplay(
@@ -307,8 +323,11 @@ function recoverReplay(
       rack: firstRack,
       bag: firstPool && replayBag(firstPool, firstRack, firstTemplate, solo),
       unseen: firstPool,
-      unseenBefore: firstPool,
       unseenRackUnknown: firstRack === undefined,
+      remaining: firstPool && {
+        ...replayBag(firstPool, firstRack, firstTemplate, solo),
+        pool: firstRack !== undefined || firstPool.excess.length ? firstPool : undefined,
+      },
       scores: gameScoreTotals(zero),
       stats: zero,
     },
@@ -354,6 +373,7 @@ function recoverReplay(
     } else if (ownRacks[index] !== undefined) {
       frame.afterRack = rackComposition(ownRacks[index]!);
     }
+    frame.remaining = remainingAfterTurn(frame, solo);
     const recoveredPosition = position && !savedPosition(move.review, !!action) ? position : undefined;
     const observerRack = move.player === "opponent" && position?.observerRack === undefined
       ? ownRacks[index] : undefined;
