@@ -12,13 +12,14 @@ type PracticeMessage<Result, Update> =
 
 export function usePractice<Result, Update = never>(
   onUpdate?: (update: Update) => void,
+  { background = false }: { background?: boolean } = {},
 ) {
   const workerLimit = useContext(ComputeWorkerLimit);
   const worker = useRef<Worker | null>(null);
   const [result, setResult] = useState<Result>();
   const [progress, setProgress] = useState<Progress>();
   const [error, setError] = useState("");
-  useGameCalculation(!!progress);
+  useGameCalculation(!!progress && !background);
   useEffect(
     () => () => {
       worker.current?.terminate();

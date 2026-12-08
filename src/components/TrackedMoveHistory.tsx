@@ -1,9 +1,9 @@
-import { useEffect, useId, useMemo, useState } from "react";
-import { ChevronDown, Play, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Play, Plus } from "lucide-react";
 import type { scoreHistoryMoves } from "../../shared/game-scoring";
 import type { BoardTemplate } from "../../shared/model";
 import { trackedTurnLabel } from "../../shared/notation";
-import type { MoveStrength, MoveStrengthResult } from "../../shared/move-strength";
+import type { MoveStrengthResult } from "../../shared/move-strength";
 import type { PracticeRequest } from "../practice.worker";
 import { DefinitionWord } from "./MoveDefinitions";
 import { BingoBadge } from "./MoveWord";
@@ -12,10 +12,23 @@ import { usePractice } from "./usePractice";
 import { useScoreTooltip } from "./useScoreTooltip";
 
 type HistoryMove = ReturnType<typeof scoreHistoryMoves>[number];
-const headingHelp = {
-  crosses: "Number of additional words formed by the play.",
-  strength: "Points scored as a percentage of the highest possible score.",
-};
+type StrengthRequest = Extract<PracticeRequest, { kind: "move-strength" }>;
+const playerNames = { you: "You", opponent: "Opponent" } as const;
+
+function historyRows(moves: readonly HistoryMove[], solo: boolean) {
+  const opener = moves[0]?.player ?? "you";
+  const rows: { number: number; slots: (HistoryMove | undefined)[] }[] = [];
+  for (let index = 0; index < moves.length; index++) {
+    const move = moves[index];
+    const next = moves[index + 1];
+    // Keep the opener on the left even when a saved history skips a turn.
+    const reply = !solo && move.player === opener && next && next.player !== opener ? next : undefined;
+    if (reply) index++;
+    const slots = solo ? [move] : move.player === opener ? [move, reply] : [undefined, move];
+    rows.push({ number: move.number, slots });
+  }
+  return rows;
+}
 
 function MoveCell({
   move,
@@ -45,30 +58,6 @@ function MoveCell({
   );
 }
 
-function StrengthMeter({ score, strength }: { score: number; strength: MoveStrength }) {
-  const tooltipId = useId();
-  const percent = Math.round(100 * score / strength.best);
-  const band = percent <= 60 ? "green" : percent <= 80 ? "yellow" : "red";
-  return (
-    <>
-      <button
-        type="button"
-        className="score-strength-trigger"
-        aria-label={`Move strength ${percent}%`}
-        aria-describedby={tooltipId}
-        onClick={(event) => event.currentTarget.focus()}
-      >
-        <span className="score-strength-track" data-band={band} aria-hidden="true">
-          <span className="score-strength-fill" style={{ height: `${percent}%` }} />
-        </span>
-      </button>
-      <span className="score-strength-tooltip" role="tooltip" id={tooltipId}>
-        {`${percent}% · ${score}/${strength.best} pts`}
-      </span>
-    </>
-  );
-}
-
 export default function TrackedMoveHistory({
   moves,
   template,
@@ -90,32 +79,40 @@ export default function TrackedMoveHistory({
   onAdd?: () => void;
   onStartReplay?: (returnFocus: HTMLButtonElement) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const replaying = replayIndex !== undefined;
-  const request = useMemo<Extract<PracticeRequest, { kind: "move-strength" }>>(() => ({
+  const opener = moves[0]?.player ?? "you";
+  const reply = opener === "you" ? "opponent" : "you";
+  const players: HistoryMove["player"][] = solo ? ["you"] : [opener, reply];
+  const rows = useMemo(() => historyRows(moves, !!solo), [moves, solo]);
+  // Board and rack edits can recreate the history without changing any of the comparisons.
+  const requestKey = useMemo(() => JSON.stringify({
     kind: "move-strength",
     dictionaryId,
     template,
-    turns: moves.flatMap(({ number, player, word, score, position, rackOut, action }) =>
+    turns: [...moves].reverse().flatMap(({ number, player, word, score, position, rackOut, action }) =>
       !action && position && (position.rack || position.observerRack !== undefined)
         ? [{ number, player, word, score, position, rackOut }]
         : [],
     ),
-  }), [dictionaryId, moves, template]);
-  const [activeRequest, setActiveRequest] = useState<typeof request>();
-  const { result, progress, run, reset } = usePractice<MoveStrengthResult>();
+  } satisfies StrengthRequest), [dictionaryId, moves, template]);
+  const [activeRequest, setActiveRequest] = useState<string>();
+  const { result, progress, run, reset } = usePractice<MoveStrengthResult>(undefined, { background: true });
   useEffect(() => {
-    if (!open || !request.turns.length) return;
-    setActiveRequest(request);
+    const request = JSON.parse(requestKey) as StrengthRequest;
+    if (!request.turns.length) return;
+    setActiveRequest(requestKey);
     run(request);
     return reset;
-  }, [open, request, run, reset]);
-  const strengths = activeRequest === request ? result : undefined;
-  const calculating = activeRequest === request && !!progress;
-  const scoreTooltip = useScoreTooltip<number | keyof typeof headingHelp>((item) => {
-    if (typeof item !== "number") return headingHelp[item];
-    const move = moves.find((entry) => entry.number === item);
+  }, [requestKey, run, reset]);
+  const strengths = activeRequest === requestKey ? result : undefined;
+  const calculating = activeRequest === requestKey && !!progress;
+  const scoreTooltip = useScoreTooltip<number | "crosses" | { number: number }>((item) => {
+    if (item === "crosses") return "Number of additional words formed by the play.";
+    const move = moves.find((entry) => entry.number === (typeof item === "number" ? item : item.number));
     if (!move) return null;
+    if (typeof item !== "number") {
+      const strength = strengths?.[move.number];
+      return strength && `${Math.round(100 * move.score / strength.best)}% · ${move.score}/${strength.best} pts`;
+    }
     return (
       <>
         <strong>Score breakdown</strong>
@@ -131,123 +128,101 @@ export default function TrackedMoveHistory({
       </>
     );
   });
+
+  function renderMove(move: HistoryMove | undefined, column: HistoryMove["player"]) {
+    if (!move) return <td key={column} className="score-history-empty" aria-label="No recorded move">—</td>;
+    const strength = strengths?.[move.number];
+    const percent = strength && Math.round(100 * move.score / strength.best);
+    const mainPoints = move.breakdown?.words[0].score;
+    const crosses = move.breakdown ? move.breakdown.words.length - 1 : move.action ? 0 : undefined;
+    return (
+      <td key={column} className="score-history-entry" data-player={move.player}>
+        <div className="score-history-move">
+          {onEdit && !move.action ? (
+            <button
+              type="button"
+              className="score-edit-move"
+              aria-label={`Edit move ${move.number}: ${move.word}`}
+              title={`Edit move ${move.number}`}
+              onClick={() => onEdit(move.number)}
+            >
+              {move.number}
+            </button>
+          ) : <span className="score-move-index">{move.number}</span>}
+          <MoveCell move={move} onSelect={onSelect} replayIndex={replayIndex} />
+          <button
+            className="score-history-points"
+            {...scoreTooltip.triggerProps(
+              move.number,
+              move.number,
+              `Score breakdown for move ${move.number}: ${move.score} points${mainPoints === undefined ? "" : `, ${mainPoints} from the main word`}`,
+            )}
+          >
+            <span>{move.score}</span>{mainPoints !== undefined && <> <small>({mainPoints})</small></>}
+          </button>
+          <div className="score-history-details">
+            <button
+              className="score-move-crosses"
+              {...scoreTooltip.triggerProps("crosses", `crosses-${move.number}`, crosses === undefined ? "Crosses unavailable" : `Xs ${crosses} for move ${move.number}`)}
+            >
+              Xs {crosses ?? "—"}
+            </button>
+            {percent !== undefined ? (
+              <button
+                className="score-strength-trigger"
+                {...scoreTooltip.triggerProps({ number: move.number }, `strength-${move.number}`, `Move strength ${percent}%`)}
+              >
+                <span className="score-strength-track" data-band={percent <= 60 ? "green" : percent <= 80 ? "yellow" : "red"} aria-hidden="true">
+                  <span className="score-strength-fill" style={{ width: `${percent}%` }} />
+                </span>
+              </button>
+            ) : !move.action && <span aria-label="Move strength unavailable">—</span>}
+          </div>
+          <span className="score-move-total" aria-label={`Running total ${move.total}`}>{move.total}</span>
+        </div>
+      </td>
+    );
+  }
+
   return (
     <div className="score-history-section">
-      {onStartReplay && (
-        <button
-          type="button"
-          className="text-button score-history-replay"
-          onClick={(event) => onStartReplay(event.currentTarget)}
-        >
-          <Play size={14} aria-hidden="true" /> Replay game
-        </button>
-      )}
-      <details
-        className="score-history"
-        onToggle={(event) => {
-          setOpen(event.currentTarget.open);
-          if (!event.currentTarget.open) scoreTooltip.close();
-        }}
-      >
-        <summary>
-          <span>Tracked move history <small>({moves.length})</small></span>
-          <ChevronDown size={16} aria-hidden="true" />
-        </summary>
-        {(!replaying || open) && (moves.length ? (
-          <table aria-label="Tracked moves" aria-busy={calculating || undefined}>
-            <thead>
-              <tr>
-                <th scope="col" className="score-move-number" aria-label="Move number">#</th>
-                {!solo && <th scope="col" className="score-move-player" aria-label="Player">
-                  <span className="score-history-full-heading">Player</span>
-                  <span className="score-history-short-heading" aria-hidden="true">Who</span>
-                </th>}
-                <th scope="col">Play</th>
-                <th scope="col" className="score-move-points" aria-label="Points">Pts</th>
-                <th scope="col" className="score-move-crosses" aria-label="Crosses">
-                  <button
-                    className="score-history-heading"
-                    {...scoreTooltip.triggerProps("crosses", "crosses", "Explain cross count")}
-                  >
-                    <span className="score-history-full-heading">Crosses</span>
-                    <span className="score-history-short-heading" aria-hidden="true">Xs</span>
-                  </button>
-                </th>
-                <th scope="col" className="score-move-total" aria-label="Running total">Total</th>
-                <th
-                  scope="col"
-                  className="score-move-strength"
-                  aria-label="Move strength"
-                >
-                  <button
-                    className="score-history-heading"
-                    {...scoreTooltip.triggerProps("strength", "strength", "Explain move strength")}
-                  >
-                    <span className="score-history-full-heading">Strength</span>
-                    <span className="score-history-short-heading" aria-hidden="true">Str</span>
-                  </button>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {moves.map((move) => {
-                const strength = strengths?.[move.number];
-                const mainPoints = move.breakdown?.words[0].score;
-                const crosses = move.breakdown ? move.breakdown.words.length - 1 : move.action ? 0 : undefined;
-                return (
-                  <tr key={move.number} data-player={move.player}>
-                    <td className="score-move-number">
-                      {onEdit && !move.action ? (
-                        <button
-                          type="button"
-                          className="score-edit-move"
-                          aria-label={`Edit move ${move.number}: ${move.word}`}
-                          title={`Edit move ${move.number}`}
-                          onClick={() => onEdit(move.number)}
-                        >
-                          {move.number}
-                        </button>
-                      ) : <span className="score-move-index">{move.number}</span>}
-                    </td>
-                    {!solo && (
-                      <td className="score-move-player">
-                        {move.player === "you" ? "You" : <span aria-label="Opponent">Opp</span>}
-                      </td>
-                    )}
-                    <td><MoveCell move={move} onSelect={onSelect} replayIndex={replayIndex} /></td>
-                    <td className="score-move-points">
-                      <button
-                        className="score-history-points"
-                        {...scoreTooltip.triggerProps(
-                          move.number,
-                          move.number,
-                          `Score breakdown for move ${move.number}: ${move.score} points${mainPoints === undefined ? "" : `, ${mainPoints} from the main word`}`,
-                        )}
-                      >
-                        {move.score}{mainPoints !== undefined && <> <small>({mainPoints})</small></>}
-                      </button>
-                    </td>
-                    <td className="score-move-crosses">
-                      {crosses ?? <span aria-label="Crosses unavailable">—</span>}
-                    </td>
-                    <td className="score-move-total">{move.total}</td>
-                    <td className="score-move-strength">
-                      {strength ? (
-                        <StrengthMeter score={move.score} strength={strength} />
-                      ) : <span aria-label="Move strength unavailable">—</span>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        ) : <p>No tracked moves yet.</p>)}
-        {onAdd && (
-          <button type="button" className="button secondary score-action" onClick={onAdd}>
-            <Plus size={14} aria-hidden="true" /> Add missed move
+      <div className="score-history-header">
+        <h3><span>Tracked move history</span> <small>({moves.length})</small></h3>
+        {onStartReplay && (
+          <button
+            type="button"
+            className="text-button score-history-replay"
+            onClick={(event) => onStartReplay(event.currentTarget)}
+          >
+            <Play size={14} aria-hidden="true" /> Replay game
           </button>
         )}
-      </details>
+      </div>
+      {moves.length ? (
+        <table aria-label="Tracked moves" aria-busy={calculating || undefined}>
+          <thead>
+            <tr>
+              {players.map((player) => (
+                <th key={player} scope="col" aria-label={playerNames[player]}>
+                  <span>{playerNames[player]}</span> <small>Pts / total</small>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ number, slots }) => (
+              <tr key={number}>
+                {players.map((player, column) => renderMove(slots[column], player))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p>No tracked moves yet.</p>}
+      {onAdd && (
+        <button type="button" className="button secondary score-action" onClick={onAdd}>
+          <Plus size={14} aria-hidden="true" /> Add missed move
+        </button>
+      )}
       {scoreTooltip.popup}
     </div>
   );

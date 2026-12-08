@@ -159,10 +159,9 @@ test.each(["you", "opponent"] as const)(
     );
     const history = screen.getByRole("table", {
       name: "Tracked moves",
-      hidden: true,
     });
     expect([...history.querySelectorAll(".move-notation")].map((word) => word.textContent))
-      .toEqual(["UNKNOWN", "C(a)tS"]);
+      .toEqual(["C(a)tS", "UNKNOWN"]);
     // The stored word remains untouched for edits, scoring, and solver input.
     expect(game.trackedMoves![0].word).toBe("CATS");
   },

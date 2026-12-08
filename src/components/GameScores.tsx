@@ -305,7 +305,7 @@ export default function GameScores({
         <ScoreChart moves={chartMoves} solo={solo} baseline={tracking || manual?.scores ? baseline : undefined} />
       )}
       <TrackedMoveHistory
-        moves={newestMoves}
+        moves={moves}
         template={game.template}
         dictionaryId={game.dictionaryId}
         solo={solo}

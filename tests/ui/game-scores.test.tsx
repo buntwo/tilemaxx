@@ -204,9 +204,6 @@ test("clicking a played move number opens the score editor", () => {
   const onChange = vi.fn();
   render(<GameScores game={game} onToggle={vi.fn()} onRecord={vi.fn()}
     onCorrection={vi.fn()} onChange={onChange} />);
-  const details = screen.getByText("Tracked move history").closest("details")!;
-  details.open = true;
-  fireEvent(details, new Event("toggle"));
 
   const history = within(screen.getByRole("table", { name: "Tracked moves" }));
   const edit = history.getByRole("button", { name: "Edit move 1: CAT" });
@@ -225,6 +222,51 @@ test("clicking a played move number opens the score editor", () => {
   ]);
 });
 
+test.each(["live", "replay"])("%s history keeps the opening player first across unpaired turns", (view) => {
+  const game = gameWithScores(15, 10);
+  game.trackedMoves = [
+    { player: "opponent", word: "CAT", score: 10, at: "" },
+    { player: "you", word: "ART", score: 5, at: "" },
+    { player: "you", word: "RAT", score: 10, at: "" },
+    { player: "opponent", word: "PASS", score: 0, at: "", action: { kind: "pass" } },
+    { player: "you", word: "PASS", score: 0, at: "", action: { kind: "pass" } },
+  ];
+  const seek = vi.fn();
+  if (view === "replay") {
+    render(<ReplayScores {...gameReplayTimeline(game)} sourceGame={game} index={3} onReview={vi.fn()} seek={seek} />);
+  } else show(game);
+
+  const history = within(screen.getByRole("table", { name: "Tracked moves" }));
+  expect(history.getAllByRole("columnheader").map((header) => header.getAttribute("aria-label")))
+    .toEqual(["Opponent", "You"]);
+  expect(history.getAllByRole("row").slice(1).map((row) =>
+    within(row).getAllByRole("cell").map((cell) =>
+      cell.querySelector(".score-move-index, .score-edit-move")?.textContent ?? "—",
+    ),
+  )).toEqual([["1", "2"], ["—", "3"], ["4", "5"]]);
+  if (view === "replay") {
+    const current = history.getByRole("button", { name: "Replay move 3: RAT" });
+    expect(current.getAttribute("aria-current")).toBe("step");
+    fireEvent.click(history.getByRole("button", { name: "Replay move 1: CAT" }));
+    expect(seek).toHaveBeenCalledWith(1);
+  }
+});
+
+test("solo move history uses one column with one move per row", () => {
+  const game = gameWithScores(15, 0);
+  game.solo = true;
+  game.trackedMoves = [
+    { player: "you", word: "CAT", score: 10, at: "" },
+    { player: "you", word: "ART", score: 5, at: "" },
+  ];
+  show(game);
+  const history = within(screen.getByRole("table", { name: "Tracked moves" }));
+  expect(history.getAllByRole("columnheader")).toEqual([history.getByRole("columnheader", { name: "You" })]);
+  expect(history.getAllByRole("row").slice(1).map((row) =>
+    within(row).getAllByRole("button", { name: /^Review move/ }).map((move) => move.getAttribute("aria-label")),
+  )).toEqual([["Review move 1: CAT"], ["Review move 2: ART"]]);
+});
+
 test.each(["live", "archive"])("%s history shows crosses and opens the points breakdown", async (view) => {
   const game = gameWithScores(0, 0);
   const before = [...game.board];
@@ -239,14 +281,11 @@ test.each(["live", "archive"])("%s history shows crosses and opens the points br
     const archive = archiveGame(live);
     render(<ReplayScores {...gameReplayTimeline(archive)} sourceGame={archive} index={2} onReview={vi.fn()} seek={vi.fn()} />);
   } else show(live);
-  const details = screen.getByText("Tracked move history").closest("details")!;
-  details.open = true;
-  fireEvent(details, new Event("toggle"));
   const history = within(screen.getByRole("table", { name: "Tracked moves" }));
-  expect(history.getByRole("columnheader", { name: "Crosses" })).toBeTruthy();
+  expect(history.getByRole("columnheader", { name: "Opponent" })).toBeTruthy();
   const points = history.getByRole("button", { name: "Score breakdown for move 1: 70 points, 14 from the main word" });
   expect(points.textContent).toBe("70 (14)");
-  expect(points.closest("tr")!.querySelector(".score-move-crosses")?.textContent).toBe("1");
+  expect(within(points.closest("td")!).getByRole("button", { name: "Xs 1 for move 1" })).toBeTruthy();
 
   const user = userEvent.setup();
   if (view === "live") await user.hover(points);
@@ -260,19 +299,13 @@ test.each(["live", "archive"])("%s history shows crosses and opens the points br
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("tooltip")).toBeNull();
 
-  for (const [heading, explanation] of [
-    ["Explain cross count", "Number of additional words formed by the play."],
-    ["Explain move strength", "Points scored as a percentage of the highest possible score."],
-  ]) {
-    const header = history.getByRole("button", { name: heading });
-    if (view === "live") await user.hover(header);
-    else fireEvent.click(header);
-    expect((await screen.findByRole("tooltip")).textContent).toBe(explanation);
-    await user.keyboard("{Escape}");
-  }
+  const crosses = history.getByRole("button", { name: "Xs 1 for move 1" });
+  if (view === "live") await user.hover(crosses);
+  else fireEvent.click(crosses);
+  expect((await screen.findByRole("tooltip")).textContent).toBe("Number of additional words formed by the play.");
 });
 
-test("move history calculates strength when opened and discards results for a changed word list", async () => {
+test("visible move history calculates strength and discards results for a changed word list", async () => {
   const workers: StrengthWorker[] = [];
   class StrengthWorker {
     onmessage?: (event: { data: unknown }) => void;
@@ -294,10 +327,6 @@ test("move history calculates strength when opened and discards results for a ch
   { player: "you", word: "AT", score: 12, at: "", review },
   { player: "you", word: "ACT", score: 16, at: "", review }];
   const { rerender } = show(game);
-  expect(workers).toHaveLength(0);
-  const details = screen.getByText("Tracked move history").closest("details")!;
-  details.open = true;
-  fireEvent(details, new Event("toggle"));
   await waitFor(() => expect(workers).toHaveLength(1));
   expect(workers[0].postMessage).toHaveBeenCalledWith(expect.objectContaining({
     kind: "move-strength", dictionaryId: "test", turns: [
@@ -313,7 +342,6 @@ test("move history calculates strength when opened and discards results for a ch
   } } };
   act(() => workers[0].onmessage?.(result));
   const table = within(screen.getByRole("table", { name: "Tracked moves" }));
-  expect(table.getByRole("columnheader", { name: "Move strength" })).toBeTruthy();
   for (const [percent, band, tooltip] of [
     [93, "red", "93% · 76/82 pts"],
     [60, "green", "60% · 12/20 pts"],
@@ -321,10 +349,13 @@ test("move history calculates strength when opened and discards results for a ch
   ] as const) {
     const pill = table.getByRole("button", { name: `Move strength ${percent}%` });
     expect(pill.querySelector(".score-strength-track")?.getAttribute("data-band")).toBe(band);
-    expect(pill.querySelector<HTMLElement>(".score-strength-fill")?.style.height).toBe(`${percent}%`);
-    expect(pill.getAttribute("aria-describedby")).toBe(table.getByText(tooltip).id);
+    expect(pill.querySelector<HTMLElement>(".score-strength-fill")?.style.width).toBe(`${percent}%`);
+    expect(pill.textContent).toBe("");
+    fireEvent.click(pill);
+    expect(screen.getByRole("tooltip").textContent).toBe(tooltip);
+    fireEvent.keyDown(document, { key: "Escape" });
   }
-  expect(within(table.getByRole("button", { name: "Review move 2: DOG" }).closest("tr")!).getByLabelText("Move strength unavailable")).toBeTruthy();
+  expect(within(table.getByRole("button", { name: "Review move 2: DOG" }).closest("td")!).getByLabelText("Move strength unavailable")).toBeTruthy();
   rerender(<GameScores game={{ ...game, dictionaryId: "other" }} onToggle={vi.fn()} onRecord={vi.fn()}
     onCorrection={vi.fn()} onChange={vi.fn()} />);
   await waitFor(() => expect(workers).toHaveLength(2));
@@ -334,7 +365,8 @@ test("move history calculates strength when opened and discards results for a ch
     data: { result: { 1: { best: 76, percent: 100, assumedEmptyBag: true } } },
   }));
   const endgamePill = table.getByRole("button", { name: "Move strength 100%" });
-  expect(endgamePill.getAttribute("aria-describedby")).toBe(table.getByText("100% · 76/76 pts").id);
+  fireEvent.click(endgamePill);
+  expect(screen.getByRole("tooltip").textContent).toBe("100% · 76/76 pts");
 });
 
 test("the score chart pairs adjacent plays and carries forward the score for a missing reply", () => {
@@ -408,26 +440,23 @@ test("Game scores labels passes and exchanges and carries forward both totals", 
   const unknownExchange = recordBoardlessTurn(pass, "opponent", { kind: "exchange" });
   show(unknownExchange);
 
-  const history = screen.getByText("Tracked move history").closest("details")!;
-  history.open = true;
-  fireEvent(history, new Event("toggle"));
   const table = within(screen.getByRole("table", { name: "Tracked moves" }));
   for (const [move, player, total] of [
-    ["3: Exchange JC", "You", "24"],
-    ["4: Exchange · 3 tiles", "Opp", "18"],
-    ["5: Pass", "You", "24"],
-    ["6: Exchange · count unknown", "Opp", "18"],
+    ["3: Exchange JC", "you", "24"],
+    ["4: Exchange · 3 tiles", "opponent", "18"],
+    ["5: Pass", "you", "24"],
+    ["6: Exchange · count unknown", "opponent", "18"],
   ]) {
-    const row = table.getByRole("button", { name: `Review move ${move}` }).closest("tr")!;
-    expect(row.querySelector(".score-move-player")?.textContent).toBe(player);
-    expect(row.querySelector(".score-move-points")?.textContent).toBe("0");
-    expect(row.querySelector(".score-move-total")?.textContent).toBe(total);
-    expect(within(row).getByLabelText("Move strength unavailable")).toBeTruthy();
+    const cell = table.getByRole("button", { name: `Review move ${move}` }).closest("td")!;
+    expect(cell.dataset.player).toBe(player);
+    expect(cell.querySelector(".score-history-points")?.textContent).toBe("0");
+    expect(cell.querySelector(".score-move-total")?.textContent).toBe(total);
+    expect(cell.querySelector(".score-strength-trigger")).toBeNull();
   }
   expect(table.getByText("Exch JC")).toBeTruthy();
   expect(table.getByText("Exch 3")).toBeTruthy();
   expect(table.getByText("Exch")).toBeTruthy();
-  expect(table.getAllByLabelText("Crosses unavailable")).toHaveLength(2);
+  expect(table.getAllByRole("button", { name: "Crosses unavailable" })).toHaveLength(2);
   fireEvent.click(table.getByRole("button", { name: "Score breakdown for move 1: 24 points" }));
   expect(within(screen.getByRole("tooltip")).getByText("Placement details unavailable")).toBeTruthy();
 
@@ -655,12 +684,9 @@ test("the score chart starts over after a scoring reset and keeps the saved move
   expect(screen.queryByRole("figure", { name: "Score by move" })).toBeNull();
 
   rerender(<ReplayScores {...gameReplayTimeline(game)} sourceGame={game} index={2} onReview={vi.fn()} seek={vi.fn()} />);
-  const details = screen.getByText("Tracked move history").closest("details")!;
-  details.open = true;
-  fireEvent(details, new Event("toggle"));
   const table = within(await screen.findByRole("table", { name: "Tracked moves" }));
   const bingo = table.getByRole("button", { name: "Replay move 2: STEALER" });
-  const row = within(bingo.closest("tr")!);
+  const row = within(bingo.closest("td")!);
   expect(row.getByText("100")).toBeTruthy();
   expect(row.getByLabelText("Bingo")).toBeTruthy();
   expect(table.getByRole("button", { name: "Replay move 1: OLD" })).toBeTruthy();

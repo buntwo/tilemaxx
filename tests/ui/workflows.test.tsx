@@ -3864,16 +3864,16 @@ test("archiving drops undo history, keeps replay and endgame racks, and allows l
   expect(controls.getByRole("button", { name: "Play from start" })).toBeTruthy();
   const strip = within(controls.getByRole("status"));
   expect(strip.getByText("Final board")).toBeTruthy();
-  await user.click(scorePanel.getByText("Tracked move history"));
   const history = within(await scorePanel.findByRole("table", { name: "Tracked moves" }));
   expect(history.getAllByRole("columnheader").map((header) => header.getAttribute("aria-label") ?? header.textContent))
-    .toEqual(["Move number", "Player", "Play", "Points", "Crosses", "Running total", "Move strength"]);
+    .toEqual(["You", "Opponent"]);
   const reply = history.getByRole("button", { name: "Replay move 2: ART" });
   expect(reply.textContent).toBe("AR(T)");
-  const replyRow = reply.closest("tr")!;
-  expect(replyRow.getAttribute("data-player")).toBe("opponent");
-  expect(within(replyRow).getAllByRole("cell").map((cell) => cell.textContent))
-    .toEqual(["2", "Opp", "AR(T)", "4 (4)", "0", "4", "—"]);
+  const replyCell = reply.closest("td")!;
+  expect(replyCell.dataset.player).toBe("opponent");
+  expect(replyCell.textContent).toBe("2AR(T)4 (4)Xs 0—4");
+  expect(within(reply.closest("tr")!).getAllByRole("cell").map((cell) => cell.getAttribute("data-player")))
+    .toEqual(["you", "opponent"]);
   expect(scorePanel.queryByRole("button", { name: "Add missed move" })).toBeNull();
   expect(history.queryByRole("button", { name: /^Edit move/ })).toBeNull();
   fireEvent.change(slider, { target: { value: "0" } });
@@ -8001,14 +8001,13 @@ test.each([
   }
 });
 
-test("resizing changes the game layout once and preserves open score history", async () => {
+test("resizing changes the game layout once and keeps score history visible", async () => {
   const user = await start(751);
   const header = screen.getByRole("heading", { name: "First game" }).closest("header")!;
   const moves = screen.getByRole("region", { name: "Possible moves" });
   const scores = screen.getByRole("region", { name: "Game scores" });
   expect(scores.previousElementSibling).toBe(moves);
-  const history = within(scores).getByText("Tracked move history");
-  await user.click(history);
+  const history = within(scores).getByText("No tracked moves yet.");
   const shell = header.closest(".app-shell")!;
   const sidebar = () => screen.queryByRole("complementary", { name: "Sidebar" });
   expect(shell.classList.contains("stacked-game")).toBe(true);
@@ -8021,7 +8020,7 @@ test("resizing changes the game layout once and preserves open score history", a
     expect(!!sidebar(), String(width)).toBe(width >= 992);
     expect(screen.getByRole("region", { name: "Game scores" })).toBe(scores);
     expect(scores.previousElementSibling).toBe(moves);
-    expect(history.closest("details")?.open).toBe(true);
+    expect(within(scores).getByText("No tracked moves yet.")).toBe(history);
   }
 
   await user.click(cell("Collapse sidebar"));
@@ -8037,7 +8036,7 @@ test("resizing changes the game layout once and preserves open score history", a
   act(() => resizeShell(751));
   expect(shell.classList.contains("stacked-game")).toBe(true);
   expect(shell.classList.contains("phone-layout")).toBe(true);
-  expect(history.closest("details")?.open).toBe(true);
+  expect(within(scores).getByText("No tracked moves yet.")).toBe(history);
   expect(document.querySelector(".breadcrumb, .topbar")).toBeNull();
 });
 
@@ -9196,17 +9195,13 @@ test("turning tracking on after a screenshot restores the saved move scores", as
   await user.click(tracking);
   expect(tracking).toHaveProperty("checked", true);
   expect(scores.getByText(/1 move/)).toBeTruthy();
-  const history = scores.getByText("Tracked move history");
-  const expander = history.closest("details")!;
+  const history = scores.getByRole("table", { name: "Tracked moves" });
   const review = scores.getByRole("button", { name: "Review game" });
-  expect(expander.open).toBe(false);
-  expect(expander.contains(review)).toBe(false);
+  expect(history.contains(review)).toBe(false);
   await user.click(review);
   const dialog = screen.getByRole("dialog", { name: "Review game" });
   await user.click(within(dialog).getByRole("button", { name: "Close dialog" }));
-  expect(expander.open).toBe(false);
-  await user.click(history);
-  expect(scores.getByRole("button", { name: "Review move 1: CAT" })).toBeTruthy();
+  expect(within(history).getByRole("button", { name: "Review move 1: CAT" })).toBeTruthy();
   await waitFor(() => expect(remote.games[0].scoring?.you.points).toBe(move.score));
   await user.click(screen.getByRole("button", { name: "Undo" }));
   expect(tracking).toHaveProperty("checked", false);
@@ -9275,7 +9270,6 @@ test("score tracking records typed opponent moves and solver plays across undo, 
   expect(scoreDelta()?.textContent).toBe("−4");
   expect(scoreDelta()?.classList.contains("value-bad")).toBe(true);
   expect(scores().getByText(/Avg 10\.0/)).toBeTruthy();
-  await user.click(scores().getByText("Tracked move history"));
   const moves = () =>
     within(scores().getByRole("table", { name: "Tracked moves" }));
   expect(
@@ -9288,8 +9282,7 @@ test("score tracking records typed opponent moves and solver plays across undo, 
           .map((cell) => cell.textContent),
       ),
   ).toEqual([
-    ["2", "You", "(CAT)S", "6 (6)", "0", "6", "—"],
-    ["1", "Opp", "CAT", "10 (10)", "0", "10", "—"],
+    ["1CAT10 (10)Xs 0—10", "2(CAT)S6 (6)Xs 0—6"],
   ]);
   await user.click(cell("Undo"));
   expect(current().scoring?.opponent.points).toBe(10);
@@ -9313,7 +9306,7 @@ test("score tracking records typed opponent moves and solver plays across undo, 
   await user.click(tracking());
   expect(tracking().checked).toBe(false);
   expect(titleScore()).toBeNull();
-  expect(moves().getAllByRole("row").slice(1)).toHaveLength(2);
+  expect(moves().getAllByRole("button", { name: /^Review move/ })).toHaveLength(2);
   await store.flush();
   expect(remote.games[0].trackScores).toBe(false);
   expect(remote.games[0].scoring?.you.points).toBe(6);
@@ -9384,9 +9377,8 @@ test("holding a board tile corrects recorded scores and saves with undo and redo
   await user.click(screen.getAllByRole("button", { name: "Find moves" })[0]);
   await user.click(await screen.findByRole("button", { name: /^CATS, / }));
   expect(scoreTotals()).toBe("6–10");
-  await user.click(scores.getByText("Tracked move history"));
   const points = () => within(scores.getByRole("table", { name: "Tracked moves" }))
-    .getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[3].textContent);
+    .getAllByRole("button", { name: /^Score breakdown for move/ }).map((button) => button.textContent);
   const tile = cell("H8: C, start");
   vi.useFakeTimers();
   try {
@@ -9399,15 +9391,15 @@ test("holding a board tile corrects recorded scores and saves with undo and redo
   }
   expect(cell("H8: C blank, start")).toBeTruthy();
   expect(scoreTotals()).toBe("3–4");
-  expect(points()).toEqual(["3 (3)", "4 (4)"]);
+  expect(points()).toEqual(["4 (4)", "3 (3)"]);
   expect(cell("You CATS 3 pts 8H")).toBeTruthy();
   expect(scores.queryByRole("button", { name: "Keep as correction" })).toBeNull();
   await user.click(cell("Undo"));
   expect(scoreTotals()).toBe("6–10");
-  expect(points()).toEqual(["6 (6)", "10 (10)"]);
+  expect(points()).toEqual(["10 (10)", "6 (6)"]);
   await user.click(cell("Redo"));
   expect(scoreTotals()).toBe("3–4");
-  expect(points()).toEqual(["3 (3)", "4 (4)"]);
+  expect(points()).toEqual(["4 (4)", "3 (3)"]);
   await store.flush();
   await act(() => store.refresh());
   expect(remote.games[0].board[112]).toBe("c");
@@ -9477,7 +9469,6 @@ test.each([false, true])("definitions work on recorded words and inside game rev
   if (phone) expect(lastPlay.getAttribute("aria-expanded")).toBe("false");
 
   const scores = within(screen.getByRole("region", { name: "Game scores" }));
-  await user.click(scores.getByText("Tracked move history"));
   const history = scores.getByRole("button", { name: "Review move 1: CAT" });
   await define(history);
   expect(screen.queryByRole("dialog", { name: /Review move 1/ })).toBeNull();
@@ -9507,7 +9498,6 @@ test("correcting the last opponent play updates the board, the latest-turn strip
   await typeRack(user, "S");
   await user.click(screen.getAllByRole("button", { name: "Find moves" })[0]);
   expect(lastPlay("CAT", 10)).toBeTruthy();
-  await user.click(scores.getByText("Tracked move history"));
 
   await user.click(cell("H8: C, start"));
   await chooseManualEntry(user);
@@ -9515,7 +9505,7 @@ test("correcting the last opponent play updates the board, the latest-turn strip
   const blank = cell("H8: C blank, start");
   expect(within(blank).getByText("0")).toBeTruthy();
   expect(scoreTotals()).toBe("0–4");
-  expect(latestMove()).toEqual([["1", "Opp", "cAT", "4 (4)", "0", "4", "—"]]);
+  expect(latestMove()).toEqual([["1cAT4 (4)Xs 0—4", "—"]]);
   expect(trackedScore().getAttribute("data-turn")).toBe("you");
   expect(cell("Edit last opponent move")).toBeTruthy();
   await user.hover(blank);
@@ -9539,7 +9529,7 @@ test("correcting the last opponent play updates the board, the latest-turn strip
   await chooseManualEntry(user);
   await user.keyboard("{Delete} C");
   expect(lastPlay("CAT", 4)).toBeTruthy();
-  expect(latestMove()).toEqual([["1", "Opp", "cAT", "4 (4)", "0", "4", "—"]]);
+  expect(latestMove()).toEqual([["1cAT4 (4)Xs 0—4", "—"]]);
   expect(cell("Edit last opponent move")).toBeTruthy();
 
   await user.click(cell("H8: C blank, start"));
@@ -9548,14 +9538,14 @@ test("correcting the last opponent play updates the board, the latest-turn strip
   expect(scoreTotals()).toBe("0–0");
   await user.keyboard("C");
   expect(lastPlay("CAT", 10)).toBeTruthy();
-  expect(latestMove()).toEqual([["1", "Opp", "CAT", "10 (10)", "0", "10", "—"]]);
+  expect(latestMove()).toEqual([["1CAT10 (10)Xs 0—10", "—"]]);
 
   await user.click(cell("J8: T"));
   await chooseManualEntry(user);
   await user.keyboard("B");
   expect(lastPlay("CAB", 14)).toBeTruthy();
   expect(scoreTotals()).toBe("0–14");
-  expect(latestMove()).toEqual([["1", "Opp", "CAB", "14 (14)", "0", "14", "—"]]);
+  expect(latestMove()).toEqual([["1CAB14 (14)Xs 0—14", "—"]]);
   await store.flush();
   await act(() => store.refresh());
   expect(lastPlay("CAB", 14)).toBeTruthy();
