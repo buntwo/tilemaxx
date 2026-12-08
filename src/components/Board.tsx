@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { ChevronDown, ChevronRight, Star } from "lucide-react";
+import { ChevronDown, ChevronRight, Sparkles, Star } from "lucide-react";
 import type { boardWordsAt } from "../../shared/game-scoring";
 import {
   type Board as BoardState,
@@ -74,6 +74,7 @@ export default function Board({
   compact = false,
   entryChevrons,
   entryTiles,
+  showAutoEntryStar = false,
   blankPreviews,
   keepInputFocus = false,
   uncertain,
@@ -108,6 +109,7 @@ export default function Board({
   compact?: boolean;
   entryChevrons?: ReadonlyMap<number, EntryChevron>;
   entryTiles?: ReadonlyMap<number, AutoEntryTile>;
+  showAutoEntryStar?: boolean;
   blankPreviews?: ReadonlyMap<number, readonly Move["direction"][]>;
   keepInputFocus?: boolean;
   uncertain?: ReadonlySet<number>;
@@ -193,6 +195,7 @@ export default function Board({
       marked = markedSquares?.has(i),
       overlay = cellOverlay?.(i),
       awaitingBlank = blankPreviews?.get(i),
+      autoEntryStar = showAutoEntryStar && selected === i && !tile && !awaitingBlank,
       revealedPremium = showPremiums && tile && !awaitingBlank ? bonus : "";
     return (
       <button
@@ -325,18 +328,18 @@ export default function Board({
             premium={revealedPremium}
             mini={showHeatmapMiniTiles && !!overlay && !overlay.dimmed && !!board[i] && !draft}
           />
-        ) : i === template.start ? (
+        ) : (
           <>
-            <Star
-              className="center-star"
-              size={15}
-              fill="currentColor"
-            />
-            <span className="start-bonus">{bonus}</span>
+            {autoEntryStar ? (
+              <Sparkles className="auto-entry-star" aria-hidden="true" />
+            ) : i === template.start ? (
+              <Star className="center-star" size={15} fill="currentColor" />
+            ) : null}
+            {bonus && (
+              <span className={i === template.start || autoEntryStar ? "start-bonus" : "premium-label"}>{bonus}</span>
+            )}
           </>
-        ) : bonus ? (
-          <span className="premium-label">{bonus}</span>
-        ) : null}
+        )}
         {!entryTile && !awaitingBlank && words
           ?.filter(({ cells }) => cells.at(-1) === i)
           .map((word) => (

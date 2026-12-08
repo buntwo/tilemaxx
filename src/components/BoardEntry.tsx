@@ -981,6 +981,7 @@ export function BoardInput({
         }}
         entryChevrons={entryChevrons}
         entryTiles={showingAutoEntry ? entryTiles : undefined}
+        showAutoEntryStar={autoDraft?.mode === "auto" && !autoDraft.letters.length}
         blankPreviews={autoBlankPreviews ?? (pendingBlank && boardSelection !== null
           ? new Map([[boardSelection, [direction]]])
           : undefined)}

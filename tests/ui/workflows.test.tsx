@@ -4450,6 +4450,46 @@ test("a played tile starts in Auto and still supports manual correction", async 
   expect(boardDirection()).toBe("Auto");
 });
 
+test("the green Auto star marks only an empty selection before typing", async () => {
+  const initial = { ...game(), revision: 1 };
+  initial.board[113] = "A";
+  remote.games[0] = initial;
+  opponentEntryWorker();
+  const user = await start();
+  const played = await screen.findByRole("button", { name: /^I8: A/ });
+  const startSquare = cell("H8: DW, start");
+  const star = () => document.querySelector(".board-entry .auto-entry-star");
+  await user.click(startSquare);
+  expect(star()).toBe(startSquare.querySelector(".lucide-sparkles"));
+  expect(star()).toBeTruthy();
+  expect(startSquare.querySelector(".center-star")).toBeNull();
+  expect(startSquare.querySelector(".start-bonus")?.textContent).toBe("DW");
+
+  await user.keyboard(" ");
+  expect(star()).toBeNull();
+  await user.keyboard("{Backspace}");
+  expect(star()).toBeTruthy();
+  await user.keyboard(".");
+  expect(star()).toBeNull();
+  await user.keyboard("{Escape}");
+  expect(star()).toBeTruthy();
+  await user.keyboard("C");
+  expect(star()).toBeNull();
+  await user.keyboard("{Escape}{Escape}");
+  expect(startSquare.querySelector(".center-star")).toBeTruthy();
+
+  await user.click(played);
+  expect(boardDirection()).toBe("Auto");
+  expect(star()).toBeNull();
+  const premium = cell("H1: TW");
+  await user.click(premium);
+  expect(star()).toBe(premium.querySelector(".lucide-sparkles"));
+  expect(star()).toBeTruthy();
+  expect(premium.querySelector(".start-bonus")?.textContent).toBe("TW");
+  await chooseManualEntry(user);
+  expect(star()).toBeNull();
+});
+
 test("Auto starts beyond the played anchor in each direction when skipping is on", async () => {
   const initial = { ...game(), revision: 1 };
   initial.board.splice(112, 3, ..."CAT");

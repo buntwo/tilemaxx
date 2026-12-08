@@ -2116,6 +2116,12 @@ label + label {
   height: 44%;
   opacity: 0.7;
 }
+.auto-entry-star {
+  width: min(54%, 20px);
+  height: min(54%, 20px);
+  color: var(--primary);
+  pointer-events: none;
+}
 .start-bonus {
   font-size: 5px;
   position: absolute;
