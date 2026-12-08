@@ -10,6 +10,7 @@ import Modal from "./Modal";
 const storageKey = "tilemaxx:workspace-preferences";
 const defaults = {
   usePlatformThemes: true,
+  colorBlankTileText: false,
   highlightRackPreview: true,
   pulseMovePreviews: true,
   animatePlayedTiles: true,
@@ -54,6 +55,7 @@ function readPreferences(): Preferences {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null");
     return {
       usePlatformThemes: saved?.usePlatformThemes !== false,
+      colorBlankTileText: saved?.colorBlankTileText === true,
       highlightRackPreview: saved?.highlightRackPreview !== false,
       pulseMovePreviews: saved?.pulseMovePreviews !== false,
       animatePlayedTiles: saved?.animatePlayedTiles !== false,
@@ -170,6 +172,16 @@ export default function WorkspaceSettings({
               }
             />
             Use platform themes
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={preferences.colorBlankTileText}
+              onChange={(event) =>
+                onChange({ ...preferences, colorBlankTileText: event.target.checked })
+              }
+            />
+            Color blank tile text instead of the background
           </label>
         </fieldset>
         {sections.map(({ title, options }) => (

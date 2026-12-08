@@ -651,6 +651,10 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     document.documentElement.toggleAttribute("data-standard-game-colors", !preferences.usePlatformThemes);
     return () => document.documentElement.removeAttribute("data-standard-game-colors");
   }, [preferences.usePlatformThemes]);
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-blank-tile-text", preferences.colorBlankTileText);
+    return () => document.documentElement.removeAttribute("data-blank-tile-text");
+  }, [preferences.colorBlankTileText]);
   function changeTheme(nextTheme: string) {
     setTheme(nextTheme);
     try {

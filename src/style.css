@@ -30,6 +30,7 @@
   --tile-text: #26332a;
   --blank-tile: #d1e5f2;
   --blank-ink: #294c67;
+  --blank-letter-ink: #fff;
   --archive-tile: #8054a5;
   --archive-tile-edge: #5b357c;
   --archive-tile-ink: #fff9ff;
@@ -2016,6 +2017,11 @@ label + label {
   --tile-letter-shadow: none;
   background: var(--blank-tile);
   color: var(--blank-ink);
+}
+:where(:root[data-blank-tile-text]) .tile-face:is(.blank, .pending-blank) {
+  --tile-face-edge: var(--tile-edge);
+  background: var(--tile);
+  color: var(--blank-letter-ink);
 }
 .tile-face-content {
   --tile-letter-size: clamp(6px, 56cqi, 24px);
@@ -5137,6 +5143,9 @@ label + label {
   font-size: 22px;
   font-weight: 500;
 }
+:where(:root[data-blank-tile-text]) .entry-blank {
+  fill: var(--blank-letter-ink);
+}
 .entry-chevrons {
   --entry-chevron-reach: 58%;
   color: #fff;
@@ -5235,19 +5244,26 @@ label + label {
   background: var(--cell);
   box-shadow: none;
 }
-.board-grid[data-preview-player="opponent"] .square.occupied.ghost:not(.blank, [data-revealed-premium]),
-.rack-entry[data-replay-opponent] .rack-tile.move-preview .rack-face:not(.blank) {
+.board-grid[data-preview-player="opponent"] .square.occupied.ghost:not([data-revealed-premium], .blank:where(:root:not([data-blank-tile-text]) *)),
+.rack-entry[data-replay-opponent] .rack-tile.move-preview .rack-face:not(.blank:where(:root:not([data-blank-tile-text]) *)) {
   --preview-dark: #ba6b66;
   --preview-tint: #efaaa2;
   --preview-edge: #893934;
   color: #260c0b;
 }
-.square.occupied.ghost.blank,
-.rack-tile.move-preview .rack-face.blank:not(.rack-entry[data-recorded-preview]:not([data-replay-opponent]) *) {
+:where(:root:not([data-blank-tile-text])) .square.occupied.ghost.blank,
+:where(:root:not([data-blank-tile-text])) .rack-tile.move-preview .rack-face.blank:not(.rack-entry[data-recorded-preview]:not([data-replay-opponent]) *) {
   --preview-dark: #648fb8;
   --preview-tint: #b3d2ed;
   --preview-edge: #355e83;
   color: #06131f;
+}
+:where(:root[data-blank-tile-text]) :is(
+  .square.occupied.ghost:not([data-revealed-premium], .move-heatmap-board *),
+  .square[data-entry-preview],
+  .rack-tile.move-preview .rack-face
+).blank > .tile-face-content {
+  color: var(--blank-letter-ink);
 }
 .square.occupied.ghost::before,
 .rack-tile.move-preview .rack-face::before {
@@ -5321,7 +5337,7 @@ label + label {
 .board-entry .square.occupied:not(.ghost) {
   -webkit-touch-callout: none;
 }
-.square.word-hover.blank {
+:where(:root:not([data-blank-tile-text])) .square.word-hover.blank {
   background-color: color-mix(in srgb, var(--blank-tile), var(--word-highlight) 60%);
 }
 .square.occupied.word-hover:is(.archive-edit, .trial-tile) {
@@ -5914,7 +5930,7 @@ label + label {
   font-size: 10px;
   font-weight: 700;
 }
-.mini-tiles .blank { background: var(--blank-tile); color: var(--blank-ink); }
+:where(:root:not([data-blank-tile-text])) .mini-tiles .blank { background: var(--blank-tile); color: var(--blank-ink); }
 .rack-simulation-actions .button { min-height: 30px; padding: 5px 9px; font-size: 11px; }
 .rack-simulation [aria-label="Exchange results"] { width: 100%; }
 .rack-simulation-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; margin: 1px 0 6px; }
@@ -5974,9 +5990,12 @@ label + label {
 .opponent-rack-tiles span {
   border-bottom-width: 2px;
 }
-.opponent-rack-tiles .blank,
-.mini-tiles.opponent > .blank {
+:where(:root:not([data-blank-tile-text])) :is(.opponent-rack-tiles .blank, .mini-tiles.opponent > .blank) {
   background: var(--blank-tile);
+}
+:where(:root[data-blank-tile-text]) :is(.mini-tiles, .opponent-rack-tiles) .blank::after {
+  content: "0";
+  color: var(--blank-letter-ink);
 }
 .tile-pool {
   container-type: inline-size;
@@ -7024,10 +7043,14 @@ label + label {
   color: light-dark(#85500d, #ffce83);
   font-weight: 650;
 }
-.square[data-draft-tile]:not(.blank) {
+.square[data-draft-tile]:not(.blank),
+:where(:root[data-blank-tile-text]) .square[data-draft-tile].blank {
   --tile-letter-shadow: none;
   background: light-dark(#cfe7d4, #3b6447);
   color: var(--text);
+}
+:where(:root[data-blank-tile-text]) .square[data-draft-tile].blank {
+  color: var(--blank-letter-ink);
 }
 .square[data-missing-rack] {
   --tile-letter-shadow: none;
@@ -8234,6 +8257,9 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
   background: var(--drawn-tile, #acd2e7);
   color: var(--drawn-tile-ink, #122d3d);
   box-shadow: inset 0 var(--tile-face-shadow-offset) var(--drawn-tile-edge, #6e96ab);
+}
+:where(:root[data-blank-tile-text]) .replay-draw-shelf .rack-face.blank {
+  color: var(--blank-letter-ink);
 }
 .rack-tile .rack-face.unknown {
   border: 1px dashed #90b6ca;

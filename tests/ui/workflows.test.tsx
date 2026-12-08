@@ -10288,6 +10288,34 @@ test("platform themes default on for a saved Crossplay game and can be disabled 
   expect(standardColors()).toBe(false);
 });
 
+test("blank tile text coloring defaults off and persists across reloads", async () => {
+  localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({ usePlatformThemes: false }));
+  const user = userEvent.setup();
+  const app = render(<App />);
+  const textColorEnabled = () => document.documentElement.hasAttribute("data-blank-tile-text");
+  const option = () => within(screen.getByRole("dialog", { name: "Settings" }))
+    .getByRole<HTMLInputElement>("checkbox", { name: "Color blank tile text instead of the background" });
+  const openSettings = () => user.click(cell("Settings"));
+
+  await screen.findByRole("heading", { name: /First game/ });
+  await openSettings();
+  expect(option().checked).toBe(false);
+  expect(textColorEnabled()).toBe(false);
+  await user.click(option());
+  expect(textColorEnabled()).toBe(true);
+  expect(document.documentElement.hasAttribute("data-standard-game-colors")).toBe(true);
+
+  app.unmount();
+  expect(textColorEnabled()).toBe(false);
+  render(<App />);
+  await screen.findByRole("heading", { name: /First game/ });
+  expect(textColorEnabled()).toBe(true);
+  await openSettings();
+  expect(option().checked).toBe(true);
+  await user.click(option());
+  expect(textColorEnabled()).toBe(false);
+});
+
 test("workspace settings keep board previews visible with plain rack tiles and persist across reloads", async () => {
   const hardware = vi.spyOn(navigator, "hardwareConcurrency", "get").mockReturnValue(8);
   const user = userEvent.setup();

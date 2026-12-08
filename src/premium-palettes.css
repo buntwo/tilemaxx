@@ -61,6 +61,7 @@
   --blank-tile: light-dark(#ffd2e2, #f3b8cf);
   --blank-edge: light-dark(#ca8da8, #b87f99);
   --blank-ink: #552640;
+  --blank-letter-ink: #000;
   --drawn-tile: #326986;
   --drawn-tile-edge: #254c61;
   --drawn-tile-ink: #fff;
@@ -76,7 +77,7 @@
   text-shadow: 0 0 1px #112d50, 0 1px 1px #112d50;
 }
 
-:where(:root:not([data-standard-game-colors])) .app-shell[data-premium-palette="crossplay"] .replay-draw-shelf .rack-face.blank {
+:where(:root:not([data-standard-game-colors], [data-blank-tile-text])) .app-shell[data-premium-palette="crossplay"] .replay-draw-shelf .rack-face.blank {
   --drawn-tile: var(--blank-tile);
   --drawn-tile-edge: var(--blank-edge);
   --drawn-tile-ink: var(--blank-ink);
