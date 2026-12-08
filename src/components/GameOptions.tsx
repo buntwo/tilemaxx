@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   Archive,
   Check,
-  ChevronDown,
   CircleHelp,
   Copy,
   Download,
@@ -258,11 +257,8 @@ export default function GameOptions({
           </form>
           {atTagLimit && <p className="muted">This game can have {MAX_GAME_TAGS} tags in addition to {CUSTOM_PREMIUMS_TAG}.</p>}
         </section>
-        <details className="game-option-manage">
-          <summary>
-            Manage game
-            <ChevronDown size={16} aria-hidden="true" />
-          </summary>
+        <section className="game-option-manage" aria-labelledby="game-option-manage">
+          <h3 id="game-option-manage">Manage game</h3>
           <div className="game-option-list game-option-split" role="group" aria-label="Start or duplicate">
             <button
               aria-label="Start new game"
@@ -358,7 +354,7 @@ export default function GameOptions({
               <span>Delete game<small>Permanently removes the game and history</small></span>
             </button>
           </div>
-        </details>
+        </section>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
     </Modal>

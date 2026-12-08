@@ -2708,12 +2708,6 @@ async function openGameOptions(user: ReturnType<typeof userEvent.setup>) {
   await user.click(cell("Game options"));
   return within(screen.getByRole("dialog", { name: "Game options" }));
 }
-
-async function openGameManagement(user: ReturnType<typeof userEvent.setup>) {
-  const options = await openGameOptions(user);
-  await user.click(options.getByText("Manage game", { selector: "summary" }));
-  return options;
-}
 const trackedScore = () =>
   screen.queryByRole("button", { name: "Replay finish animation" }) ??
   screen.getByRole("group", { name: "Tracked score" });
@@ -3390,7 +3384,7 @@ test.each([false, true])("game options export the saved game offline during repl
   const slider = screen.getByRole("slider", { name: "Replay moves" });
   if (archived) expect(slider.closest(".phone-board-column")?.hasAttribute("data-live")).toBe(false);
   fireEvent.change(slider, { target: { value: "1" } });
-  const options = await openGameManagement(user);
+  const options = await openGameOptions(user);
   const createObjectURL = vi.fn((_file: Blob) => "blob:game-export");
   vi.stubGlobal("URL", class extends URL {
     static createObjectURL = createObjectURL;
@@ -3925,10 +3919,10 @@ test("archiving drops undo history, keeps replay and endgame racks, and allows l
   expect(strip.getByText("Final board")).toBeTruthy();
 
   fireEvent.change(slider, { target: { value: "1" } });
-  const restoreOptions = await openGameManagement(user);
+  const restoreOptions = await openGameOptions(user);
   const boardTools = within(restoreOptions.getByRole("region", { name: "Board tools" }));
   const restore = boardTools.getByRole("button", { name: "Restore game" });
-  expect(restoreOptions.getByText("Manage game").closest("details")?.contains(restore)).toBe(false);
+  expect(within(restoreOptions.getByRole("region", { name: "Manage game" })).queryByRole("button", { name: "Restore game" })).toBeNull();
   await user.click(restore);
   expect(slider).toHaveProperty("value", "3");
   expect(cell("A1: TW")).toBeTruthy();
@@ -6302,7 +6296,7 @@ test("game options archive the current game and open a blank game with today's d
   const user = await start();
   await waitFor(() => expect(current().revision).toBe(1));
   await typeRack(user, "CAT");
-  let options = await openGameManagement(user);
+  let options = await openGameOptions(user);
   expect(options.getByRole("button", { name: "Archive game" })).toBeTruthy();
   await user.click(
     options.getByRole("button", { name: "Archive & start new game" }),
@@ -6332,7 +6326,7 @@ test("game options archive the current game and open a blank game with today's d
     screen.getByRole("region", { name: "Archived games" }),
   );
   await user.click(archive.getByRole("button", { name: /^First game/ }));
-  options = await openGameManagement(user);
+  options = await openGameOptions(user);
   expect(options.getByRole("button", { name: "Move to Active games" })).toBeTruthy();
   expect(options.queryByRole("button", { name: "Archive & start new game" })).toBeNull();
 });
@@ -6351,7 +6345,7 @@ test("starting a new game from Active games keeps the current game and copies it
   remote.games[0] = original;
   const user = await start();
   await waitFor(() => expect(current().revision).toBe(original.revision));
-  const options = await openGameManagement(user);
+  const options = await openGameOptions(user);
   const startRow = options.getByRole("group", { name: "Start or duplicate" });
   const archiveRow = options.getByRole("group", { name: "Archive actions" });
   expect(within(startRow).getByRole("button", { name: "Duplicate game" })).toBeTruthy();
@@ -6470,7 +6464,7 @@ test("solo games track one score, use the whole bag, and restart solo from the a
   expect(review.getByRole("button", { name: "Find alternatives" })).toBeTruthy();
   await user.click(review.getByRole("button", { name: "Close dialog" }));
 
-  const options = await openGameManagement(user);
+  const options = await openGameOptions(user);
   await user.click(options.getByRole("button", { name: "End game" }));
   const finish = within(screen.getByRole("dialog", { name: "End game" }));
   expect(finish.getAllByRole("spinbutton")).toHaveLength(1);
@@ -6482,7 +6476,7 @@ test("solo games track one score, use the whole bag, and restart solo from the a
   const archive = within(screen.getByRole("region", { name: "Archived games" }));
   await user.click(archive.getByRole("button", { name: /^Practice run/ }));
   expect(scoreTotals()).toBe("10");
-  const archivedOptions = await openGameManagement(user);
+  const archivedOptions = await openGameOptions(user);
   await user.click(archivedOptions.getByRole("button", { name: /^Start new game/ }));
   await screen.findByText("New game started.");
   expect(remote.games[2]).toMatchObject({
@@ -6652,11 +6646,9 @@ test("starting another game from an archive copies settings onto a fresh board",
   const options = await openGameOptions(user);
   expect(options.getByRole("region", { name: "Board tools" })).toBeTruthy();
   expect(options.getByRole("region", { name: "Game details" })).toBeTruthy();
-  const manage = options.getByText("Manage game", { selector: "summary" });
-  expect(manage.closest("details")?.open).toBe(false);
-  await user.click(manage);
-  expect(manage.closest("details")?.open).toBe(true);
-  await user.click(options.getByRole("button", { name: /^Start new game/ }));
+  const manage = within(options.getByRole("region", { name: "Manage game" }));
+  expect(manage.getByRole("heading", { name: "Manage game" }).closest("details")).toBeNull();
+  await user.click(manage.getByRole("button", { name: "Start new game" }));
 
   await screen.findByText("New game started.");
   const fresh = remote.games[2];
@@ -6690,7 +6682,7 @@ test("new games and copies require a connection while a saved game stays editabl
   await act(() => store.refresh());
   const newGame = screen.getByRole<HTMLButtonElement>("button", { name: "New game" });
   expect(newGame.disabled).toBe(true);
-  const menu = await openGameManagement(user);
+  const menu = await openGameOptions(user);
   expect(menu.getByRole<HTMLButtonElement>("button", { name: "Duplicate game" }).disabled).toBe(true);
   await user.click(menu.getByRole("button", { name: "Close dialog" }));
   await typeRack(user, "CAT");
@@ -7338,7 +7330,7 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   expect(remote.games.find((g) => g.id === "archived")?.archivedBoard).toEqual(
     archivedBoard,
   );
-  await user.click((await openGameManagement(user)).getByRole("button", { name: "Restore game" }));
+  await user.click((await openGameOptions(user)).getByRole("button", { name: "Restore game" }));
   expect(cell("I8: empty")).toBeTruthy();
   expect(cell("H8: Z, start")).toBeTruthy();
   expect(screen.queryByText("Check tile counts")).toBeNull();
@@ -8271,7 +8263,7 @@ test("end game defaults to deductions and opens the finished archive when archiv
   const user = await start();
   await waitFor(() => expect(scoreTotals()).toBe("30–24"));
   async function openEndGame() {
-    const options = await openGameManagement(user);
+    const options = await openGameOptions(user);
     await user.click(options.getByRole("button", { name: "End game" }));
     return within(screen.getByRole("dialog"));
   }
@@ -8352,7 +8344,7 @@ test.each([false, true])("a finished game can be resumed and have another move r
   const before = current();
   expect(before.trackedMoves?.map(({ word }) => word)).toEqual(["CAT"]);
 
-  const options = await openGameManagement(user);
+  const options = await openGameOptions(user);
   await user.click(options.getByRole("button", { name: "End game" }));
   const finish = within(screen.getByRole("dialog", { name: "End game" }));
   if (!archive) await user.click(finish.getByRole("checkbox", { name: "Archive game" }));
@@ -8371,7 +8363,7 @@ test.each([false, true])("a finished game can be resumed and have another move r
     await chooseManualEntry(user);
     await user.keyboard("Q");
     expect(cell("A1: Q, edited after archiving")).toBeTruthy();
-    const management = await openGameManagement(user);
+    const management = await openGameOptions(user);
     expect(management.getByText("Ended", { selector: "dt" }).nextElementSibling
       ?.querySelector("time")?.getAttribute("datetime")).toBe(remote.games[0].archivedState?.scoring?.end?.endedAt);
     const resume = management.getByRole("button", { name: /Resume game/ });
@@ -8394,7 +8386,7 @@ test.each([false, true])("a finished game can be resumed and have another move r
   expect(remote.games[0].scoring?.end).toBeUndefined();
   expect(scoreTotals()).toBe("6–10");
   if (archive) {
-    await user.click((await openGameManagement(user)).getByRole("button", { name: "End game" }));
+    await user.click((await openGameOptions(user)).getByRole("button", { name: "End game" }));
     await user.click(within(screen.getByRole("dialog", { name: "End game" })).getByRole("button", { name: "End game" }));
     await act(() => store.flush());
     expect(remote.games[0].archivedState?.scoring?.end).toMatchObject({
@@ -8414,7 +8406,7 @@ test("end game can deduct rack points while the bag still contains tiles", async
     opponent: { points: 24, moves: 1, best: 24, bingos: 0 },
   };
   const user = await start();
-  const options = await openGameManagement(user);
+  const options = await openGameOptions(user);
   await user.click(options.getByRole("button", { name: "End game" }));
 
   const dialog = within(screen.getByRole("dialog", { name: "End game" }));
@@ -8453,7 +8445,7 @@ test.each([
     fixture.board.splice(112, 3, "C", "A", "T");
     fixture.rack = rack;
     const user = await start();
-    const options = await openGameManagement(user);
+    const options = await openGameOptions(user);
     await user.click(options.getByRole("button", { name: "End game" }));
 
     const dialog = within(screen.getByRole("dialog"));
@@ -9623,11 +9615,11 @@ test("unchanged positions reuse move results and missing pages can be reloaded",
 
 test("delete game requires confirmation, cancel retains it, deleting last game shows empty workspace", async () => {
   const user = await start();
-  await user.click((await openGameManagement(user)).getByRole("button", { name: /^Delete game/ }));
+  await user.click((await openGameOptions(user)).getByRole("button", { name: /^Delete game/ }));
   expect(remote.games).toHaveLength(1);
   await user.click(screen.getByRole("button", { name: "Keep game" }));
   expect(current()).toBeTruthy();
-  await user.click((await openGameManagement(user)).getByRole("button", { name: /^Delete game/ }));
+  await user.click((await openGameOptions(user)).getByRole("button", { name: /^Delete game/ }));
   await user.click(screen.getByRole("button", { name: "Delete permanently" }));
   await waitFor(() => expect(remote.games).toHaveLength(0));
   expect(store.snapshot.data!.games).toHaveLength(0);

@@ -4127,7 +4127,8 @@ label + label {
   gap: 14px;
 }
 .game-option-groups h3,
-.game-option-tags h3 {
+.game-option-tags h3,
+.game-option-manage h3 {
   margin: 0 0 6px;
   padding-inline: 6px;
   color: var(--muted);
@@ -4218,8 +4219,7 @@ label + label {
 }
 .game-word-list .icon-button { flex: none; }
 .game-option-list > button,
-.game-option-edit,
-.game-option-manage > summary {
+.game-option-edit {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -4240,8 +4240,7 @@ label + label {
   font-size: 13px;
 }
 .game-option-list svg,
-.game-option-edit svg,
-.game-option-manage > summary svg {
+.game-option-edit svg {
   flex: none;
 }
 .game-option-list small {
@@ -4252,27 +4251,13 @@ label + label {
   font-weight: 400;
 }
 .game-option-list > button:hover:not(:disabled),
-.game-option-edit:hover:not(:disabled),
-.game-option-manage > summary:hover {
+.game-option-edit:hover:not(:disabled) {
   background: var(--soft);
 }
 .game-option-manage {
   border-top: 1px solid var(--line);
   margin-top: 12px;
-  padding-top: 6px;
-}
-.game-option-manage > summary {
-  justify-content: space-between;
-  list-style: none;
-  cursor: pointer;
-  color: var(--primary);
-  -webkit-tap-highlight-color: transparent;
-}
-.game-option-manage > summary::-webkit-details-marker { display: none; }
-.game-option-manage[open] > summary svg { transform: rotate(180deg); }
-.game-option-manage[open] > summary {
-  margin-bottom: 5px;
-  background: var(--bg);
+  padding-top: 10px;
 }
 .game-option-split {
   display: grid;
@@ -4317,7 +4302,7 @@ label + label {
   .game-options-modal .icon-button { width: 44px; height: 44px; }
   .game-tag-list button { min-width: 44px; min-height: 44px; }
   .game-tag-form :is(input, button) { min-height: 44px; }
-  .game-options-modal :is(.game-option-list > button, .game-option-edit, .game-option-manage > summary, .game-word-list select, .game-option-details select) {
+  .game-options-modal :is(.game-option-list > button, .game-option-edit, .game-word-list select, .game-option-details select) {
     min-height: 44px;
   }
   .game-option-split > button { font-size: 13px; }
