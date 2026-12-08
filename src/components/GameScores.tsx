@@ -173,6 +173,7 @@ export default function GameScores({
   const [error, setError] = useState("");
   const [review, setReview] = useState<number | null>();
   const [baseline, setBaseline] = useState<Player>();
+  const [inspectedMove, setInspectedMove] = useState<number>();
   const openReview = onReview ?? setReview;
   function openEditor(index?: number) {
     const move = index === undefined ? undefined : history[index];
@@ -189,7 +190,8 @@ export default function GameScores({
   }
   const moves = useMemo(() => scoreHistoryMoves(turns, game), [turns, game]);
   const newestMoves = useMemo(() => [...moves].reverse(), [moves]);
-  const chartMoves = moves.slice(currentScoreStart(game, history));
+  const scoreStart = currentScoreStart(game, history);
+  const chartMoves = useMemo(() => moves.slice(scoreStart), [moves, scoreStart]);
   return (
     <section className="panel score-panel" aria-label="Game scores">
       <div className="score-header">
@@ -302,13 +304,19 @@ export default function GameScores({
         </button>
       )}
       {!!chartMoves.length && (
-        <ScoreChart moves={chartMoves} solo={solo} baseline={tracking || manual?.scores ? baseline : undefined} />
+        <ScoreChart
+          moves={chartMoves}
+          solo={solo}
+          baseline={tracking || manual?.scores ? baseline : undefined}
+          onInspectMove={setInspectedMove}
+        />
       )}
       <TrackedMoveHistory
         moves={moves}
         template={game.template}
         dictionaryId={game.dictionaryId}
         solo={solo}
+        highlightedMove={chartMoves.length ? inspectedMove : undefined}
         onSelect={(number) => openReview(number - 1)}
         onEdit={(number) => openEditor(number - 1)}
         onAdd={() => openEditor()}

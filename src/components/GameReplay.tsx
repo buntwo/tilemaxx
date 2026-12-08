@@ -390,7 +390,8 @@ export function ReplayScores({
         moves={chartMoves}
         solo={solo}
         baseline={baseline}
-        replay={{ index: frameIndex, scores, seek, finalBoard, onInspectMove: setInspectedMove }}
+        replay={{ index: frameIndex, scores, seek, finalBoard }}
+        onInspectMove={setInspectedMove}
       />
       <TrackedMoveHistory
         moves={moves}

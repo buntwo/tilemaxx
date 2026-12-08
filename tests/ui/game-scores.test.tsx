@@ -263,9 +263,11 @@ test.each(["live", "replay"])("%s history keeps the opening player first across 
   }
 });
 
-test("hovering archived chart points highlights their history rows without seeking", () => {
+test.each(["active", "archive"])("hovering %s chart points highlights their history rows without seeking", (view) => {
   const game = gameWithScores(35, 45);
-  game.archived = true;
+  game.archived = view === "archive";
+  game.scoring!.you.moves = 2;
+  game.scoring!.opponent.moves = 2;
   game.trackedMoves = [
     { player: "opponent", word: "CAT", score: 40, at: "" },
     { player: "you", word: "ART", score: 25, at: "" },
@@ -274,9 +276,9 @@ test("hovering archived chart points highlights their history rows without seeki
   ];
   const timeline = gameReplayTimeline(game);
   const seek = vi.fn();
-  const { container } = render(
+  const { container } = game.archived ? render(
     <ReplayScores {...timeline} sourceGame={game} index={timeline.frames.length} onReview={vi.fn()} seek={seek} />,
-  );
+  ) : show(game);
   const rows = within(screen.getByRole("table", { name: "Tracked moves" })).getAllByRole("row").slice(1);
   const highlighted = () => rows.filter((row) => row.hasAttribute("data-score-highlighted"));
   const graph = screen.getByRole("img", { name: /Running scores/ });
@@ -294,6 +296,19 @@ test("hovering archived chart points highlights their history rows without seeki
   hover(260);
   fireEvent.pointerLeave(graph);
   expect(highlighted()).toEqual([]);
+  if (!game.archived) {
+    const slider = screen.getByRole("slider", { name: "Inspect scores by move pair" });
+    fireEvent.focus(slider);
+    expect(highlighted()).toEqual([rows[1]]);
+    fireEvent.change(slider, { target: { value: "1" } });
+    expect(highlighted()).toEqual([rows[0]]);
+    fireEvent.blur(slider);
+    expect(highlighted()).toEqual([]);
+    fireEvent.click(graph, { clientX: 260 });
+    expect(highlighted()).toEqual([rows[0]]);
+    fireEvent.click(graph, { clientX: 260 });
+    expect(highlighted()).toEqual([]);
+  }
   expect(container.querySelector('[aria-current="step"]')).toBeNull();
   expect(seek).not.toHaveBeenCalled();
 });
@@ -751,10 +766,13 @@ test("the score chart starts over after a scoring reset and keeps the saved move
     "Move 2. Opponent 70 points, STEALER for 70 points, bingo. You 0 points",
   );
   expect(screen.getByText("Tracked move history").parentElement?.textContent).toContain("(2)");
+  fireEvent.focus(screen.getByRole("slider"));
+  expect(screen.getByRole("table", { name: "Tracked moves" }).querySelector("[data-score-highlighted]")).toBeTruthy();
   const scoring = { ...emptyScoring(), historyStart: 2 };
   rerender(<GameScores game={{ ...game, scoring }} onToggle={vi.fn()} onRecord={vi.fn()}
     onCorrection={vi.fn()} onChange={vi.fn()} />);
   expect(screen.queryByRole("figure", { name: "Score by move" })).toBeNull();
+  expect(screen.getByRole("table", { name: "Tracked moves" }).querySelector("[data-score-highlighted]")).toBeNull();
 
   rerender(<ReplayScores {...gameReplayTimeline(game)} sourceGame={game} index={2} onReview={vi.fn()} seek={vi.fn()} />);
   const table = within(await screen.findByRole("table", { name: "Tracked moves" }));

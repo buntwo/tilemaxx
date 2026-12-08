@@ -1598,7 +1598,6 @@ label + label {
 }
 .score-history-section {
   --score-history-inset: 5px;
-  --score-history-highlight: light-dark(#c7ccc9, #b5bcb8);
   border-top: 1px solid var(--line);
   margin-top: 12px;
   container: score-history / inline-size;
@@ -1649,7 +1648,7 @@ label + label {
 .score-history-section thead:has(+ tbody > tr:first-child[data-score-highlighted]) th,
 .score-history-section tbody tr:has(+ tr[data-score-highlighted]) td,
 .score-history-section tbody tr[data-score-highlighted] td {
-  border-bottom-color: var(--score-history-highlight);
+  border-bottom-color: white;
 }
 .score-history-section th {
   padding: 6px var(--score-history-inset);

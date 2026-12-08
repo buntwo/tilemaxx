@@ -149,16 +149,17 @@ export default function ScoreChart({
   solo = false,
   baseline,
   replay,
+  onInspectMove,
 }: {
   moves: readonly ChartMove[];
   solo?: boolean;
   baseline?: Player;
+  onInspectMove?: (number: number | undefined) => void;
   replay?: {
     index: number;
     scores: Record<Player, number>;
     seek: (index: number) => void;
     finalBoard?: boolean;
-    onInspectMove?: (number: number | undefined) => void;
   };
 }) {
   const chartPlayers = solo ? soloPlayers : players;
@@ -257,8 +258,7 @@ export default function ScoreChart({
       }
     : pair;
   const selectedX = x(index);
-  const inspectedMove = replay?.finalBoard && selected !== null ? pair.last || undefined : undefined;
-  const onInspectMove = replay?.onInspectMove;
+  const inspectedMove = !replayTurn && selected !== null ? pair.last || undefined : undefined;
 
   useLayoutEffect(() => {
     onInspectMove?.(inspectedMove);
