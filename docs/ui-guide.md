@@ -19,6 +19,8 @@ On narrow windows, the board and rack sit above Possible moves. Wider windows pu
 
 Use your browser’s Back and Forward buttons to return to a page or game. If you open a game from **Archived games**, Back restores the list’s filters and sort, and Forward reopens the last move you viewed. Copy the address to reopen the same view. A game link ending in `?move=6` opens replay at move 6, and `?review=6` opens that turn in **Review game**. Links also keep Stats filters and trend metric, the saved board template you’re editing, the UI guide tab, and an installed word list selected in the checker. Other search text, local files, unsaved form edits, and move analysis stay out of the address.
 
+Opening a game from **Archived games** starts at its saved final position. Board and rack edits stay in the current visit, including when you use **Undo**, **Redo**, **Clear board and rack**, or **Restore game**.
+
 | Name | Where to find it |
 | --- | --- |
 | **Sidebar** | The profile picker, game navigation, settings, UI guide, and keyboard shortcuts. Use the three-line **Open sidebar** button beside the page title or **Collapse sidebar** beside the Tilemaxx logo. |

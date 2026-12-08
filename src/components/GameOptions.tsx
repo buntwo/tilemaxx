@@ -43,11 +43,13 @@ type GameOptionDialog =
 
 export default function GameOptions({
   game,
+  position,
   board,
   dictionaries,
   online,
   boardLocked,
   onUpdate,
+  onUpdatePosition,
   profileGames,
   onUpdateMetadata,
   onSaveDetails,
@@ -60,11 +62,13 @@ export default function GameOptions({
   notify,
 }: {
   game: Game;
+  position: Game;
   board: string;
   dictionaries: readonly Dictionary[];
   online: boolean;
   boardLocked: boolean;
   onUpdate: (game: Game) => void;
+  onUpdatePosition: (game: Game) => void;
   profileGames: readonly Pick<Game, "tags">[];
   onUpdateMetadata: (game: Game) => void;
   onSaveDetails: (changes: Partial<EditableGameDetails>) => void;
@@ -82,7 +86,7 @@ export default function GameOptions({
   const atTagLimit = countOtherGameTags(game.tags) >= MAX_GAME_TAGS;
   const cannotAddTag = atTagLimit && gameTagKey(tag) !== CUSTOM_PREMIUMS_TAG;
   const connectionRequired = online ? undefined : "A server connection is required";
-  const position = game.archived && game.archivedBoard ? game.archivedState ?? game : game;
+  const archivedPosition = game.archived ? restoreArchivedGame(position) : game;
 
   async function openCreatedGame(create: () => Promise<Game>, message?: string) {
     setBusy(true);
@@ -116,7 +120,13 @@ export default function GameOptions({
   function toggleArchive() {
     onUpdate(
       game.archived
-        ? { ...game, archived: false, archivedBoard: undefined, archivedState: undefined }
+        ? {
+            ...archivedPosition,
+            archived: false,
+            archivedBoard: undefined,
+            archivedState: undefined,
+            replayRecovery: archivedPosition.archivedState?.replayRecovery ?? archivedPosition.replayRecovery,
+          }
         : archiveForReview(game),
     );
     if (!game.archived) onArchived();
@@ -164,9 +174,9 @@ export default function GameOptions({
               )}
               {game.archived && (
                 <button
-                  disabled={busy || boardLocked || !game.archivedBoard}
+                  disabled={busy || boardLocked}
                   onClick={() => {
-                    onUpdate(restoreArchivedGame(game));
+                    onUpdatePosition(archivedPosition);
                     onClose();
                     notify(
                       game.archivedState
@@ -188,7 +198,7 @@ export default function GameOptions({
           </section>
           <GameOptionDetails
             game={game}
-            end={position.scoring?.end ?? game.scoring?.end}
+            end={archivedPosition.scoring?.end ?? game.scoring?.end}
             board={board}
             dictionaries={dictionaries}
             disabled={busy}
@@ -291,9 +301,9 @@ export default function GameOptions({
               </button>
             )}
           </div>
-          {(position.scoring?.end || !game.archived) && (
+          {(archivedPosition.scoring?.end || !game.archived) && (
             <div className="game-option-list">
-              {position.scoring?.end ? (
+              {archivedPosition.scoring?.end ? (
                 <button disabled={busy} onClick={onResume}>
                   <Play size={17} aria-hidden="true" />
                   <span>
@@ -317,11 +327,11 @@ export default function GameOptions({
             <button
               disabled={busy || boardLocked}
               onClick={() => {
-                onUpdate({
-                  ...game,
-                  ...remember(game, CLEARED_BOARD),
-                  scoring: resetGameScoring(game),
-                  board: emptyBoard(game.template.size),
+                onUpdatePosition({
+                  ...position,
+                  ...remember(position, CLEARED_BOARD),
+                  scoring: resetGameScoring(position),
+                  board: emptyBoard(position.template.size),
                   rack: "",
                   excludedRackSlots: undefined,
                   requiredRackSlots: undefined,

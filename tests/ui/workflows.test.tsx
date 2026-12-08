@@ -3517,6 +3517,54 @@ test("archived replay updates the move link without adding browser history entri
   expect(location.pathname + location.search).toBe("/games/archived-replay?move=1");
 });
 
+test("archived position edits stay in the current visit and opening the game restores its final position", async () => {
+  const final = archiveForReview({ ...replayFixture(), id: "finished", name: "Finished match" });
+  const oldEdit = { ...final, board: [...final.board], rack: "XYZ" };
+  oldEdit.board[0] = "Q";
+  remote.games.push(oldEdit);
+  const user = await start(1200);
+  const openArchive = async () => {
+    await user.click(navLink("Archived games"));
+    await user.click(await screen.findByRole("button", { name: /^Finished match/ }));
+    await screen.findByText("Final board");
+    expect(cell("A1: TW")).toBeTruthy();
+    expect(rackTile(1).getAttribute("aria-label")).toBe(`Rack tile 1: ${final.rack[0]}`);
+    expect(cell("Undo")).toHaveProperty("disabled", true);
+  };
+  const assertClean = () => {
+    expect(screen.getByText("All changes saved")).toBeTruthy();
+    expect(screen.queryByText("Saving…")).toBeNull();
+    expect(store.getSnapshot().pending).toEqual([]);
+  };
+  await openArchive();
+  assertClean();
+
+  const options = await openGameOptions(user);
+  await user.click(options.getByRole("button", { name: /Clear board and rack/ }));
+  assertClean();
+  await user.click(cell("Undo"));
+  await user.click(cell("A1: TW"));
+  await chooseManualEntry(user);
+  await user.keyboard("Q");
+  expect(cell("A1: Q, edited after archiving")).toBeTruthy();
+  await user.click(cell("Undo"));
+  expect(cell("A1: TW")).toBeTruthy();
+  await user.click(cell("Redo"));
+  expect(cell("A1: Q, edited after archiving")).toBeTruthy();
+  await user.click(rackTile(1));
+  await user.keyboard("Z");
+  expect(rackTile(1).getAttribute("aria-label")).toBe("Rack tile 1: Z");
+  assertClean();
+
+  await act(() => store.flush());
+  expect(vi.mocked(fetch).mock.calls.some(([url, options]) =>
+    url === "/api/games/finished" && options?.method === "PUT")).toBe(false);
+  expect(store.getSnapshot().games.finished).toEqual(oldEdit);
+  expect(remote.games[1]).toEqual(oldEdit);
+  await openArchive();
+  assertClean();
+});
+
 test("archived game review analyzes recovered placements without leaving replay", async () => {
   const requests: Extract<PracticeRequest, { kind: "opponent-policy" | "opponent-policy-timeline" }>[] = [];
   vi.stubGlobal("Worker", class extends SolverWorker {
@@ -4062,12 +4110,14 @@ test.each([false, true])("Auto edits a completed board without recording a turn 
   expect(current().board[114]).toBe("");
   await user.keyboard("{Enter}");
 
-  expect(current().board[114]).toBe("S");
+  expect(cell(archived ? "J8: S, edited after archiving" : "J8: S")).toBeTruthy();
+  expect(current().board[114]).toBe(archived ? "" : "S");
   expect(current().archived).toBe(archived);
   expect(current().scoring?.end).toEqual(base.scoring.end);
   expect(current().trackedMoves).toEqual(base.trackedMoves);
   if (archived) expect(current().archivedBoard?.[114]).toBe("");
   await user.click(cell("Undo"));
+  expect(cell("J8: empty")).toBeTruthy();
   expect(current().board[114]).toBe("");
 });
 
@@ -7364,9 +7414,7 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   await store.flush();
   await act(() => store.refresh());
   expect(cell("I8: Z, edited after archiving")).toBeTruthy();
-  expect(remote.games.find((g) => g.id === "archived")?.archivedBoard).toEqual(
-    archivedBoard,
-  );
+  expect(remote.games.find((g) => g.id === "archived")?.board).toEqual(archivedBoard);
   await user.click((await openGameOptions(user)).getByRole("button", { name: "Restore game" }));
   expect(cell("I8: empty")).toBeTruthy();
   expect(cell("H8: Z, start")).toBeTruthy();
@@ -12064,7 +12112,7 @@ test("an archived game can solve an edited empty-bag position after closing Poss
   expect(store.getSnapshot().games[archived.id]).toMatchObject({
     archived: true,
     board: archived.board,
-    rack: "DSD",
+    rack: "DS",
     archivedState: { rack: "DS" },
   });
   await user.click(results.getByRole("button", { name: "Close opponent endgame" }));

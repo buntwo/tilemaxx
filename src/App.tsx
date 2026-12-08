@@ -51,6 +51,7 @@ import { useBoardZoom } from "./components/useBoardZoom";
 import LastPlay, { type LastPlayBag } from "./components/LastPlay";
 import { useGameFinish } from "./useGameFinish";
 import { useGameReplay } from "./useGameReplay";
+import { useArchivedPosition } from "./useArchivedPosition";
 import { ReplayControls, ReplayScores } from "./components/GameReplay";
 import {
   GameCalculations,
@@ -135,7 +136,6 @@ import {
   type Game,
   type Move,
   type Player,
-  archiveGame,
   gameWordLanguage,
   orderGames,
   redo,
@@ -354,7 +354,9 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const selectedGame = route.gameId ? linkedGame :
     profileGames.find((g) => g.id === lastViewed) ?? defaultGame;
   const gameId = route.gameId ?? selectedGame?.id ?? "";
-  const savedGame = selectedGame ? state.games[selectedGame.id] : undefined;
+  const storedGame = selectedGame ? state.games[selectedGame.id] : undefined;
+  const archive = useArchivedPosition(workspace === "games" ? storedGame : undefined);
+  const savedGame = archive.final ?? storedGame;
   const gameReplay = useGameReplay(
     workspace === "games" ? savedGame : undefined,
     !dialog && !(sidebarOverlay && sidebarDrawerOpen),
@@ -378,7 +380,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const recordedPreview = replay?.showRecorded ? replay.frame.position : undefined;
   const alternativePreview = replay?.alternativePreview;
   const replayDrawShelf = replay?.frames.some(({ draw }) => draw !== undefined) ?? false;
-  const game = gameReplay.position ?? savedGame;
+  const game = gameReplay.position ?? archive.position ?? savedGame;
   const boardZoom = useBoardZoom(
     workspace === "games" ? game?.id : undefined,
     preferences.showBoardZoomPreview,
@@ -661,21 +663,11 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   function update(next: Game) {
     setRestoredEndgame(undefined);
     if (historical) gameReplay.updateTrial(next);
-    else updateSavedGame(next);
+    else updatePosition(next);
   }
-  function updateSavedGame(next: Game) {
-    // Older archives have no saved baseline. Capture their board before the
-    // first edit so that additions stay marked after reloading or undoing.
-    if (next.archived && !next.archivedBoard) {
-      const previous = store.getSnapshot().games[next.id];
-      const baseline = archiveGame(previous ?? next);
-      next = {
-        ...next,
-        archivedBoard: baseline.archivedBoard,
-        archivedState: baseline.archivedState,
-      };
-    }
-    store.update(next);
+  function updatePosition(next: Game) {
+    if (storedGame?.archived && next.archived) archive.setEdited(next);
+    else store.update(next);
   }
   function resumeGame() {
     if (!savedGame) return;
@@ -683,13 +675,13 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     if (next === savedGame) return;
     editPosition();
     gameFinish.dismiss();
-    updateSavedGame(next);
+    store.update(next);
     chooseGame(next.id);
     setDialog(null);
     notify("Game resumed.");
   }
   function updateAfterTurn(next: Game) {
-    if (historical) {
+    if (historical || next.archived) {
       update(next);
       return;
     }
@@ -732,7 +724,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     const next = action === "undo" ? undo(savedGame) : redo(savedGame);
     if (next === savedGame) return;
     replay?.close();
-    updateSavedGame(next);
+    updatePosition(next);
   }
   function notify(text: string) {
     setToast(text);
@@ -2018,7 +2010,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                 "The board changed while you were reviewing. Close this import and try again with the latest game.",
               );
             replay?.close();
-            updateSavedGame(importBoard(latest, board, premiums, clearBoard));
+            store.update(importBoard(latest, board, premiums, clearBoard));
             setDialog(null);
             notify(
               clearBoard
@@ -2446,7 +2438,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
             editPosition();
             if (busy) solver.cancelSearch();
             solver.cancelBoardOdds();
-            updateSavedGame(archive ? archiveForReview(next) : next);
+            store.update(archive ? archiveForReview(next) : next);
             setDialog(null);
             notify(
               archive
@@ -2457,10 +2449,11 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           onClose={() => setDialog(null)}
         />
       )}
-      {dialog === "manage" && savedGame && (
+      {dialog === "manage" && storedGame && savedGame && (
         <GameOptions
           key={savedGame.id}
-          game={savedGame}
+          game={storedGame}
+          position={archive.position ?? savedGame}
           board={describeGameBoard(savedGame)}
           dictionaries={data.dictionaries}
           online={state.online}
@@ -2468,12 +2461,17 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           profileGames={profileGames}
           onUpdateMetadata={(next) => store.update(next)}
           onSaveDetails={(changes) => {
-            const current = store.getSnapshot().games[savedGame.id] ?? savedGame;
-            updateSavedGame({ ...current, ...changes });
+            const current = store.getSnapshot().games[storedGame.id] ?? storedGame;
+            store.update({ ...current, ...changes });
           }}
           onUpdate={(next) => {
             replay?.close();
-            updateSavedGame(next);
+            store.update(next);
+          }}
+          onUpdatePosition={(next) => {
+            replay?.close();
+            setRestoredEndgame(undefined);
+            updatePosition(next);
           }}
           onChooseGame={chooseGame}
           onResume={resumeGame}
