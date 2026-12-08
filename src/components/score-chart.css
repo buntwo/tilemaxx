@@ -1,8 +1,8 @@
 .score-chart {
-  margin: 16px 0 0;
+  container-type: inline-size;
+  margin: 8px 0 0;
 }
 
-.score-chart-heading,
 .score-chart-legend,
 .score-chart-player {
   display: flex;
@@ -10,12 +10,22 @@
 }
 
 .score-chart-heading {
-  justify-content: space-between;
-  gap: 6px 10px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(min(52%, 225px), 1fr) max-content;
+  align-items: center;
+  gap: 6px;
+  min-height: 80px;
 }
 
-.score-chart-heading h3 { font-size: 13px; }
+.score-chart-heading h3 {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.score-chart-heading h3 span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .score-chart-legend {
   flex-wrap: wrap;
   gap: 4px 16px;
@@ -23,6 +33,17 @@
   font-size: 11px;
 }
 .score-chart-legend .score-chart-player { flex: none; }
+
+@container (width >= 560px) {
+  .score-chart-heading { min-height: 62px; }
+}
+
+@container (width < 460px) {
+  .score-chart-legend {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
 
 .score-chart-player {
   justify-content: flex-start;
@@ -106,43 +127,48 @@
   pointer-events: none;
 }
 
-.score-chart-tooltip {
+.score-chart-tooltip-lane {
   position: relative;
+  align-self: stretch;
+}
+
+.score-chart-tooltip {
+  position: absolute;
+  top: 50%;
+  left: 0;
   width: max-content;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
   z-index: 1;
-  padding: 6px 8px;
+  padding: 3px 5px;
   border: 1px solid var(--line);
   border-radius: 7px;
   background: var(--surface);
   box-shadow: 0 4px 12px #0002;
   font-size: 11px;
-  line-height: 1.25;
-}
-
-.score-chart-plot > .score-chart-tooltip {
-  margin-block-start: 5px;
-  max-width: calc(var(--score-axis-right) - var(--score-axis-left));
-  /* Translation percentages use the card's own width. */
+  line-height: 1.2;
+  /* Translation percentages are relative to the card's width. */
   transform: translateX(clamp(
-    var(--score-axis-left),
-    calc(var(--score-cursor-x) - 50%),
-    calc(var(--score-axis-right) - 100%)
-  ));
+    0px,
+    calc(var(--score-tip-x) - 50%),
+    calc(var(--score-tip-space) - 100%)
+  )) translateY(-50%);
 }
 
-.score-chart-tooltip > strong { font-size: 12px; }
+.score-chart[data-replay] .score-chart-tooltip { background: var(--soft); }
 .score-chart-tooltip dl {
   display: grid;
   grid-template-columns: max-content max-content minmax(0, 1fr);
   align-items: center;
-  gap: 6px 5px;
-  margin: 7px 0 0;
+  gap: 2px 4px;
+  margin: 2px 0 0;
 }
 .score-chart-tooltip dl > div { display: contents; }
 .score-chart-tooltip dt {
-  padding-inline-end: 22px;
   color: var(--existing-letter);
 }
+.score-chart-tooltip .score-chart-swatch { inline-size: 10px; }
 .score-chart-tooltip dd { margin: 0; }
 
 .score-chart-total {
@@ -152,11 +178,7 @@
 }
 
 .score-chart-play {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 4px;
-  padding-inline-start: 6px;
+  padding-inline-start: 4px;
   border-inline-start: 1px solid var(--line);
   font-weight: 650;
   overflow-wrap: anywhere;
@@ -164,7 +186,7 @@
 
 .score-chart-play .bingo-badge {
   --bingo-badge-size: 12px;
-  margin: 0;
+  margin: 0 3px 0 0;
   border-radius: 3px;
 }
 .score-chart-play [data-move-id] { cursor: help; }
@@ -172,21 +194,44 @@
 .score-chart-action { font-weight: 500; }
 
 .score-chart-points {
+  margin-inline-start: 4px;
   color: var(--existing-letter);
   font-weight: 400;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.score-chart-replay-tooltip { padding-bottom: 6px; }
-.score-chart-replay-tooltip .score-chart-tooltip {
-  --replay-tip-width: min(230px, 100%);
-  left: clamp(0px, calc(var(--score-cursor-x) - var(--replay-tip-width) / 2), calc(100% - var(--replay-tip-width)));
-  width: var(--replay-tip-width);
-  background: var(--soft);
-}
-.score-chart-replay-tooltip .score-chart-tooltip dl { margin-top: 5px; }
 .score-chart-tooltip [data-unplayed] > :is(dt, dd) { color: var(--muted); font-weight: 400; }
 .score-chart-tooltip [data-unplayed] .score-chart-swatch { --series-color: var(--muted); }
 .score-chart-tooltip [data-current] .score-chart-play { color: var(--primary); }
 .score-chart-note { color: var(--muted); font-weight: 400; }
+
+@container (width < 375px) {
+  .score-chart-heading {
+    grid-template-columns: minmax(0, max-content) minmax(55%, 1fr) max-content;
+    gap: 4px;
+  }
+  .score-chart-legend .score-chart-player { gap: 4px; }
+  .score-chart-swatch { inline-size: 10px; }
+  .score-chart-tooltip { min-width: min(126px, 100%); }
+  .score-chart-tooltip .score-chart-swatch { display: none; }
+  .score-chart-tooltip dl { grid-template-columns: minmax(0, 1fr); }
+  .score-chart-tooltip dl > div {
+    position: relative;
+    display: grid;
+    grid-template-columns: max-content max-content minmax(0, 1fr);
+    gap: 1px 4px;
+  }
+  .score-chart-tooltip dd:last-child { grid-column: 1 / -1; }
+  .score-chart-play {
+    padding: 0;
+    border: 0;
+    font-size: 10px;
+  }
+  .score-chart-play .bingo-badge { --bingo-badge-size: 10px; }
+  .score-chart-points {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+  }
+}

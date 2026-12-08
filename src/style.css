@@ -1426,7 +1426,6 @@ label + label {
   margin-top: 12px;
   padding: 14px 16px 10px;
 }
-.score-header,
 .score-header label,
 .score-checkbox {
   display: flex;
@@ -1435,12 +1434,34 @@ label + label {
   gap: 8px;
 }
 .score-header {
-  justify-content: space-between;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+.score-header label {
+  grid-column: 3;
+  justify-self: end;
+  gap: 4px;
+  white-space: nowrap;
+}
+.score-review-button {
+  grid-column: 2;
+  min-height: 34px;
+  padding: 5px 8px;
+  font-size: 12px;
 }
 .score-header label,
 .score-checkbox {
   font-size: 12px;
+}
+@media (width <= 350px) {
+  .score-header h2 { font-size: 14px; }
+  .score-header label { font-size: 10px; }
+  .score-review-button {
+    padding-inline: 5px;
+    font-size: 11px;
+  }
 }
 .score-header input,
 .score-checkbox input {
@@ -1804,12 +1825,6 @@ label + label {
   width: 100%;
   color: var(--primary);
 }
-.score-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.score-actions,
 .score-action {
   margin-top: 8px;
 }

@@ -19,7 +19,7 @@ import { PLAYER_PROFILES, PLAYER_PROFILE_LABELS } from "../../shared/player-prof
 import { SIMULATED_STYLE_LABELS, simulatedStylesFor } from "../../shared/simulated-styles";
 import type { useReplayStyleAnalysis } from "../useReplayStyleAnalysis";
 import ReplayMoveExplanation from "./ReplayMoveExplanation";
-import { ScorePlayers, ScoreReviewActions } from "./GameScores";
+import { ScorePlayers, ScoreReviewButton } from "./GameScores";
 import MoveWord from "./MoveWord";
 import ScoreChart from "./ScoreChart";
 import { RackTileFace } from "./TileFace";
@@ -371,6 +371,7 @@ export function ReplayScores({
     >
       <div className="score-header">
         <h2>Game scores</h2>
+        {!!moves.length && <ScoreReviewButton onReview={onReview} />}
       </div>
       <ScorePlayers
         stats={finalScoring ?? stats}
@@ -381,7 +382,6 @@ export function ReplayScores({
         baseline={baseline}
         onBaselineChange={chartMoves.length ? setBaseline : undefined}
       />
-      {!!moves.length && <ScoreReviewActions onReview={onReview} />}
       <ScoreChart
         moves={chartMoves}
         solo={solo}

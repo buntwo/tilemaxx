@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Trophy } from "lucide-react";
 import type { Game, Player, PlayerScore } from "../../shared/model";
 import {
@@ -116,17 +116,11 @@ export function ScorePlayers({
   );
 }
 
-export function ScoreReviewActions({ onReview, children }: {
-  onReview: () => void;
-  children?: ReactNode;
-}) {
+export function ScoreReviewButton({ onReview }: { onReview: () => void }) {
   return (
-    <div className="score-actions">
-      <button type="button" className="button secondary" onClick={onReview}>
-        Review game
-      </button>
-      {children}
-    </div>
+    <button type="button" className="button secondary score-review-button" onClick={onReview}>
+      Review game
+    </button>
   );
 }
 
@@ -200,6 +194,7 @@ export default function GameScores({
     <section className="panel score-panel" aria-label="Game scores">
       <div className="score-header">
         <h2>Game scores</h2>
+        {!!moves.length && <ScoreReviewButton onReview={() => openReview(null)} />}
         <label>
           <input
             type="checkbox"
@@ -297,18 +292,14 @@ export default function GameScores({
           moves and count future plays.
         </p>
       ) : null}
-      {!!moves.length && (
-        <ScoreReviewActions onReview={() => openReview(null)}>
-          {onEditLastOpponentMove && (
-            <button
-              type="button"
-              className="button secondary"
-              onClick={onEditLastOpponentMove}
-            >
-              Edit last opponent move
-            </button>
-          )}
-        </ScoreReviewActions>
+      {!!moves.length && onEditLastOpponentMove && (
+        <button
+          type="button"
+          className="button secondary score-action"
+          onClick={onEditLastOpponentMove}
+        >
+          Edit last opponent move
+        </button>
       )}
       {!!chartMoves.length && (
         <ScoreChart moves={chartMoves} solo={solo} baseline={tracking || manual?.scores ? baseline : undefined} />

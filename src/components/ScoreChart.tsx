@@ -168,10 +168,12 @@ export default function ScoreChart({
   const heading = useId();
   const tooltipId = `${heading}-tooltip`;
   const svg = useRef<SVGSVGElement>(null);
+  const tooltipLane = useRef<HTMLDivElement>(null);
   const definitions = useMoveDefinitionContext();
-  const [width, setWidth] = useState(500);
+  const [layout, setLayout] = useState({ width: 500, laneLeft: 0, laneWidth: 0 });
+  const { width, laneLeft, laneWidth } = layout;
   const [hovered, setHovered] = useState<number | null>(null);
-  const [pointerInPlot, setPointerInPlot] = useState(false);
+  const [pointerInChart, setPointerInChart] = useState(false);
   const [focused, setFocused] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
   const [seekAnchor, setSeekAnchor] = useState<{ top: number }>();
@@ -224,7 +226,7 @@ export default function ScoreChart({
 
   // Keep the score card in place while the pointer travels to its word’s definition.
   const definingChartWord = definitions?.anchor?.closest(".score-chart-tooltip")?.id === tooltipId;
-  const activeHover = pointerInPlot || definingChartWord ? hovered : null;
+  const activeHover = pointerInChart || definingChartWord ? hovered : null;
   const replayTurn = replay?.finalBoard ? undefined : replay;
   const selected = replayTurn
     ? Math.max(
@@ -257,17 +259,28 @@ export default function ScoreChart({
 
   useLayoutEffect(() => {
     const element = svg.current;
-    if (!element) return;
+    const lane = tooltipLane.current;
+    if (!element || !lane) return;
     const measure = () => {
-      const measured = Math.round(element.getBoundingClientRect().width);
-      if (measured > 0) setWidth(measured);
+      const graph = element.getBoundingClientRect();
+      if (!graph.width) return;
+      const bounds = lane.getBoundingClientRect();
+      const width = Math.round(graph.width);
+      const laneLeft = bounds.left - graph.left;
+      const laneWidth = bounds.width;
+      setLayout((current) =>
+        current.width === width && current.laneLeft === laneLeft && current.laneWidth === laneWidth
+          ? current
+          : { width, laneLeft, laneWidth },
+      );
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
+    observer.observe(lane);
     return () => observer.disconnect();
-  }, []);
+  }, [relativeTo, solo]);
 
   useLayoutEffect(() => {
     if (!seekAnchor || !svg.current) return;
@@ -329,6 +342,7 @@ export default function ScoreChart({
                         className={play.bingo ? "bingo-move-word" : undefined}
                       />
                     )}
+                    <wbr />
                     <span className="score-chart-points">+{number.format(play.score)} pts</span>
                   </>
                 ) : muted ? (
@@ -349,9 +363,28 @@ export default function ScoreChart({
       className="score-chart"
       aria-labelledby={heading}
       data-replay={!!replay || undefined}
+      onPointerEnter={() => {
+        if (definingChartWord) setPointerInChart(true);
+      }}
+      onPointerLeave={() => {
+        setPointerInChart(false);
+        if (!definingChartWord) setHovered(null);
+      }}
     >
       <figcaption className="score-chart-heading">
-        <h3 id={heading}>Score by move{relativeTo && ` · Relative to ${relativeLabel}`}</h3>
+        <h3 id={heading}>
+          Score by move{relativeTo && <span> · Relative to {relativeLabel}</span>}
+        </h3>
+        <div
+          ref={tooltipLane}
+          className="score-chart-tooltip-lane"
+          style={{
+            "--score-tip-x": `${selectedX - laneLeft}px`,
+            "--score-tip-space": `${laneWidth}px`,
+          } as CSSProperties}
+        >
+          {scoreTooltip}
+        </div>
         <div className="score-chart-legend" aria-hidden="true">
           {chartPlayers.map((player) => (
             <span className="score-chart-player" key={player}>
@@ -361,26 +394,7 @@ export default function ScoreChart({
           ))}
         </div>
       </figcaption>
-      <div
-        className="score-chart-plot"
-        onPointerEnter={() => {
-          if (definingChartWord) setPointerInPlot(true);
-        }}
-        onPointerLeave={() => {
-          setPointerInPlot(false);
-          if (!definingChartWord) setHovered(null);
-        }}
-        style={
-          {
-            "--score-axis-left": `${left}px`,
-            "--score-axis-right": `${right}px`,
-            "--score-cursor-x": `${selectedX}px`,
-          } as CSSProperties
-        }
-      >
-        {replay && (
-          <div className="score-chart-replay-tooltip">{scoreTooltip}</div>
-        )}
+      <div className="score-chart-plot">
         <svg
           ref={svg}
           className="score-chart-graph"
@@ -393,7 +407,7 @@ export default function ScoreChart({
           }
           onPointerMove={(event) => {
             if (!replayTurn && event.pointerType !== "touch") {
-              setPointerInPlot(true);
+              setPointerInChart(true);
               setHovered(pairAt(event.clientX, event.currentTarget));
             }
           }}
@@ -520,7 +534,6 @@ export default function ScoreChart({
             setFocused(next);
           }}
         />
-        {!replay && scoreTooltip}
       </div>
     </figure>
   );

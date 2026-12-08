@@ -347,6 +347,9 @@ test("the score chart pairs adjacent plays and carries forward the score for a m
     { player: "you", word: "OX", score: 27, at: "2026-11-17" },
   ];
   show(game);
+  const panel = screen.getByRole("region", { name: "Game scores" });
+  const header = within(panel).getByRole("heading", { name: "Game scores" }).parentElement!;
+  expect(within(header).getByRole("button", { name: "Review game" })).toBeTruthy();
   const chart = screen.getByRole("figure", { name: "Score by move" });
   const graph = within(chart).getByRole("img", { name: /Running scores/ });
   fireEvent.pointerMove(graph);
@@ -363,6 +366,8 @@ test("the score chart pairs adjacent plays and carries forward the score for a m
   );
 
   const tooltip = chart.querySelector(".score-chart-tooltip")!;
+  expect(tooltip.closest("figcaption")).toBe(chart.querySelector("figcaption"));
+  expect(tooltip.closest(".score-chart-plot")).toBeNull();
   const plays = () => [...tooltip.querySelectorAll(".score-chart-play")]
     .map((play) => play.textContent);
   expect(plays()).toEqual(["OX+27 pts"]);
@@ -375,13 +380,11 @@ test("the score chart pairs adjacent plays and carries forward the score for a m
   const opponent = line("opponent")!;
   expect(you.map(([x]) => x)).toEqual(opponent.map(([x]) => x));
   expect(opponent[2][1]).toBe(opponent[1][1]);
-  const chartPosition = (name: string) => tooltip.parentElement!.style.getPropertyValue(name);
-  expect(chartPosition("--score-axis-left")).toBe(`${you[0][0]}px`);
-  expect(chartPosition("--score-axis-right")).toBe(`${you[2][0]}px`);
-  expect(chartPosition("--score-cursor-x")).toBe(`${you[2][0]}px`);
+  const cursorX = () => chart.querySelector(".score-chart-cursor")!.getAttribute("x1");
+  expect(cursorX()).toBe(you[2][0]);
 
   fireEvent.change(slider, { target: { value: "1" } });
-  expect(chartPosition("--score-cursor-x")).toBe(`${you[1][0]}px`);
+  expect(cursorX()).toBe(you[1][0]);
   expect(slider.getAttribute("aria-valuetext")).toBe(
     "Moves 1–2. Opponent 67 points, RATION for 67 points. You 80 points, PLANTED for 80 points, bingo",
   );
