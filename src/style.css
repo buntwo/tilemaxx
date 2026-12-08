@@ -4243,6 +4243,12 @@ label + label {
 .game-option-edit svg {
   flex: none;
 }
+.game-option-icons {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.game-option-archive-start-label { text-wrap: balance; }
 .game-option-list small {
   display: block;
   margin-top: 2px;

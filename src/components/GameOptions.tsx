@@ -294,12 +294,15 @@ export default function GameOptions({
             </button>
             {!game.archived && (
               <button
-                aria-label="Archive &amp; start new game"
                 disabled={busy || !online}
                 title={connectionRequired}
                 onClick={() => void archiveAndStartNewGame()}
               >
-                <Archive size={17} aria-hidden="true" /> Archive &amp; start
+                <span className="game-option-icons" aria-hidden="true">
+                  <Archive size={17} />
+                  <Plus size={17} />
+                </span>
+                <span className="game-option-archive-start-label">Archive &amp; start new</span>
               </button>
             )}
           </div>

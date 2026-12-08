@@ -6304,7 +6304,7 @@ test("game options archive the current game and open a blank game with today's d
   let options = await openGameOptions(user);
   expect(options.getByRole("button", { name: "Archive game" })).toBeTruthy();
   await user.click(
-    options.getByRole("button", { name: "Archive & start new game" }),
+    options.getByRole("button", { name: "Archive & start new" }),
   );
   await screen.findByText("Game archived. New game started.");
   expect(localStorage.getItem("tilewise:game")).toBe("g1");
@@ -6333,7 +6333,7 @@ test("game options archive the current game and open a blank game with today's d
   await user.click(archive.getByRole("button", { name: /^First game/ }));
   options = await openGameOptions(user);
   expect(options.getByRole("button", { name: "Move to Active games" })).toBeTruthy();
-  expect(options.queryByRole("button", { name: "Archive & start new game" })).toBeNull();
+  expect(options.queryByRole("button", { name: "Archive & start new" })).toBeNull();
 });
 
 test("starting a new game from Active games keeps the current game and copies its settings", async () => {
@@ -6355,7 +6355,7 @@ test("starting a new game from Active games keeps the current game and copies it
   const archiveRow = options.getByRole("group", { name: "Archive actions" });
   expect(within(startRow).getByRole("button", { name: "Duplicate game" })).toBeTruthy();
   expect(within(archiveRow).getByRole("button", { name: "Archive game" })).toBeTruthy();
-  expect(within(archiveRow).getByRole("button", { name: "Archive & start new game" })).toBeTruthy();
+  expect(within(archiveRow).getByRole("button", { name: "Archive & start new" })).toBeTruthy();
   expect(startRow.nextElementSibling).toBe(archiveRow);
   const end = options.getByRole("button", { name: "End game" });
   expect(archiveRow.nextElementSibling).toBe(end.parentElement);
