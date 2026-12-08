@@ -70,9 +70,11 @@ export default memo(function MoveHeatmapOutline({ coverage, size }: {
     if (!element || !grid) return;
     const measure = () => {
       const gap = parseFloat(getComputedStyle(grid).columnGap);
-      const width = parseFloat(getComputedStyle(element).width);
-      // The viewBox uses one grid pitch per square. Move from mid-gap to the tile edge.
-      setInset(gap > 0 && width > 0 ? gap * size / (2 * width) : 0);
+      const style = getComputedStyle(element);
+      const width = parseFloat(style.width);
+      const stroke = parseFloat(style.strokeWidth) || 0;
+      // Place the stroke's inside edge against the tile. The path runs half a stroke farther out.
+      setInset(gap > 0 && width > 0 ? (gap - stroke) * size / (2 * width) : 0);
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;

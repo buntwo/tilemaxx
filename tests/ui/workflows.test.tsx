@@ -9056,17 +9056,17 @@ test("the rounded heatmap outline follows holes and keeps diagonally touching re
   expect(outline()?.match(/Q/g)).toHaveLength(8);
 });
 
-test("the heatmap outline insets outer edges and extends around holes toward the shaded squares", () => {
+test("the heatmap outline hugs the outside of shaded edges, including around holes", () => {
   const ring = Uint32Array.of(1, 1, 1, 1, 0, 1, 1, 1, 1);
   const { container } = render(
     <div style={{ columnGap: "4px" }}>
-      <style>{".move-heatmap-outline { width: 60px; }"}</style>
+      <style>{".move-heatmap-outline { width: 60px; stroke-width: 1px; }"}</style>
       <MoveHeatmapOutline coverage={ring} size={3} />
     </div>,
   );
   const path = container.querySelector("path")?.getAttribute("d");
-  expect(path).toContain("Q0.1 0.1");
-  expect(path).toContain("Q0.9 0.9");
+  expect(path).toContain("Q0.075 0.075");
+  expect(path).toContain("Q0.925 0.925");
 });
 
 test.each([390, 1200])("the heatmap marks covered played tiles and preserves the outline during previews at %s px", async (width) => {
