@@ -494,7 +494,8 @@ test("the score chart pairs adjacent plays and carries forward the score for a m
   expect(tooltip.closest(".score-chart-plot")).toBeNull();
   const plays = () => [...tooltip.querySelectorAll(".score-chart-play")]
     .map((play) => play.textContent);
-  expect(plays()).toEqual(["OX+27 pts"]);
+  expect(plays()).toEqual(["OX+27 pts", "No recorded play"]);
+  expect(tooltip.querySelector("[data-unplayed] .score-chart-total")?.textContent).toBe("67");
   const line = (player: string) =>
     chart.querySelector(`.score-chart-line.score-chart-${player}`)
       ?.getAttribute("points")

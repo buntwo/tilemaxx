@@ -321,7 +321,7 @@ export default function ScoreChart({
       <dl>
         {detailPlayers.map((player) => {
           const play = displayed.plays[player];
-          const muted = replay && pair.last > 0 && !play;
+          const muted = pair.last > 0 && !play;
           const current = replayTurn && play?.number === replayTurn.index;
           return (
             <div
@@ -369,7 +369,6 @@ export default function ScoreChart({
     <figure
       className="score-chart"
       aria-labelledby={heading}
-      data-replay={!!replay || undefined}
       onPointerEnter={() => {
         if (definingChartWord) setPointerInChart(true);
       }}

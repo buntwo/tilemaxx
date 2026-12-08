@@ -144,7 +144,7 @@
   padding: 3px 5px;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: var(--surface);
+  background: var(--soft);
   box-shadow: 0 4px 12px #0002;
   font-size: 11px;
   line-height: 1.2;
@@ -156,7 +156,6 @@
   )) translateY(-50%);
 }
 
-.score-chart[data-replay] .score-chart-tooltip { background: var(--soft); }
 .score-chart-tooltip dl {
   display: grid;
   grid-template-columns: max-content max-content minmax(0, 1fr);
