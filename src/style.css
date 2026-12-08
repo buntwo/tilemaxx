@@ -7080,10 +7080,13 @@ label + label {
 }
 .square[data-missing-rack] {
   --tile-letter-shadow: none;
-  background: light-dark(#fff1d8, #4b371c);
-  color: light-dark(#85500d, #ffce83);
+  --missing-rack-color: light-dark(#85500d, #ffce83);
   box-shadow: none;
-  border: 1px dashed currentColor;
+  border: 1px dashed var(--missing-rack-color);
+}
+.square[data-missing-rack]:not([data-entry-preview="invalid"], [data-entry-preview="ghost-invalid"]) {
+  background: light-dark(#fff1d8, #4b371c);
+  color: var(--missing-rack-color);
 }
 .own-play-buttons {
   display: flex;

@@ -190,7 +190,7 @@ export default function Board({
     const tile = entryTile?.letter || board[i] || placed.get(i) || "",
       trial = trialTiles?.has(i),
       draft = draftTiles?.has(i),
-      missing = missingRackTiles?.get(i),
+      missing = entryTile ? entryTile.missingRackTile : missingRackTiles?.get(i),
       ghost = !board[i] && placed.has(i),
       archiveEdit = Boolean(
         archivedBoard && board[i] && board[i] !== archivedBoard[i],

@@ -4072,6 +4072,30 @@ test.each([false, true])("Auto records your play with a rack blank (solo=%s)", a
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "you", word: "CAT", score: 8 });
 });
 
+test.each(["EG", "EG?"])("Auto checks the rack separately for both preview directions (%s)", async (rack) => {
+  const fixture = { ...game(), rack, solo: true as const, revision: 1 };
+  fixture.board[112] = "S";
+  fixture.board[127] = "L";
+  remote.games[0] = fixture;
+  opponentEntryWorker(undefined, new Set(["SEA", "SE", "LA"]));
+  const user = await start();
+  const tile = (square: string) => screen.getByRole("button", { name: new RegExp(`^${square}: A`) });
+
+  await user.click(cell("I8: empty"));
+  await user.keyboard("EA");
+  const warning = rack.includes("?") ? "A blank" : "A, missing A from rack";
+  expect(tile("J8").getAttribute("aria-label")).toContain(warning);
+  expect(tile("I9").getAttribute("aria-label")).toContain(warning);
+  await waitFor(() => expect(tile("I9").dataset.entryPreview).toBe("ghost-invalid"));
+
+  await user.keyboard("{ArrowDown}");
+  expect(tile("I9").dataset.entryPreview).toBe("invalid");
+  expect(tile("I9").getAttribute("aria-label")).toContain(warning);
+  expect(tile("J8").getAttribute("aria-label")).toContain(warning);
+  expect(current().board[114]).toBe("");
+  expect(current().board[128]).toBe("");
+});
+
 test("Auto keeps your preview available while correcting a missing rack tile", async () => {
   remote.games[0] = { ...game(), rack: "CAE", firstPlayer: "you", revision: 1 };
   opponentEntryWorker();

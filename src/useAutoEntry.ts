@@ -28,6 +28,7 @@ export type AutoEntryTile = Placement & {
   tone: "ghost" | "solid" | "invalid" | "ghost-invalid";
   directions: Direction[];
   invalidWords: string[];
+  missingRackTile?: string;
 };
 
 const directions: Direction[] = ["across", "down"];
@@ -381,6 +382,8 @@ export function useAutoEntry(
   return {
     active,
     marks,
+    paths,
+    previewDirection: preview.direction,
     target: checking && !chosen ? undefined : target,
     selected,
     single,

@@ -173,18 +173,25 @@ export default function BoardEntry({
   const manualDraft = ownPlay
     ? prepareOwnPlay(game, draftHistory.current.board, draftHistory.current.direction)
     : undefined;
+  const autoDrafts = ownPlay && typingAuto
+    ? autoEntry.paths.map(({ board, direction }) => ({
+        direction,
+        ...prepareOwnPlay(game, board, direction),
+      }))
+    : [];
   const draft = ownPlay && typingAuto
-    ? autoEntry.target && prepareOwnPlay(game, autoEntry.target.board, autoEntry.target.direction)
+    ? autoDrafts.find(({ direction }) => direction === autoEntry.target?.direction)
     : manualDraft;
-  const entryTiles = useMemo(() => {
-    if (!typingAuto || !draft) return autoEntry.marks;
-    const tiles = new Map(autoEntry.marks);
-    for (const { index, letter } of draft.tiles) {
-      const tile = tiles.get(index);
-      if (tile && tile.letter !== letter) tiles.set(index, { ...tile, letter });
+  const entryTiles = new Map(autoEntry.marks);
+  const previewDirection = autoEntry.previewDirection ?? "across";
+  for (const { direction, tiles, missing } of autoDrafts) {
+    for (const { index, letter } of tiles) {
+      const mark = entryTiles.get(index);
+      // Shared squares follow the displayed path. Each branch checks its own rack.
+      if (!mark || (direction !== previewDirection && mark.directions.includes(previewDirection))) continue;
+      entryTiles.set(index, { ...mark, letter, missingRackTile: missing.get(index) });
     }
-    return tiles;
-  }, [autoEntry.marks, draft, typingAuto]);
+  }
   const placement = draft?.placement;
   const missing = !!draft?.missing.size;
   const checkingRack = missing && confirmingRack && !!placement;
