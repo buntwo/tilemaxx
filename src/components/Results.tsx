@@ -887,10 +887,10 @@ export default function Results({
   const total = shortlistActive ? filteredShortlist.length : page.total;
   const displayedTotal = shortlistActive ? total : page.displayedTotal;
   const hiddenMoves = total - displayedTotal;
-  const exactCount = shortlistActive
+  const solvedCount = shortlistActive
     ? sort === "endgame" ? filteredShortlist.filter(({ id }) => exactEndgameSpreads?.[id] !== undefined).length : 0
-    : page.exactEndgameCount ?? 0;
-  const endgameDivider = exactCount > 0 && exactCount < displayedTotal ? exactCount : -1;
+    : page.solvedEndgameCount ?? 0;
+  const endgameDivider = solvedCount > 0 && solvedCount < displayedTotal ? solvedCount : -1;
   const start = shortlistActive ? 0 : page.start;
   const visible = shortlistActive ? filteredShortlist : page.visible;
   const pagePending = shortlistActive
@@ -1901,7 +1901,7 @@ export default function Results({
                       <span
                         className="result-endgame-divider"
                         role="separator"
-                        aria-label="End of exact swings"
+                        aria-label="End of solved endgame lines"
                       />
                     )}
                     <button

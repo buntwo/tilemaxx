@@ -121,7 +121,7 @@ export interface MovePage {
   styleChoice?: { move?: Move; exchange?: StyleExchange };
   utilities?: Record<string, MoveUtility>;
   endgame?: Record<string, EndgameEstimate>;
-  exactEndgameCount?: number;
+  solvedEndgameCount?: number;
   locatedIndex?: number;
   error?: string;
 }
@@ -192,12 +192,14 @@ export function replyAdjustedPoints(move: Move, delta: number | undefined) {
   return delta === undefined ? undefined : move.score - delta;
 }
 
-function isExactEndgame(
+function endgameSortPriority(
   move: Move,
   estimates?: ReadonlyMap<string, EndgameEstimate>,
   exactSpreads?: MoveQuery["exactEndgameSpreads"],
 ) {
-  return exactSpreads?.[move.id] !== undefined || !!estimates?.get(move.id)?.exact;
+  // A certified swing can be available before its full continuation is solved.
+  if (exactSpreads?.[move.id] !== undefined) return 2;
+  return estimates?.get(move.id)?.exact ? 1 : 0;
 }
 
 export function moveComparator(
@@ -245,10 +247,10 @@ export function moveComparator(
           b.score - a.score
         );
       if (sort === "endgame" && exactEndgamesFirst) {
-        const exactOrder =
-          Number(isExactEndgame(b, endgames, exactEndgameSpreads)) -
-          Number(isExactEndgame(a, endgames, exactEndgameSpreads));
-        if (exactOrder) return exactOrder;
+        const priority =
+          endgameSortPriority(b, endgames, exactEndgameSpreads) -
+          endgameSortPriority(a, endgames, exactEndgameSpreads);
+        if (priority) return priority;
       }
       return direction * (first - second) || b.score - a.score;
     };
@@ -265,7 +267,7 @@ export class MoveResultIndex {
     key: string;
     moves: readonly Move[];
     bingoCount: number;
-    exactEndgameCount?: number;
+    solvedEndgameCount?: number;
   };
   private endgame?: { id: number; estimates: Map<string, EndgameEstimate> };
   private readonly bingoCount: number;
@@ -427,21 +429,19 @@ export class MoveResultIndex {
           ? undefined
           : moveComparator(order, estimates);
       const moves = compare ? [...matches].sort(compare) : matches;
-      const firstEstimated =
+      const firstUnsolved =
         order.sort === "endgame"
-          ? moves.findIndex(
-              (move) => !isExactEndgame(move, estimates, order.exactEndgameSpreads),
-            )
+          ? moves.findIndex(({ id }) => order.exactEndgameSpreads?.[id] === undefined)
           : undefined;
       this.ordered = {
         key,
         moves,
         bingoCount:
           matches === this.moves ? this.bingoCount : this.countBingos(matches),
-        exactEndgameCount: firstEstimated === -1 ? moves.length : firstEstimated,
+        solvedEndgameCount: firstUnsolved === -1 ? moves.length : firstUnsolved,
       };
     }
-    const { moves, bingoCount, exactEndgameCount } = this.ordered;
+    const { moves, bingoCount, solvedEndgameCount } = this.ordered;
     const start = Math.min(offset, Math.max(0, moves.length - MOVE_PAGE_SIZE));
     const rows = moves.slice(start, start + MOVE_PAGE_SIZE);
     return {
@@ -463,7 +463,7 @@ export class MoveResultIndex {
         const rank = ranked.ranks.get(id)!;
         return [id, { ...ranked.ranked[rank - 1].utility, rank }];
       })),
-      exactEndgameCount,
+      solvedEndgameCount,
       ...(locateMoveId !== undefined && {
         locatedIndex: moves.findIndex(({ id }) => id === locateMoveId),
       }),

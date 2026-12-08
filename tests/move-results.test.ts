@@ -154,20 +154,27 @@ test("endgame ranking includes lower-scoring moves outside the initial page and 
     endgameId: 2,
   };
   assert.deepEqual(index.page(query).head.slice(0, 2), [last, first]);
-  assert.equal(index.page(query).exactEndgameCount, 1);
+  assert.equal(index.page(query).solvedEndgameCount, 0);
   assert.equal(index.page({ ...query, reversed: true }).rows[0], last);
   const raw = index.page({ ...query, sort: "score" });
   assert.equal(raw.rows[0], first);
   assert.deepEqual(raw.endgame, { [first.id]: { spread: 50, exact: false } });
-  assert.equal(raw.exactEndgameCount, undefined);
+  assert.equal(raw.solvedEndgameCount, undefined);
   assert.equal(index.page({ ...query, endgameId: 1 }).endgame, undefined);
+
+  // A complete continuation belongs above an exact swing with no line,
+  // even when the swing-only result is higher.
+  const oneSolved = { ...query, exactEndgameSpreads: { [first.id]: 0 } };
+  assert.deepEqual(index.page(oneSolved).head.slice(0, 2), [first, last]);
+  assert.equal(index.page(oneSolved).solvedEndgameCount, 1);
+  assert.deepEqual(index.page({ ...oneSolved, reversed: true }).head.slice(0, 2), [first, last]);
 
   const exactEndgameSpreads = { [first.id]: 20, [last.id]: 0 };
   const corrected = { ...query, exactEndgameSpreads };
   assert.deepEqual(index.page(corrected).head.slice(0, 2), [first, last]);
-  assert.equal(index.page(corrected).exactEndgameCount, 2);
+  assert.equal(index.page(corrected).solvedEndgameCount, 2);
   assert.equal(
-    index.page({ ...corrected, offset: moves.length }).exactEndgameCount,
+    index.page({ ...corrected, offset: moves.length }).solvedEndgameCount,
     2,
   );
   assert.deepEqual(

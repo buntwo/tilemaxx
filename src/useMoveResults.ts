@@ -171,7 +171,7 @@ export function useMoveResults(
     scoreRanks: page?.scoreRanks,
     utilities: page?.utilities,
     endgame: page?.endgame,
-    exactEndgameCount: page?.exactEndgameCount,
+    solvedEndgameCount: page?.solvedEndgameCount,
     locatedIndex: locateMoveId && !locateChanged && !orderChanged
       ? page?.locatedIndex
       : undefined,

@@ -916,7 +916,7 @@ test("selected endgame lines can solve more than three moves and resume just the
   await waitFor(() => expect(rows()[0].getAttribute("aria-label")).toMatch(/^AT, 4 points,/));
   expect(within(rows()[0]).getByText("2 plies (1)")).toBeTruthy();
   expect(within(rows()[0]).getByTitle("Exact endgame swing −8")).toBeTruthy();
-  expect(screen.getByRole("separator", { name: "End of exact swings" }).parentElement).toBe(rows()[1].parentElement);
+  expect(screen.getByRole("separator", { name: "End of solved endgame lines" }).parentElement).toBe(rows()[1].parentElement);
   await user.click(panel.getByRole("button", { name: /^AT.*8H/ }));
   expect(panel.getByRole("table", { name: "Optimal endgame line" })).toBeTruthy();
   await user.click(panel.getByRole("button", { name: "Run another 10 seconds" }));
@@ -1306,7 +1306,7 @@ test("empty-bag rows wait for estimates unless the user skips to points", async 
   expect(rows()[0].getAttribute("aria-label")).toMatch(/^CAT,/);
 });
 
-test("endgame rows rank exact swings first and mark the boundary as more lines finish", async () => {
+test("endgame rows rank completed lines above exact swings without a continuation", async () => {
   let background: EndgameWorker | undefined;
   class EndgameWorker {
     id = 0;
@@ -1359,8 +1359,8 @@ test("endgame rows rank exact swings first and mark the boundary as more lines f
   });
   await screen.findByText("Win by 10");
   const results = rows();
-  const divider = () => screen.getByRole("separator", { name: "End of exact swings" });
-  expect(divider().parentElement).toBe(results[1].parentElement);
+  const divider = () => screen.getByRole("separator", { name: "End of solved endgame lines" });
+  expect(screen.queryByRole("separator", { name: "End of solved endgame lines" })).toBeNull();
   for (const [row, outcome, tone] of [
     [results[0], "Win by 10", "value-good"],
     [results[1], "Win by 17", "value-good"],
@@ -1380,7 +1380,7 @@ test("endgame rows rank exact swings first and mark the boundary as more lines f
         id: background!.id,
         moveId: "a",
         elapsed: 5,
-        line: { spread: 10, points: { you: 20, opponent: 10 }, line: [moves[0]] },
+        line: { spread: 2, points: { you: 20, opponent: 18 }, line: [moves[0]] },
       },
     });
     background!.onmessage!({ data: { id: background!.id, moveId: "c", limit: "Time limit reached.", elapsed: 10 } });
@@ -1388,17 +1388,17 @@ test("endgame rows rank exact swings first and mark the boundary as more lines f
   expect(rows()).toEqual(results);
   await act(async () => publishUpdatedPage!());
   expect(rows()).toEqual([results[2], results[0], results[1]]);
-  expect(divider().parentElement?.previousElementSibling).toBe(results[0].parentElement);
-  const updated = within(results[2]).getByTitle("Exact endgame swing +10");
-  expect(updated.querySelector("strong")?.textContent).toBe("+10");
+  expect(divider().parentElement).toBe(results[0].parentElement);
+  const updated = within(results[2]).getByTitle("Exact endgame swing +2");
+  expect(updated.querySelector("strong")?.textContent).toBe("+2");
   expect(within(updated).getByText("1 ply")).toBeTruthy();
   expect(within(results[1]).queryByText(/\b(?:ply|plies)\b/)).toBeNull();
-  expect(within(updated).getByText("Win by 15").classList.contains("value-good")).toBe(true);
+  expect(within(updated).getByText("Win by 7").classList.contains("value-good")).toBe(true);
   expect(within(results[1]).getByTitle("Estimated endgame swing +12").querySelector("strong")?.textContent).toBe("≈+12");
   const words = () => rows().map((row) => row.getAttribute("aria-label")?.split(",")[0]);
   await user.click(screen.getByRole("button", { name: "Sort by estimated endgame swing" }));
-  await waitFor(() => expect(words()).toEqual(["CAT", "CATS", "AT"]));
-  expect(divider().parentElement?.previousElementSibling).toBe(rows()[1].parentElement);
+  await waitFor(() => expect(words()).toEqual(["CATS", "CAT", "AT"]));
+  expect(divider().parentElement).toBe(rows()[1].parentElement);
 
   await user.click(screen.getByText("Options"));
   expect(screen.getByText("Reply settings")).toBeTruthy();
@@ -1406,7 +1406,7 @@ test("endgame rows rank exact swings first and mark the boundary as more lines f
   expect(onBoardOdds).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Sort by points" }));
   await waitFor(() => expect(words()).toEqual(["CATS", "CAT", "AT"]));
-  expect(screen.queryByRole("separator", { name: "End of exact swings" })).toBeNull();
+  expect(screen.queryByRole("separator", { name: "End of solved endgame lines" })).toBeNull();
 });
 
 test("rack odds sort every move and board odds rank checked moves separately", async () => {
