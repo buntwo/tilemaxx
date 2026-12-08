@@ -4426,9 +4426,14 @@ label + label {
   display: flex;
   align-items: center;
   gap: 9px;
+  font-size: 30px;
+}
+.workspace-heading .game-list-title h1 {
+  font-size: inherit;
 }
 .game-list-count {
   flex-shrink: 0;
+  font-size: 0.8em;
   white-space: nowrap;
 }
 .game-list-panel {
@@ -4569,8 +4574,6 @@ label + label {
 .phone-layout .game-list-title {
   min-width: 0;
   gap: 6px;
-}
-.phone-layout .game-list-title h1 {
   font-size: clamp(20px, 6vw, 24px);
 }
 .phone-layout .game-list-view .game-list-back {
