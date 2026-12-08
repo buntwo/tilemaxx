@@ -447,7 +447,9 @@ test("visible move history calculates strength and discards results for a change
     expect(screen.getByRole("tooltip").textContent).toBe(tooltip);
     fireEvent.keyDown(document, { key: "Escape" });
   }
-  expect(within(table.getByRole("button", { name: "Review move 2: DOG" }).closest("td")!).getByLabelText("Move strength unavailable")).toBeTruthy();
+  const missingStrength = table.getByRole("button", { name: "Review move 2: DOG" }).closest("td")!;
+  expect(within(missingStrength).queryByRole("button", { name: /^Move strength/ })).toBeNull();
+  expect(missingStrength.querySelector(".score-history-details")?.textContent).toBe("Xs —");
   rerender(<GameScores game={{ ...game, dictionaryId: "other" }} onToggle={vi.fn()} onRecord={vi.fn()}
     onCorrection={vi.fn()} onChange={vi.fn()} />);
   await waitFor(() => expect(workers).toHaveLength(2));

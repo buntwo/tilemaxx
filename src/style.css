@@ -1702,13 +1702,14 @@ label + label {
   gap: 2px;
   min-width: 0;
 }
-.score-move-play .score-review-link { min-height: 22px; }
 .score-move-word {
+  --score-move-word-inset: 3.5px;
   display: grid;
+  grid-template-rows: auto var(--score-move-word-inset);
   justify-items: start;
   min-width: 0;
 }
-.score-history-section .score-move-word:has(.score-strength-trigger) .score-review-link { min-height: 1lh; }
+.score-move-word .score-review-link { padding-block-start: var(--score-move-word-inset); }
 .score-move-play :is(.score-history-word, .score-history-action) {
   display: block;
   white-space: normal;
@@ -1766,7 +1767,6 @@ label + label {
   align-items: start;
   width: 48px;
   max-width: 100%;
-  min-height: 11px;
 }
 .score-strength-track {
   display: grid;
@@ -1797,9 +1797,9 @@ label + label {
   }
   .score-move-play .score-history-word { font-size: 11.5px; }
 }
-.phone-layout .score-history-section :is(.score-review-link, .score-history-points, .score-edit-move) { min-height: 26px; }
+.phone-layout .score-history-section :is(.score-history-points, .score-edit-move) { min-height: 26px; }
 .phone-layout .score-history-section .score-move-crosses { min-height: 22px; }
-.phone-layout .score-history-section .score-strength-trigger { min-height: 16px; }
+.phone-layout .score-move-word { --score-move-word-inset: 5.5px; }
 .score-action {
   margin-top: 8px;
 }

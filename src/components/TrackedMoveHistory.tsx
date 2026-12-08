@@ -198,7 +198,6 @@ export default function TrackedMoveHistory({
             >
               Xs {crosses ?? "—"}
             </button>
-            {percent === undefined && !move.action && <span aria-label="Move strength unavailable">—</span>}
           </div>
           <span className="score-move-total" aria-label={`Running total ${move.total}`}>{move.total}</span>
         </div>
