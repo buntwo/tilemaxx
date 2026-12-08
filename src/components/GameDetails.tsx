@@ -1,6 +1,6 @@
 import { dictionaryMatchesRules } from "../../shared/dictionaries";
-import { useId, useState, type ReactNode } from "react";
-import { History, Info } from "lucide-react";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { History, Info, Pencil } from "lucide-react";
 import { opponentNameMatches } from "../../shared/game-index";
 import { defaultEnglishVariant, englishVariants, gameWordLanguage, localDate, MAX_GAME_NOTES, type Dictionary, type EnglishVariant, type Game, type GameScoring, type Player } from "../../shared/model";
 import { gameLanguageCode, type GameLanguage } from "../../shared/presets";
@@ -106,6 +106,8 @@ export function FirstPlayerSelect({ id, value, disabled, onChange }: {
   );
 }
 
+export type EditableGameDetails = Pick<Game, "name" | "platform" | "startedOn" | "notes">;
+
 export function GameOptionDetails({
   game,
   end,
@@ -116,8 +118,9 @@ export function GameOptionDetails({
   onChooseEnglishVariant,
   onChooseFirstPlayer,
   onAboutWordLists,
+  onSaveDetails,
 }: {
-  game: Pick<Game, "archived" | "startedOn" | "startedAt" | "dictionaryId" | "englishVariant" | "notes" | "solo" | "firstPlayer" | "template">;
+  game: Game;
   end?: GameScoring["end"];
   board: string;
   dictionaries: readonly Dictionary[];
@@ -126,18 +129,71 @@ export function GameOptionDetails({
   onChooseEnglishVariant: (variant: EnglishVariant) => void;
   onChooseFirstPlayer: (player: Player | undefined) => void;
   onAboutWordLists: () => void;
+  onSaveDetails: (changes: Partial<EditableGameDetails>) => void;
 }) {
   const { startedOn, startedAt } = game;
+  const [editingGame, setEditingGame] = useState<Game | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const headingId = useId();
   const firstPlayerId = useId();
   const languageId = useId();
+  const dictionaryId = useId();
   const language = gameWordLanguage(game.template.rules);
   const startTime = matchingStartTime(startedOn, startedAt);
+  const selectedDictionary = dictionaries.find(({ id }) => id === game.dictionaryId);
+
+  function closeEditor() {
+    setEditingGame(null);
+    heading.current?.focus();
+  }
+
   return (
-    <>
+    <section className="game-option-info" aria-labelledby={headingId}>
+      <div className="game-option-info-heading">
+        <h3 id={headingId} ref={heading} tabIndex={-1}>Game details</h3>
+        {!editingGame && (
+          <button
+            type="button"
+            className="game-option-edit"
+            aria-label="Edit game details"
+            disabled={disabled}
+            onClick={() => setEditingGame(game)}
+          >
+            <Pencil size={14} aria-hidden="true" /> Edit
+          </button>
+        )}
+      </div>
+      {editingGame && (
+        <form
+          className="game-option-editor"
+          aria-label="Edit game details"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (disabled) return;
+            const { name, platform, startedOn, notes } = readGameDetails(event.currentTarget, editingGame.solo);
+            const changes = {
+              ...(name !== editingGame.name && { name }),
+              ...(platform !== editingGame.platform && { platform }),
+              ...(startedOn !== editingGame.startedOn && { startedOn }),
+              ...(notes !== editingGame.notes && { notes }),
+            };
+            if (Object.keys(changes).length) onSaveDetails(changes);
+            closeEditor();
+          }}
+        >
+          <fieldset className="game-option-editor-fields" disabled={disabled}>
+            <GameDetailFields game={editingGame} />
+          </fieldset>
+          <div className="game-option-editor-actions">
+            <button type="button" className="button secondary" onClick={closeEditor}>Cancel</button>
+            <button type="submit" className="button primary" disabled={disabled}>Save details</button>
+          </div>
+        </form>
+      )}
       <dl className="game-option-details">
         {game.archived && <><dt>Status</dt><dd>Archived</dd></>}
-        <dt>Started</dt>
-        <dd><GameDate date={startedOn} timestamp={startTime} /></dd>
+        {!editingGame && game.platform && <><dt>Platform</dt><dd>{game.platform}</dd></>}
+        {!editingGame && <><dt>Started</dt><dd><GameDate date={startedOn} timestamp={startTime} /></dd></>}
         {startedAt && !startTime && (
           <><dt>Added</dt><dd><GameDate timestamp={startedAt} /></dd></>
         )}
@@ -176,13 +232,12 @@ export function GameOptionDetails({
             </dd>
           </>
         )}
-        {game.notes && <><dt>Notes</dt><dd className="game-option-notes">{game.notes}</dd></>}
-      </dl>
-      <div className="game-word-list">
-        <label>
-          Word list
+        <dt><label htmlFor={dictionaryId}>Word list</label></dt>
+        <dd className="game-word-list">
           <select
+            id={dictionaryId}
             aria-label="Game dictionary"
+            title={selectedDictionary?.name}
             disabled={disabled}
             value={game.dictionaryId}
             onChange={(event) => onChooseDictionary(event.currentTarget.value)}
@@ -190,19 +245,20 @@ export function GameOptionDetails({
             {dictionaries.filter((list) => list.id === game.dictionaryId || dictionaryMatchesRules(list, game.template.rules))
               .map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>
-        </label>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="About word lists"
-          title="About word lists"
-          disabled={disabled}
-          onClick={onAboutWordLists}
-        >
-          <Info size={16} aria-hidden="true" />
-        </button>
-      </div>
-    </>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="About word lists"
+            title="About word lists"
+            disabled={disabled}
+            onClick={onAboutWordLists}
+          >
+            <Info size={16} aria-hidden="true" />
+          </button>
+        </dd>
+        {!editingGame && game.notes && <><dt>Notes</dt><dd className="game-option-notes">{game.notes}</dd></>}
+      </dl>
+    </section>
   );
 }
 
@@ -289,6 +345,7 @@ export function GameDetailFields({
           Game name
           <input
             name="gameName"
+            autoFocus={!!game}
             maxLength={80}
             defaultValue={game?.name}
             placeholder="Solo practice"
@@ -358,7 +415,7 @@ export function GameDetailFields({
 export function readGameDetails(
   form: HTMLFormElement,
   solo = false,
-): Pick<Game, "name" | "platform" | "startedOn" | "notes"> {
+): EditableGameDetails {
   const fields = new FormData(form);
   return {
     name:

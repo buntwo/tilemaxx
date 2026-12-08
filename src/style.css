@@ -4135,10 +4135,41 @@ label + label {
   font-size: 13px;
   font-weight: 650;
 }
+@media (min-width: 541px) {
+  .game-option-groups h3 {
+    display: flex;
+    align-items: center;
+    min-height: 28px;
+  }
+}
 .game-option-info {
+  --game-option-control-height: 28px;
+  --game-option-label-width: 5rem;
   border-inline-start: 1px solid var(--line);
   padding-inline-start: 14px;
 }
+.game-option-info-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--game-option-control-height);
+  margin-bottom: 6px;
+}
+.game-option-info-heading h3 { margin: 0; }
+.game-option-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--game-option-control-height);
+  padding: 3px 8px;
+  color: var(--primary);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.game-option-edit:hover:not(:disabled) { background: var(--soft); }
 .game-option-tags {
   margin-top: 12px;
   padding: 10px 6px 0;
@@ -4184,42 +4215,72 @@ label + label {
 .game-option-tags > p { margin-bottom: 0; }
 .game-option-details {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: var(--game-option-label-width) minmax(0, 1fr);
   align-items: baseline;
-  gap: 4px 10px;
-  margin: 0 0 8px;
+  gap: 6px 8px;
+  margin: 0;
   padding-inline: 6px;
   font-size: 13px;
 }
 .game-option-details dt { color: var(--muted); }
+.game-option-details dt label { font-weight: inherit; }
 .game-option-details dd { margin: 0; overflow-wrap: anywhere; }
-.modal .game-option-details select {
+.game-option-info :is(.game-option-details, .game-option-editor) select {
   width: auto;
-  max-width: 100%;
-  min-height: 32px;
+  max-width: min(100%, 16rem);
 }
 .game-option-notes { white-space: pre-wrap; }
 .game-word-list {
   display: flex;
-  align-items: end;
+  align-items: center;
   gap: 4px;
-  padding-inline: 6px;
 }
-.game-word-list label {
-  display: grid;
-  flex: 1;
+.game-word-list select { text-overflow: ellipsis; }
+.game-option-info .game-word-list .icon-button {
+  flex: none;
+  width: var(--game-option-control-height);
+  height: var(--game-option-control-height);
+}
+.game-option-editor {
+  margin: 0 0 10px;
+  padding: 0 6px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.game-option-editor-fields {
   min-width: 0;
-  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.game-option-editor-fields > label {
+  display: grid;
+  grid-template-columns: var(--game-option-label-width) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-weight: 400;
 }
-.game-word-list select {
+.game-option-editor-fields > label + label { margin-top: 6px; }
+.game-option-editor-fields input { max-width: min(100%, 16rem); }
+.game-option-info .game-option-editor :is(select, input[type="date"]) { justify-self: start; }
+.game-option-info .game-option-editor input[type="date"] { width: auto; }
+.game-option-info :is(select, .game-option-editor input, .game-option-editor textarea) {
+  min-height: var(--game-option-control-height);
+  padding: 3px 7px;
+}
+.game-option-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+.game-option-editor-actions .button {
+  min-height: var(--game-option-control-height);
+  padding: 4px 10px;
+}
+.game-option-list > button {
   width: 100%;
-  min-height: 36px;
-}
-.game-word-list .icon-button { flex: none; }
-.game-option-list > button,
-.game-option-edit {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -4233,16 +4294,7 @@ label + label {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.game-option-list > button { width: 100%; }
-.game-option-edit {
-  margin-top: 4px;
-  color: var(--primary);
-  font-size: 13px;
-}
-.game-option-list svg,
-.game-option-edit svg {
-  flex: none;
-}
+.game-option-list svg { flex: none; }
 .game-option-icons {
   display: flex;
   align-items: center;
@@ -4256,8 +4308,7 @@ label + label {
   font-size: 12px;
   font-weight: 400;
 }
-.game-option-list > button:hover:not(:disabled),
-.game-option-edit:hover:not(:disabled) {
+.game-option-list > button:hover:not(:disabled) {
   background: var(--soft);
 }
 .game-option-manage {
@@ -4301,6 +4352,7 @@ label + label {
   .game-options-modal .modal-inner { padding: 16px; }
   .game-option-groups { grid-template-columns: minmax(0, 1fr); }
   .game-option-info {
+    --game-option-control-height: 36px;
     border-inline-start: 0;
     border-top: 1px solid var(--line);
     padding: 10px 0 0;
@@ -4308,9 +4360,8 @@ label + label {
   .game-options-modal .icon-button { width: 44px; height: 44px; }
   .game-tag-list button { min-width: 44px; min-height: 44px; }
   .game-tag-form :is(input, button) { min-height: 44px; }
-  .game-options-modal :is(.game-option-list > button, .game-option-edit, .game-word-list select, .game-option-details select) {
-    min-height: 44px;
-  }
+  .game-options-modal .game-option-list > button { min-height: 44px; }
+  .game-option-info .game-option-editor textarea { font-size: 16px; }
   .game-option-split > button { font-size: 13px; }
 }
 .keyboard-shortcuts {

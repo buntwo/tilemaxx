@@ -2708,6 +2708,15 @@ async function openGameOptions(user: ReturnType<typeof userEvent.setup>) {
   await user.click(cell("Game options"));
   return within(screen.getByRole("dialog", { name: "Game options" }));
 }
+
+async function editGameDetails(
+  user: ReturnType<typeof userEvent.setup>,
+  options: Awaited<ReturnType<typeof openGameOptions>>,
+) {
+  const details = within(options.getByRole("region", { name: "Game details" }));
+  await user.click(details.getByRole("button", { name: "Edit game details" }));
+  return within(details.getByRole("form", { name: "Edit game details" }));
+}
 const trackedScore = () =>
   screen.queryByRole("button", { name: "Replay finish animation" }) ??
   screen.getByRole("group", { name: "Tracked score" });
@@ -6169,13 +6178,14 @@ test("existing games and their thumbnails use platform palettes independently of
   await user.click(club);
   await waitFor(() => expect(palette(board())).toBe("default"));
 
-  await user.click(screen.getByRole("button", { name: "Game options" }));
-  await user.click(screen.getByRole("button", { name: /^Edit game details/ }));
+  const options = await openGameOptions(user);
+  const edit = await editGameDetails(user, options);
   await user.selectOptions(
-    screen.getByRole("combobox", { name: "Platform" }),
+    edit.getByRole("combobox", { name: "Platform" }),
     "Scrabble GO",
   );
-  await user.click(screen.getByRole("button", { name: "Save details" }));
+  await user.click(edit.getByRole("button", { name: "Save details" }));
+  await user.click(options.getByRole("button", { name: "Close dialog" }));
   expect(palette(board())).toBe("scrabble-go");
   expect(board()?.getAttribute("aria-label")).toBe("Wordfeud board");
   await act(() => store.flush());
@@ -6598,7 +6608,7 @@ test("active game details and the list show the saved start time and keep an edi
   expect(listDate()?.dateTime).toBe(startedAt);
   expect(listDate()?.textContent).toBe(dateAndTime);
   await user.click(screen.getByRole("button", { name: /^First game/ }));
-  let options = await openGameOptions(user);
+  const options = await openGameOptions(user);
   const timestamp = (label: string) => options.getByText(label, { selector: "dt" })
     .nextElementSibling?.querySelector("time");
   expect(timestamp("Started")?.getAttribute("datetime")).toBe(startedAt);
@@ -6606,11 +6616,17 @@ test("active game details and the list show the saved start time and keep an edi
   expect(options.queryByText("Ended", { selector: "dt" })).toBeNull();
   expect(options.queryByText("Added", { selector: "dt" })).toBeNull();
 
-  await user.click(options.getByRole("button", { name: "Edit game details" }));
-  const edit = within(screen.getByRole("dialog"));
+  const edit = await editGameDetails(user, options);
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  expect(document.activeElement).toBe(edit.getByRole("textbox", { name: "Opponent" }));
   fireEvent.change(edit.getByLabelText("Date"), { target: { value: "2026-06-01" } });
+  await user.selectOptions(options.getByRole("combobox", { name: "Language" }), "en-GB");
+  expect(current().englishVariant).toBe("en-GB");
+  expect(current().startedOn).toBe(localDate(started));
   await user.click(edit.getByRole("button", { name: "Save details" }));
-  options = await openGameOptions(user);
+  expect(options.queryByRole("form", { name: "Edit game details" })).toBeNull();
+  expect(document.activeElement).toBe(options.getByRole("heading", { name: "Game details" }));
+  expect(current().englishVariant).toBe("en-GB");
   expect(timestamp("Started")?.getAttribute("datetime")).toBe("2026-06-01");
   expect(timestamp("Added")?.getAttribute("datetime")).toBe(startedAt);
   await user.click(options.getByRole("button", { name: "Close dialog" }));
@@ -7183,16 +7199,13 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   });
   await act(() => store.refresh());
 
-  await user.click(cell("Game options"));
-  await user.click(
-    within(screen.getByRole("dialog")).getByRole("button", {
-      name: /^Edit game details/,
-    }),
-  );
-  fireEvent.change(screen.getByLabelText("Date"), {
+  const options = await openGameOptions(user);
+  const detailsEditor = await editGameDetails(user, options);
+  fireEvent.change(detailsEditor.getByLabelText("Date"), {
     target: { value: "2026-03-15" },
   });
-  await user.click(cell("Save details"));
+  await user.click(detailsEditor.getByRole("button", { name: "Save details" }));
+  await user.click(options.getByRole("button", { name: "Close dialog" }));
   expect(current().startedOn).toBe("2026-03-15");
   const trigger = cell("Switch game");
   trigger.focus();
@@ -7256,10 +7269,8 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   ).toEqual(["Alex", "Saved match", "Zoe"]);
   expect(archived().queryByRole("button", { name: /^Edit game/ })).toBeNull();
   await user.click(archived().getByRole("button", { name: /^Saved match/ }));
-  await user.click(
-    (await openGameOptions(user)).getByRole("button", { name: "Edit game details" }),
-  );
-  const edit = within(screen.getByRole("dialog"));
+  const archivedOptions = await openGameOptions(user);
+  const edit = await editGameDetails(user, archivedOptions);
   await user.clear(edit.getByLabelText("Opponent"));
   await user.type(edit.getByLabelText("Opponent"), "Sam");
   await user.selectOptions(
@@ -7283,10 +7294,7 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
     archived: true,
     notes: "Review the endgame.",
   });
-  await user.click(
-    (await openGameOptions(user)).getByRole("button", { name: "Edit game details" }),
-  );
-  const reopened = within(await screen.findByRole("dialog"));
+  const reopened = await editGameDetails(user, archivedOptions);
   const platformPicker = await reopened.findByRole("combobox", {
     name: "Platform",
   });
@@ -7298,7 +7306,12 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   expect(reopened.queryByRole("textbox", { name: "Custom platform" })).toBeNull();
   await user.selectOptions(platformPicker, "other");
   expect(customPlatform()).toHaveProperty("value", "Club night");
-  await user.click(reopened.getByRole("button", { name: "Close dialog" }));
+  await user.clear(customPlatform());
+  await user.type(customPlatform(), "Unsaved platform");
+  await user.click(reopened.getByRole("button", { name: "Cancel" }));
+  expect(archivedOptions.queryByRole("form", { name: "Edit game details" })).toBeNull();
+  expect(store.getSnapshot().games.archived.platform).toBe("Club night");
+  await user.click(archivedOptions.getByRole("button", { name: "Close dialog" }));
   await user.click(navLink("Archived games"));
   await user.selectOptions(archived().getByLabelText("Sort by"), "date");
   expect(names()[0]).toBe("SamClub night · EN-US · Jun 1, 2026");

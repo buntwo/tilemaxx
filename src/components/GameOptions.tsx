@@ -8,7 +8,6 @@ import {
   Eraser,
   History,
   ImagePlus,
-  Pencil,
   Plus,
   Play,
   Trash2,
@@ -30,7 +29,7 @@ import { resetGameScoring } from "../../shared/game-scoring";
 import { CLEARED_BOARD } from "../../shared/score-recovery";
 import { downloadGame } from "../game-export";
 import { store } from "../store";
-import { GameOptionDetails } from "./GameDetails";
+import { GameOptionDetails, type EditableGameDetails } from "./GameDetails";
 import GameTagInput from "./GameTagInput";
 import Modal from "./Modal";
 
@@ -39,7 +38,6 @@ type GameOptionDialog =
   | "history"
   | "board-help"
   | "dictionaries"
-  | "rename"
   | "end-game"
   | "delete";
 
@@ -52,6 +50,7 @@ export default function GameOptions({
   onUpdate,
   profileGames,
   onUpdateMetadata,
+  onSaveDetails,
   onChooseGame,
   onResume,
   onArchived,
@@ -68,6 +67,7 @@ export default function GameOptions({
   onUpdate: (game: Game) => void;
   profileGames: readonly Pick<Game, "tags">[];
   onUpdateMetadata: (game: Game) => void;
+  onSaveDetails: (changes: Partial<EditableGameDetails>) => void;
   onChooseGame: (id: string) => void;
   onResume: () => void;
   onArchived: () => void;
@@ -186,33 +186,18 @@ export default function GameOptions({
               </button>
             </div>
           </section>
-          <section className="game-option-info" aria-labelledby="game-option-info">
-            <h3 id="game-option-info">Game details</h3>
-            <GameOptionDetails
-              game={game}
-              end={position.scoring?.end ?? game.scoring?.end}
-              board={board}
-              dictionaries={dictionaries}
-              disabled={busy}
-              onChooseDictionary={(dictionaryId) =>
-                onUpdate({ ...game, dictionaryId })
-              }
-              onChooseEnglishVariant={(englishVariant) =>
-                onUpdateMetadata({ ...game, englishVariant })
-              }
-              onChooseFirstPlayer={(firstPlayer) =>
-                onUpdateMetadata({ ...game, firstPlayer })
-              }
-              onAboutWordLists={() => onOpen("dictionaries")}
-            />
-            <button
-              className="game-option-edit"
-              disabled={busy}
-              onClick={() => onOpen("rename")}
-            >
-              <Pencil size={15} aria-hidden="true" /> Edit game details
-            </button>
-          </section>
+          <GameOptionDetails
+            game={game}
+            end={position.scoring?.end ?? game.scoring?.end}
+            board={board}
+            dictionaries={dictionaries}
+            disabled={busy}
+            onChooseDictionary={(dictionaryId) => onUpdate({ ...game, dictionaryId })}
+            onChooseEnglishVariant={(englishVariant) => onUpdateMetadata({ ...game, englishVariant })}
+            onChooseFirstPlayer={(firstPlayer) => onUpdateMetadata({ ...game, firstPlayer })}
+            onAboutWordLists={() => onOpen("dictionaries")}
+            onSaveDetails={onSaveDetails}
+          />
         </div>
         <section className="game-option-tags" aria-labelledby="game-option-tags">
           <h3 id="game-option-tags">Tags</h3>

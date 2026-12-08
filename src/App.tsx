@@ -91,9 +91,7 @@ import GamePicker, { type GamePickerHandle } from "./components/GamePicker";
 import KeyboardShortcuts from "./components/KeyboardShortcuts";
 import useKeyboardShortcuts from "./useKeyboardShortcuts";
 import {
-  GameDetailFields,
   IncompleteMoveHistoryIcon,
-  readGameDetails,
   shortGameLanguageCode,
 } from "./components/GameDetails";
 import GameList from "./components/GameList";
@@ -156,7 +154,6 @@ type Dialog =
   | "delete-profile"
   | "history"
   | "board-help"
-  | "rename"
   | "delete"
   | "end-game"
   | "manage"
@@ -2188,22 +2185,6 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           </form>
         </Modal>
       )}
-      {dialog === "rename" && savedGame && (
-        <Modal title="Edit game details" onClose={() => setDialog(null)}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              updateSavedGame({ ...savedGame, ...readGameDetails(e.currentTarget, savedGame.solo) });
-              setDialog(null);
-            }}
-          >
-            <GameDetailFields key={savedGame.id} game={savedGame} />
-            <footer className="modal-footer">
-              <button className="button primary">Save details</button>
-            </footer>
-          </form>
-        </Modal>
-      )}
       {dialog === "board-help" && game && (
         <Modal
           title="Board help"
@@ -2485,6 +2466,10 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           boardLocked={!!gameFinish.current}
           profileGames={profileGames}
           onUpdateMetadata={(next) => store.update(next)}
+          onSaveDetails={(changes) => {
+            const current = store.getSnapshot().games[savedGame.id] ?? savedGame;
+            updateSavedGame({ ...current, ...changes });
+          }}
           onUpdate={(next) => {
             replay?.close();
             updateSavedGame(next);
