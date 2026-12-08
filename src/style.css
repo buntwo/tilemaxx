@@ -1598,7 +1598,7 @@ label + label {
 }
 .score-history-section {
   --score-history-inset: 5px;
-  --score-history-highlight: light-dark(#b9bfbb, #a3aba6);
+  --score-history-highlight: light-dark(#c7ccc9, #b5bcb8);
   border-top: 1px solid var(--line);
   margin-top: 12px;
   container: score-history / inline-size;
@@ -1624,7 +1624,8 @@ label + label {
 .score-history-section table {
   width: min(100%, 514px);
   table-layout: fixed;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: start;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -1633,7 +1634,17 @@ label + label {
   border-bottom: 1px solid var(--line);
 }
 .score-history-section th + th,
-.score-history-section td + td { border-inline-start: 1px solid var(--line); }
+.score-history-section td + td { position: relative; }
+.score-history-section th + th::before,
+.score-history-section td + td::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  background: var(--line);
+  pointer-events: none;
+}
 .score-history-section tbody tr:last-child td { border-bottom-color: transparent; }
 .score-history-section thead:has(+ tbody > tr:first-child[data-score-highlighted]) th,
 .score-history-section tbody tr:has(+ tr[data-score-highlighted]) td,
@@ -1713,6 +1724,7 @@ label + label {
   white-space: nowrap;
 }
 .score-history-points small { font-weight: 400; }
+.score-history-points small + span { margin-inline-start: .125em; }
 .score-move-total {
   grid-area: 2 / 3;
   text-align: end;
