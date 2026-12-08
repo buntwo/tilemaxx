@@ -158,6 +158,7 @@ export default function ScoreChart({
     scores: Record<Player, number>;
     seek: (index: number) => void;
     finalBoard?: boolean;
+    onInspectMove?: (number: number | undefined) => void;
   };
 }) {
   const chartPlayers = solo ? soloPlayers : players;
@@ -256,6 +257,12 @@ export default function ScoreChart({
       }
     : pair;
   const selectedX = x(index);
+  const inspectedMove = replay?.finalBoard && selected !== null ? pair.last || undefined : undefined;
+  const onInspectMove = replay?.onInspectMove;
+
+  useLayoutEffect(() => {
+    onInspectMove?.(inspectedMove);
+  }, [onInspectMove, inspectedMove]);
 
   useLayoutEffect(() => {
     const element = svg.current;

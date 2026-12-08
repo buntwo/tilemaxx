@@ -73,6 +73,7 @@ export default function TrackedMoveHistory({
   dictionaryId,
   solo,
   replayIndex,
+  highlightedMove,
   onSelect,
   onEdit,
   onAdd,
@@ -83,6 +84,7 @@ export default function TrackedMoveHistory({
   dictionaryId: string;
   solo?: true;
   replayIndex?: number;
+  highlightedMove?: number;
   onSelect: (number: number) => void;
   onEdit?: (number: number) => void;
   onAdd?: () => void;
@@ -167,7 +169,7 @@ export default function TrackedMoveHistory({
               `Score breakdown for move ${move.number}: ${move.score} points${mainPoints === undefined ? "" : `, ${mainPoints} from the main word`}`,
             )}
           >
-            <span>{move.score}</span>{mainPoints !== undefined && <> <small>({mainPoints})</small></>}
+            {mainPoints !== undefined && <><small>({mainPoints})</small>{" "}</>}<span>{move.score}</span>
           </button>
           <div className="score-history-details">
             <button
@@ -225,6 +227,7 @@ export default function TrackedMoveHistory({
               return (
                 <tr
                   key={number}
+                  data-score-highlighted={highlightedMove !== undefined && slots.some((move) => move?.number === highlightedMove) || undefined}
                   data-score-leader={leader}
                   data-score-lead-side={leader && (leader === opener ? "first" : "second")}
                   aria-description={leader && `${leader === "you" ? "You lead" : "Opponent leads"} by ${magnitude} ${magnitude === 1 ? "point" : "points"}`}

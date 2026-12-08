@@ -1595,7 +1595,7 @@ label + label {
   font-size: 11px;
 }
 .score-history-section {
-  --score-history-inset: 10px;
+  --score-history-inset: 5px;
   border-top: 1px solid var(--line);
   margin-top: 12px;
   container: score-history / inline-size;
@@ -1647,8 +1647,33 @@ label + label {
   padding: 4px var(--score-history-inset);
   vertical-align: top;
 }
-.score-history-section td:has(.score-review-link[aria-current="step"]) {
-  background-color: var(--soft);
+.score-history-section tr[data-score-highlighted] td {
+  position: relative;
+}
+.score-history-section tr[data-score-highlighted] td::before,
+.score-history-section tr[data-score-highlighted] td + td::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  background: white;
+  box-shadow: 0 0 1px .5px light-dark(#242d2850, transparent);
+}
+.score-history-section tr[data-score-highlighted] td::before {
+  inset-block-start: -1px;
+  inset-inline: 0;
+  block-size: 2px;
+}
+.score-history-section tr[data-score-highlighted] td:has(+ td)::before {
+  inset-inline-end: -1px;
+}
+.score-history-section tr[data-score-highlighted] td + td::before {
+  inset-inline-start: -1px;
+}
+.score-history-section tr[data-score-highlighted] td + td::after {
+  inset-block: 0;
+  inset-inline-start: -1px;
+  inline-size: 2px;
 }
 .score-history-section tr[data-score-leader="you"] {
   --score-history-lead-color: color-mix(in srgb, var(--value-good) 23%, transparent);
@@ -1674,10 +1699,10 @@ label + label {
 }
 .score-history-move {
   display: grid;
-  grid-template-columns: 1.6em minmax(0, 1fr) minmax(3ch, max-content) minmax(3.4ch, max-content);
+  grid-template-columns: minmax(1em, max-content) minmax(0, 1fr) minmax(3.4ch, max-content) minmax(3ch, max-content);
   grid-template-rows: minmax(22px, auto) minmax(18px, auto);
   align-items: baseline;
-  column-gap: 4px;
+  column-gap: 2px;
 }
 .score-move-play {
   grid-area: 1 / 2;
@@ -1709,10 +1734,11 @@ label + label {
   font-weight: 700;
   white-space: nowrap;
 }
-.score-history-points > span { text-align: end; }
+.score-history-points > span { grid-column: 2; }
+.score-history-points > :is(span, small) { text-align: end; }
 .score-history-points small { font-weight: 400; }
 .score-move-total {
-  grid-area: 2 / 3;
+  grid-area: 2 / 4;
   text-align: end;
 }
 .score-history-details {
@@ -1766,16 +1792,16 @@ label + label {
   background: var(--strength-color);
 }
 @container score-history (max-width: 370px) {
-  .score-history-section :is(th, td) { padding-inline: 5px; }
+  .score-history-section :is(th, td) { padding-inline: 3px; }
   .score-history-move {
-    grid-template-columns: 1.25em minmax(0, 1fr) minmax(2.8ch, max-content) minmax(3.3ch, max-content);
-    column-gap: 2px;
+    grid-template-columns: minmax(1em, max-content) minmax(0, 1fr) minmax(3.3ch, max-content) minmax(2.8ch, max-content);
+    column-gap: 1px;
   }
 }
 @container score-history (max-width: 290px) {
-  .score-history-section :is(th, td) { padding-inline: 4px; }
+  .score-history-section :is(th, td) { padding-inline: 2px; }
   .score-history-move {
-    grid-template-columns: minmax(1.5ch, max-content) minmax(0, 1fr) minmax(2.65ch, max-content) minmax(2.9ch, max-content);
+    grid-template-columns: minmax(1.2ch, max-content) minmax(0, 1fr) minmax(2.9ch, max-content) minmax(2.65ch, max-content);
   }
   .score-move-play .score-history-word { font-size: 11.5px; }
 }

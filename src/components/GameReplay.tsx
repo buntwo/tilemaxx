@@ -337,6 +337,7 @@ export function ReplayScores({
   onReview: () => void;
 }) {
   const [baseline, setBaseline] = useState<Player>();
+  const [inspectedMove, setInspectedMove] = useState<number>();
   const moves = useMemo(
     () => scoreHistoryMoves(
       frames.flatMap(({ move, position, rack, template }, number) =>
@@ -355,6 +356,7 @@ export function ReplayScores({
     [frames, sourceGame],
   );
   const frameIndex = Math.min(index, frames.length - 1);
+  const finalBoard = index > frameIndex;
   // A score reset starts a new chart. Keep the earlier record accessible when
   // replaying it and use the same pairing boundary as the live score chart.
   const earlier = scoreStart > 0 && frameIndex <= scoreStart;
@@ -388,7 +390,7 @@ export function ReplayScores({
         moves={chartMoves}
         solo={solo}
         baseline={baseline}
-        replay={{ index: frameIndex, scores, seek, finalBoard: index > frameIndex }}
+        replay={{ index: frameIndex, scores, seek, finalBoard, onInspectMove: setInspectedMove }}
       />
       <TrackedMoveHistory
         moves={moves}
@@ -396,6 +398,7 @@ export function ReplayScores({
         dictionaryId={sourceGame.dictionaryId}
         solo={solo}
         replayIndex={index}
+        highlightedMove={finalBoard ? inspectedMove : index}
         onSelect={seek}
       />
     </section>

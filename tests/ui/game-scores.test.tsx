@@ -257,9 +257,45 @@ test.each(["live", "replay"])("%s history keeps the opening player first across 
   if (view === "replay") {
     const current = history.getByRole("button", { name: "Replay move 3: RAT" });
     expect(current.getAttribute("aria-current")).toBe("step");
+    expect(rows.filter((row) => row.hasAttribute("data-score-highlighted"))).toEqual([rows[1]]);
     fireEvent.click(history.getByRole("button", { name: "Replay move 1: CAT" }));
     expect(seek).toHaveBeenCalledWith(1);
   }
+});
+
+test("hovering archived chart points highlights their history rows without seeking", () => {
+  const game = gameWithScores(35, 45);
+  game.archived = true;
+  game.trackedMoves = [
+    { player: "opponent", word: "CAT", score: 40, at: "" },
+    { player: "you", word: "ART", score: 25, at: "" },
+    { player: "opponent", word: "RAT", score: 5, at: "" },
+    { player: "you", word: "AT", score: 10, at: "" },
+  ];
+  const timeline = gameReplayTimeline(game);
+  const seek = vi.fn();
+  const { container } = render(
+    <ReplayScores {...timeline} sourceGame={game} index={timeline.frames.length} onReview={vi.fn()} seek={seek} />,
+  );
+  const rows = within(screen.getByRole("table", { name: "Tracked moves" })).getAllByRole("row").slice(1);
+  const highlighted = () => rows.filter((row) => row.hasAttribute("data-score-highlighted"));
+  const graph = screen.getByRole("img", { name: /Running scores/ });
+  vi.spyOn(graph, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 500, 206));
+  const hover = (clientX: number) => fireEvent(graph, new MouseEvent("pointermove", { bubbles: true, clientX }));
+
+  expect(highlighted()).toEqual([]);
+  hover(260);
+  expect(highlighted()).toEqual([rows[0]]);
+  expect(rows[0].dataset.scoreLeadSide).toBe("first");
+  hover(485);
+  expect(highlighted()).toEqual([rows[1]]);
+  hover(31);
+  expect(highlighted()).toEqual([]);
+  hover(260);
+  fireEvent.pointerLeave(graph);
+  expect(highlighted()).toEqual([]);
+  expect(container.querySelector('[aria-current="step"]')).toBeNull();
+  expect(seek).not.toHaveBeenCalled();
 });
 
 test("history tint scales with the running lead and leaves a tied score unshaded", () => {
@@ -321,7 +357,7 @@ test.each(["live", "archive"])("%s history shows crosses and opens the points br
   const history = within(screen.getByRole("table", { name: "Tracked moves" }));
   expect(history.getByRole("columnheader", { name: "Opponent" })).toBeTruthy();
   const points = history.getByRole("button", { name: "Score breakdown for move 1: 70 points, 14 from the main word" });
-  expect(points.textContent).toBe("70 (14)");
+  expect(points.textContent).toBe("(14) 70");
   expect(within(points.closest("td")!).getByRole("button", { name: "Xs 1 for move 1" })).toBeTruthy();
 
   const user = userEvent.setup();

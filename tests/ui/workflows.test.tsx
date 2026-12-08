@@ -3923,7 +3923,7 @@ test("archiving drops undo history, keeps replay and endgame racks, and allows l
   expect(reply.textContent).toBe("AR(T)");
   const replyCell = reply.closest("td")!;
   expect(replyCell.dataset.player).toBe("opponent");
-  expect(replyCell.textContent).toBe("2AR(T)4 (4)Xs 0—4");
+  expect(replyCell.textContent).toBe("2AR(T)(4) 4Xs 0—4");
   expect(within(reply.closest("tr")!).getAllByRole("cell").map((cell) => cell.getAttribute("data-player")))
     .toEqual(["you", "opponent"]);
   expect(scorePanel.queryByRole("button", { name: "Add missed move" })).toBeNull();
@@ -9438,7 +9438,7 @@ test("score tracking records typed opponent moves and solver plays across undo, 
           .map((cell) => cell.textContent),
       ),
   ).toEqual([
-    ["1CAT10 (10)Xs 0—10", "2(CAT)S6 (6)Xs 0—6"],
+    ["1CAT(10) 10Xs 0—10", "2(CAT)S(6) 6Xs 0—6"],
   ]);
   await user.click(cell("Undo"));
   expect(current().scoring?.opponent.points).toBe(10);
@@ -9547,15 +9547,15 @@ test("holding a board tile corrects recorded scores and saves with undo and redo
   }
   expect(cell("H8: C blank, start")).toBeTruthy();
   expect(scoreTotals()).toBe("3–4");
-  expect(points()).toEqual(["4 (4)", "3 (3)"]);
+  expect(points()).toEqual(["(4) 4", "(3) 3"]);
   expect(cell("You CATS 3 pts 8H")).toBeTruthy();
   expect(scores.queryByRole("button", { name: "Keep as correction" })).toBeNull();
   await user.click(cell("Undo"));
   expect(scoreTotals()).toBe("6–10");
-  expect(points()).toEqual(["10 (10)", "6 (6)"]);
+  expect(points()).toEqual(["(10) 10", "(6) 6"]);
   await user.click(cell("Redo"));
   expect(scoreTotals()).toBe("3–4");
-  expect(points()).toEqual(["4 (4)", "3 (3)"]);
+  expect(points()).toEqual(["(4) 4", "(3) 3"]);
   await store.flush();
   await act(() => store.refresh());
   expect(remote.games[0].board[112]).toBe("c");
@@ -9661,7 +9661,7 @@ test("correcting the last opponent play updates the board, the latest-turn strip
   const blank = cell("H8: C blank, start");
   expect(within(blank).getByText("0")).toBeTruthy();
   expect(scoreTotals()).toBe("0–4");
-  expect(latestMove()).toEqual([["1cAT4 (4)Xs 0—4", "—"]]);
+  expect(latestMove()).toEqual([["1cAT(4) 4Xs 0—4", "—"]]);
   expect(trackedScore().getAttribute("data-turn")).toBe("you");
   expect(cell("Edit last opponent move")).toBeTruthy();
   await user.hover(blank);
@@ -9685,7 +9685,7 @@ test("correcting the last opponent play updates the board, the latest-turn strip
   await chooseManualEntry(user);
   await user.keyboard("{Delete} C");
   expect(lastPlay("CAT", 4)).toBeTruthy();
-  expect(latestMove()).toEqual([["1cAT4 (4)Xs 0—4", "—"]]);
+  expect(latestMove()).toEqual([["1cAT(4) 4Xs 0—4", "—"]]);
   expect(cell("Edit last opponent move")).toBeTruthy();
 
   await user.click(cell("H8: C blank, start"));
@@ -9694,14 +9694,14 @@ test("correcting the last opponent play updates the board, the latest-turn strip
   expect(scoreTotals()).toBe("0–0");
   await user.keyboard("C");
   expect(lastPlay("CAT", 10)).toBeTruthy();
-  expect(latestMove()).toEqual([["1CAT10 (10)Xs 0—10", "—"]]);
+  expect(latestMove()).toEqual([["1CAT(10) 10Xs 0—10", "—"]]);
 
   await user.click(cell("J8: T"));
   await chooseManualEntry(user);
   await user.keyboard("B");
   expect(lastPlay("CAB", 14)).toBeTruthy();
   expect(scoreTotals()).toBe("0–14");
-  expect(latestMove()).toEqual([["1CAB14 (14)Xs 0—14", "—"]]);
+  expect(latestMove()).toEqual([["1CAB(14) 14Xs 0—14", "—"]]);
   await store.flush();
   await act(() => store.refresh());
   expect(lastPlay("CAB", 14)).toBeTruthy();
