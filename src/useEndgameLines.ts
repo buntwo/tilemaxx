@@ -7,7 +7,12 @@ import type { EndgamePrecomputeMessage, EndgamePrecomputeRequest } from "./endga
 import type { ExactLineTiming } from "./move-timing";
 
 const PRECOMPUTED_MOVES = 3;
-const ENDGAME_LINES_PER_POSITION = 20;
+const INCIDENTAL_LINES_PER_POSITION = 20;
+
+type CachedEndgames = {
+  lines: Map<string, EndgameLine>;
+  selected: Set<string>;
+};
 
 type EndgamePrecomputeProgress = {
   moves: Move[];
@@ -30,28 +35,36 @@ export function useEndgameLines(
   workerLimit: number,
 ) {
   const [cache, setCache] = useState(
-    () => new Map<string, Map<string, EndgameLine>>(),
+    () => new Map<string, CachedEndgames>(),
   );
   const [progress, setProgress] = useState<EndgamePrecomputeProgress>();
   const continueRun = useRef<(() => void) | undefined>(undefined);
   const requestId = useRef(0);
-  const lines = cache.get(key);
+  const lines = cache.get(key)?.lines;
   const exactEndgameSpreads = useMemo(
     () =>
       lines &&
       Object.fromEntries(Array.from(lines, ([id, line]) => [id, line.spread])),
     [lines],
   );
-  function rememberEndgame(moveId: string, line: EndgameLine) {
+  function rememberEndgame(moveId: string, line: EndgameLine, selected = false) {
     setCache((previous) => {
       const saved = previous.get(key);
-      if (saved?.has(moveId)) return previous;
-      const next = new Map(previous),
-        lines = new Map(saved).set(moveId, line);
-      if (lines.size > ENDGAME_LINES_PER_POSITION)
-        lines.delete(lines.keys().next().value!);
+      if (saved?.lines.has(moveId) && (!selected || saved.selected.has(moveId))) return previous;
+      const lines = new Map(saved?.lines).set(moveId, line);
+      const selectedIds = selected
+        ? new Set(saved?.selected).add(moveId)
+        : saved?.selected ?? new Set<string>();
+      if (lines.size - selectedIds.size > INCIDENTAL_LINES_PER_POSITION) {
+        for (const id of lines.keys()) {
+          if (selectedIds.has(id)) continue;
+          lines.delete(id);
+          break;
+        }
+      }
+      const next = new Map(previous);
       next.delete(key);
-      next.set(key, lines);
+      next.set(key, { lines, selected: selectedIds });
       if (next.size > MOVE_CACHE_LIMIT) next.delete(next.keys().next().value!);
       return next;
     });

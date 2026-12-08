@@ -12021,7 +12021,7 @@ test.each([true, false])("Crossplay's final board ends search while the last tur
   expect(solve()).toBeNull();
 });
 
-test("an archived game can solve an edited empty-bag position before and after Find moves", async () => {
+test("an archived game can solve an edited empty-bag position after closing Possible moves", async () => {
   const archived = archivedBeforeEndgame();
   remote.games.push(archived);
   const requests: OpponentEndgameRequest[] = [];
@@ -12070,7 +12070,7 @@ test("an archived game can solve an edited empty-bag position before and after F
   await user.click(within(screen.getByRole("region", { name: "Possible moves" }))
     .getByRole("button", { name: "Find moves" }));
   await openMoveOptions(user);
-  expect(solve()).toBeTruthy();
+  expect(solve()).toBeNull();
   await user.click(screen.getByText("Reply settings", { selector: "summary" }));
   const bag = screen.getByRole("spinbutton", { name: "Tiles in bag" });
   await user.type(bag, "1");
@@ -12079,10 +12079,13 @@ test("an archived game can solve an edited empty-bag position before and after F
   await user.clear(bag);
   await user.type(screen.getByRole("spinbutton", { name: "Prior scoreless turns" }), "2");
   await user.click(screen.getByRole("button", { name: "Update reply analysis" }));
+  expect(solve()).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Close possible moves" }));
   await user.click(solve()!);
   expect(requests[1]).toMatchObject({ scorelessTurns: 2, opponentRack: "AOOT" });
   await screen.findByRole("region", { name: "Opponent endgame" });
   await user.click(screen.getByRole("button", { name: "Close opponent endgame" }));
+  await user.click(screen.getByRole("button", { name: "Find moves" }));
   expect((await openMoveOptions(user)).getByRole("button", { name: "Analyze" })).toBeTruthy();
 });
 
@@ -12109,7 +12112,6 @@ test("an active empty-bag game can solve with two partial racks and no refill hi
   }
   vi.stubGlobal("Worker", PartialRackEndgameWorker);
   const user = await start();
-  const solveEndgame = () => screen.getByRole("button", { name: "Solve opponent endgame" });
   await user.click(await screen.findByRole("button", { name: "Solve opponent endgame" }));
 
   const results = within(await screen.findByRole("region", { name: "Opponent endgame" }));
@@ -12133,7 +12135,9 @@ test("an active empty-bag game can solve with two partial racks and no refill hi
   expect(moveMenu.getByRole("button", { name: /^Shortlist/ })).toBeTruthy();
   expect(moveMenu.queryByRole("button", { name: "Solve opponent endgame" })).toBeNull();
   expect(moveMenu.getByRole("button", { name: "Solve endgame lines" })).toBeTruthy();
-  expect(solveEndgame()).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Solve opponent endgame" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Close possible moves" }));
+  expect(screen.getByRole("button", { name: "Solve opponent endgame" })).toBeTruthy();
 });
 
 

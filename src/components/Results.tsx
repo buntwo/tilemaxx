@@ -636,8 +636,9 @@ export default function Results({
     return () => clearTimeout(timer);
   }, [initialWorkPending, recordingInitialTiming]);
   const endgameRanked = !!ranking?.checked;
-  const showEndgameSwing =
-    endgameRanked || (replyEnabled && !shortlistActive && !!replyAnalysis.exactEndgameSpreads);
+  const { exactEndgameSpreads } = replyAnalysis;
+  const showEndgameSwing = endgameRanked || !!exactEndgameSpreads;
+  const showReplyColumn = !!analysisGame && (replyEnabled || !!defense || showEndgameSwing);
   const sort = profile && !activeOrder ? "playing-style" :
     activeOrder &&
     (activeOrder.sort !== "endgame" || showEndgameSwing) &&
@@ -759,7 +760,7 @@ export default function Results({
         (!requiredSquares || coversRequiredSquares(move, requiredSquares)),
     )
     .sort(
-      moveComparator({ sort, reversed, rackOdds, boardOdds, replyDeltas }) ??
+      moveComparator({ sort, reversed, rackOdds, boardOdds, replyDeltas, exactEndgameSpreads }) ??
         (() => 0),
     );
   const locateMoveId =
@@ -795,7 +796,7 @@ export default function Results({
       replyDeltas:
         sort === "reply" || sort === "reply-adjusted" ? replyDeltas : undefined,
       endgameId: !profile && endgameRanked ? ranking.id : undefined,
-      exactEndgameSpreads: sort === "endgame" ? replyAnalysis.exactEndgameSpreads : undefined,
+      exactEndgameSpreads: !shortlistActive && sort === "endgame" ? exactEndgameSpreads : undefined,
     },
     fetchPage,
     !busy && !error && !wordFilter.error && !waitingForEndgame && (!hunterSelected || !!hunterResult),
@@ -886,7 +887,9 @@ export default function Results({
   const total = shortlistActive ? filteredShortlist.length : page.total;
   const displayedTotal = shortlistActive ? total : page.displayedTotal;
   const hiddenMoves = total - displayedTotal;
-  const exactCount = page.exactEndgameCount ?? 0;
+  const exactCount = shortlistActive
+    ? sort === "endgame" ? filteredShortlist.filter(({ id }) => exactEndgameSpreads?.[id] !== undefined).length : 0
+    : page.exactEndgameCount ?? 0;
   const endgameDivider = exactCount > 0 && exactCount < displayedTotal ? exactCount : -1;
   const start = shortlistActive ? 0 : page.start;
   const visible = shortlistActive ? filteredShortlist : page.visible;
@@ -1078,9 +1081,9 @@ export default function Results({
     if (moveOptions.current?.open) closeMoveOptions();
     else moveOptions.current?.querySelector("summary")?.focus({ preventScroll: true });
   }
-  const solveEndgame = opponentPosition && (
+  const solveEndgame = !resultSet && opponentPosition && (
     <button
-      className={`button ${highlightEndgame ? "primary" : "secondary"} solve-endgame-action`}
+      className={`button ${highlightEndgame ? "primary" : "secondary"}`}
       type="button"
       ref={opponentSolveButton}
       title={emptyRackEndgame ? emptyRackMessage : "Solve opponent endgame"}
@@ -1218,7 +1221,7 @@ export default function Results({
     <section
       aria-label="Possible moves"
       data-intro-collapsed={(showIntro && introCollapsed) || undefined}
-      className={`results-panel panel ${!endgame && (analysisGame || rackOdds) ? "with-bingo-odds" : ""}${analysisGame && (replyEnabled || defense) ? " with-reply-column" : ""}${showEndgameSwing ? " with-endgame-estimates" : ""}${(showAdjustedPoints || profile) ? " with-third-score-line" : ""}${premiumProfile ? " with-future-best" : ""}`}
+      className={`results-panel panel ${!endgame && (analysisGame || rackOdds) ? "with-bingo-odds" : ""}${showReplyColumn ? " with-reply-column" : ""}${showEndgameSwing ? " with-endgame-estimates" : ""}${(showAdjustedPoints || profile) ? " with-third-score-line" : ""}${premiumProfile ? " with-future-best" : ""}`}
       style={{
         "--move-row-height": `${moveRowHeight}px`,
         "--result-rank-digits": String(totalMoves).length,
@@ -1467,7 +1470,6 @@ export default function Results({
           </button>
         )}
       </header>
-      {showFilters && solveEndgame && <div className="opponent-endgame-action">{solveEndgame}</div>}
       {bingoOddsControls && bagSize > 0 && (rackOdds?.error || boardOddsError) && (
         <div className="bingo-odds-messages">
           {rackOdds?.error && <p role="status">{rackOdds.error}</p>}
@@ -1491,6 +1493,7 @@ export default function Results({
           opponentRack={opponentRack}
           candidates={candidates}
           cachedLines={replyAnalysis.cachedEndgameLines}
+          onSolved={(moveId, line) => replyAnalysis.rememberEndgame(moveId, line, true)}
           workerLimit={workerLimit}
           onRemove={toggleCandidate}
           onClose={() => changeSelectionMode(undefined)}
@@ -1632,7 +1635,6 @@ export default function Results({
                   ? "Try a different word or clear the filter."
                   : "Try the All moves view."}
           </p>
-          {!showFilters && solveEndgame}
         </div>
       ) : (
         <>
@@ -1724,7 +1726,7 @@ export default function Results({
                 column("PTS", "score", "points")
               )}
             </div>
-            {analysisGame && (replyEnabled || defense) && (
+            {showReplyColumn && (
               <div className="result-reply-heading">
                 {showEndgameSwing
                   ? column("EST. SWING", "endgame", "estimated endgame swing")

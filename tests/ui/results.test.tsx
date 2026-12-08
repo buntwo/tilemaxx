@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import {
   act,
   render,
+  renderHook,
   screen,
   fireEvent,
   within,
@@ -34,6 +35,7 @@ import {
 import { PLAYER_PROFILES, PLAYER_PROFILE_LABELS } from "../../shared/player-profiles";
 import { moveRowHeight, type FetchMovePage } from "../../src/useMoveResults";
 import { useReplyAnalysis } from "../../src/useReplyAnalysis";
+import { useEndgameLines } from "../../src/useEndgameLines";
 import type { RankEndgame } from "../../src/useSolver";
 import type {
   EndgamePrecomputeMessage,
@@ -907,19 +909,49 @@ test("selected endgame lines can solve more than three moves and resume just the
   const [first] = worker.requests;
   expect(first.moves.map(({ id }) => id).sort()).toEqual(["a", "b", "c", "d"]);
   act(() => {
-    worker.publish({ moveId: moves[0].id, line: { line: [moves[0]], points: { you: 20, opponent: 0 }, spread: 20 }, elapsed: 1 });
+    worker.publish({ moveId: moves[2].id, line: { line: [moves[2], null], points: { you: 4, opponent: 12 }, spread: -8 }, elapsed: 1 });
     worker.publish({ done: true });
   });
   expect(panel.getByRole("status").textContent).toBe("1 of 4 solved");
-  await user.click(panel.getByRole("button", { name: /CATS.*8H.*\+20/ }));
+  await waitFor(() => expect(rows()[0].getAttribute("aria-label")).toMatch(/^AT, 4 points,/));
+  expect(within(rows()[0]).getByText("2 plies (1)")).toBeTruthy();
+  expect(within(rows()[0]).getByTitle("Exact endgame swing −8")).toBeTruthy();
+  expect(screen.getByRole("separator", { name: "End of exact swings" }).parentElement).toBe(rows()[1].parentElement);
+  await user.click(panel.getByRole("button", { name: /^AT.*8H/ }));
   expect(panel.getByRole("table", { name: "Optimal endgame line" })).toBeTruthy();
   await user.click(panel.getByRole("button", { name: "Run another 10 seconds" }));
   expect(worker.requests[1].kind).toBe("continue-endgames");
-  expect(worker.requests[1].moves.map(({ id }) => id).sort()).toEqual(["b", "c", "d"]);
+  expect(worker.requests[1].moves.map(({ id }) => id).sort()).toEqual(["a", "b", "d"]);
   rerun();
   expect(worker.terminate).toHaveBeenCalledTimes(1);
   act(() => worker.publish({ done: true }));
   expect(screen.queryByRole("region", { name: "Solve endgame lines" })).toBeNull();
+  expect(await screen.findByText("2 plies (1)")).toBeTruthy();
+  expect(rows()[0].getAttribute("aria-label")).toMatch(/^AT, 4 points,/);
+});
+
+test("a position keeps all selected exact lines alongside its bounded cache of other lines", () => {
+  const { result, rerender } = renderHook(
+    (key) => useEndgameLines(undefined, undefined, undefined, key, 2),
+    { initialProps: "first" },
+  );
+  const line = { line: [moves[0]], points: { you: 20, opponent: 0 }, spread: 20 };
+  act(() => {
+    result.current.rememberEndgame("selected-0", line);
+    result.current.rememberEndgame("selected-0", line, true);
+    for (let i = 1; i <= 25; i++) {
+      result.current.rememberEndgame(`selected-${i}`, line, true);
+      result.current.rememberEndgame(`other-${i}`, line);
+    }
+  });
+  expect(result.current.cachedEndgameLines?.size).toBe(46);
+  expect(result.current.cachedEndgame("selected-0")).toBe(line);
+  expect(result.current.cachedEndgame("other-1")).toBeUndefined();
+  expect(result.current.exactEndgameSpreads?.["selected-25"]).toBe(20);
+  rerender("second");
+  expect(result.current.cachedEndgameLines).toBeUndefined();
+  rerender("first");
+  expect(result.current.cachedEndgameLines?.size).toBe(46);
 });
 
 test("the selected endgame option is hidden with tiles in the bag", async () => {

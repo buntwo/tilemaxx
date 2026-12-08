@@ -16,6 +16,7 @@ export default function SelectedEndgameLines({
   candidates,
   workerLimit,
   cachedLines,
+  onSolved,
   onRemove,
   onClose,
 }: {
@@ -25,16 +26,16 @@ export default function SelectedEndgameLines({
   candidates: Move[];
   workerLimit: number;
   cachedLines?: ReadonlyMap<string, EndgameLine>;
+  onSolved: (moveId: string, line: EndgameLine) => void;
   onRemove: (move: Move) => void;
   onClose: () => void;
 }) {
   const workerRef = useRef<Worker>(null);
   const requestId = useRef(0);
-  const [lines, setLines] = useState(() => new Map<string, EndgameLine>());
   const [expanded, setExpanded] = useState<string>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
-  const getLine = (id: string) => lines.get(id) ?? cachedLines?.get(id);
+  const getLine = (id: string) => cachedLines?.get(id);
   const remaining = candidates.filter((move) => !getLine(move.id));
   const ready = candidates.length - remaining.length;
   const openLine = expanded && candidates.some((move) => move.id === expanded) && getLine(expanded);
@@ -66,7 +67,7 @@ export default function SelectedEndgameLines({
           if (data.error) reportError(data.error);
           else setPending(false);
         } else if ("line" in data) {
-          setLines((saved) => new Map(saved).set(data.moveId, data.line));
+          onSolved(data.moveId, data.line);
         }
       };
       setPending(true);
