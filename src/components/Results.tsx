@@ -396,13 +396,12 @@ export default function Results({
   const endgameSearch = exactEndgame.current;
   const completedEndgame = endgameSearch && "result" in endgameSearch ? endgameSearch : undefined;
   const ownSolveButton = useRef<HTMLButtonElement>(null);
-  const recordedSolveButton = useRef<HTMLButtonElement>(null);
   const endgameAction = useRef<EndgameAction>("list");
   const restoreSolveFocus = useRef<EndgameAction>(undefined);
   useLayoutEffect(() => {
     if (!endgameSearch && restoreSolveFocus.current) {
-      const buttons = { list: ownSolveButton, recorded: recordedSolveButton };
-      const button = buttons[restoreSolveFocus.current].current ?? moveOptions.current?.querySelector("summary");
+      const button = (restoreSolveFocus.current === "list" ? ownSolveButton.current : undefined) ??
+        moveOptions.current?.querySelector("summary");
       restoreSolveFocus.current = undefined;
       button?.focus({ preventScroll: true });
     }
@@ -1116,14 +1115,7 @@ export default function Results({
       Find opponent moves
     </button>
   );
-  const canSolveRecorded = !!recordedEndgame && !!endgameKey;
-  const solveRecordedMove = canSolveRecorded && !resultSet && (
-    <button className="button secondary" type="button" ref={recordedSolveButton}
-      onClick={() => startEndgame("recorded")}>
-      <Swords size={16} aria-hidden="true" />
-      Solve recorded move
-    </button>
-  );
+  const canSolveRecorded = !!recordedEndgame && !!endgameKey && !busy;
   const bingoOddsControls = !busy && !error && resultSet && !!totalMoves &&
     analysisGame && onBoardOdds && onCancelBoardOdds && (
       <BingoOddsControls
@@ -1388,7 +1380,7 @@ export default function Results({
             <Flame size={16} aria-hidden="true" />
           </button>
         )}
-        {showFilters && (analysisGame || squareFilter) && (
+        {(canSolveRecorded || (showFilters && (analysisGame || squareFilter))) && (
           <details
             className="move-list-options"
             ref={moveOptions}
@@ -1415,7 +1407,7 @@ export default function Results({
               Options
             </summary>
             <div className="move-list-options-panel">
-              {analysisGame && (
+              {showFilters && analysisGame && (
                 <button
                   type="button"
                   className="move-list-option"
@@ -1431,7 +1423,7 @@ export default function Results({
                   Shortlist <span className="move-list-option-count">{shortlistCount}</span>
                 </button>
               )}
-              {analysisGame && !analysisGame.solo && !!totalMoves && (
+              {showFilters && analysisGame && !analysisGame.solo && !!totalMoves && (
                 <button
                   type="button"
                   className="move-list-option"
@@ -1449,7 +1441,7 @@ export default function Results({
                   {analyzeLabel}
                 </button>
               )}
-              {listPosition && endgameKey && !!totalMoves && (
+              {showFilters && listPosition && endgameKey && !!totalMoves && (
                 <button
                   type="button"
                   className="move-list-option"
@@ -1469,7 +1461,7 @@ export default function Results({
                   Solve recorded move
                 </button>
               )}
-              {squareFilter && (
+              {showFilters && squareFilter && (
                 <button
                   type="button"
                   className="move-list-option"
@@ -1487,7 +1479,7 @@ export default function Results({
                   )}
                 </button>
               )}
-              {resampleStyle}
+              {showFilters && resampleStyle}
               {bingoOddsControls}
               {bingoOddsControls && replyEnabled && <ReplySettings analysis={replyAnalysis} />}
             </div>
@@ -1564,7 +1556,6 @@ export default function Results({
               Try again
             </button>
             {findOpponentAction}
-            {solveRecordedMove}
           </div>
         </div>
       ) : resultSet === null ? (
@@ -1592,7 +1583,6 @@ export default function Results({
               {findMovesLabel}
             </button>
             {findOpponentAction}
-            {solveRecordedMove}
           </div>
         </div>
       ) : wordFilter.error ? (

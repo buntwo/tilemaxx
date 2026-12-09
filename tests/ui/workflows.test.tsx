@@ -12090,7 +12090,10 @@ test.each([1200, 390])("opponent replay solves just the recorded move and previe
   const user = userEvent.setup();
   render(<App />);
   const results = within(await screen.findByRole("region", { name: "Possible moves" }));
-  await user.click(results.getByRole("button", { name: "Solve recorded move" }));
+  expect(results.getByRole("button", { name: "Solve recorded move" }).closest("details")?.open).toBe(false);
+  const options = await openMoveOptions(user);
+  expect(options.queryByRole("button", { name: "Mark squares" })).toBeNull();
+  await user.click(options.getByRole("button", { name: "Solve recorded move" }));
   const exact = within(await screen.findByRole("region", { name: "Recorded endgame line" }));
   expect(exactRequests[0]).toMatchObject({ rack: "DS", opponentRack: "AOT", opening: { move: { id: recorded.id } } });
   expect(moveRequests).toHaveLength(0);
@@ -12100,7 +12103,9 @@ test.each([1200, 390])("opponent replay solves just the recorded move and previe
   await user.click(exact.getByRole("button", { name: "Close recorded endgame line" }));
 
   const own = within(screen.getByRole("region", { name: "Possible moves" }));
+  expect(document.activeElement).toBe(own.getByText("Options", { selector: "summary" }));
   await user.click(own.getByRole("button", { name: "Find moves" }));
+  expect((await openMoveOptions(user)).getByRole("button", { name: "Solve recorded move" })).toBeTruthy();
   await user.click(await own.findByRole("button", { name: "Close possible moves" }));
   expect([...moveRequests[0].rack].sort().join("")).toBe("DS");
   await user.click(own.getByRole("button", { name: "Find opponent moves" }));

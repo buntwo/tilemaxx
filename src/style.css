@@ -6629,7 +6629,7 @@ label + label {
 .move-intro-toggle svg { flex: none; color: var(--muted); }
 .move-intro-toggle:hover svg { color: var(--primary); }
 .possible-moves-title:has(.move-intro-toggle) :is(
-  .calculation-indicator:has(.calculation-find-moves), .results-exchange-advice
+  .calculation-indicator:has(.calculation-find-moves), .results-exchange-advice, .move-list-options
 ) { z-index: 1; }
 .results-panel[data-intro-collapsed] > :not(.possible-moves-title) { display: none; }
 .results-panel .has-move-results {
