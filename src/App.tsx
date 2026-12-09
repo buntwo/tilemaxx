@@ -1847,6 +1847,9 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                 <Results
                   compact={compactGame}
                   opponentTurn={boardTurns.player === "opponent"}
+                  replayOpponent={historical && opponentTurn ? {
+                    rackComplete: !!trial || replay?.rackLayout?.incomplete === false,
+                  } : undefined}
                   results={solver.results}
                   findMovesRequest={findMovesRequest}
                   onPlayingStyleChange={gameStyle.select}

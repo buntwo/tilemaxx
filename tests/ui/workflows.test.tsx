@@ -11984,6 +11984,44 @@ test("Crossplay Solve opponent endgame stops after the opponent's last turn", as
   expect(requests[0].opponentHasFinalTurn).toBe(false);
 });
 
+test("Solve opponent endgame in replay opens with the recorded opponent rack and the owner's score perspective", async () => {
+  const before = crossplayAfterFirstFinalTurn();
+  const lexicon = new Lexicon(opponentEndgameWords);
+  const recorded = solve(lexicon, before.board, "AOT", before.template)[0];
+  const board = before.board.slice();
+  for (const { index, letter } of recorded.tiles) board[index] = letter;
+  remote.games[0] = archiveForReview(recordOpponentPlay(new BoardEditHistory().apply(before, board, "enter")));
+  history.replaceState(null, "", "/games/g?move=3");
+  const requests: OpponentEndgameRequest[] = [];
+  vi.stubGlobal("Worker", class extends SolverWorker {
+    postMessage(request: SolverRequest | OpponentEndgameRequest) {
+      if (request.kind !== "solve-opponent-endgame") return super.postMessage(request);
+      requests.push(request);
+      void parallelOpponentEndgame(lexicon, request, 1, () => {})
+        .then((result) => this.onmessage?.({ data: { result } }));
+    }
+  });
+
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByRole("button", { name: `Preview recorded move ${recorded.word}` });
+  const solveEndgame = screen.getByRole("button", { name: "Solve opponent endgame" });
+  await user.click(solveEndgame);
+  const panel = within(await screen.findByRole("region", { name: "Opponent endgame" }));
+  expect(requests[0]).toMatchObject({ board: before.board, rack: "DS", opponentRack: "AOT", opponentHasFinalTurn: false });
+  const rows = within(panel.getByRole("list", { name: /Opponent moves sorted by swing for you/ }));
+  const best = rows.getAllByRole("button")[0];
+  expect(best.querySelector(".result-letters")?.textContent).toBe(recorded.word);
+  expect(best.querySelector(".endgame-ply-count")?.textContent).toBe("1 ply");
+  await user.click(best);
+  const details = within(panel.getByRole("region", { name: "Opponent reply details" }));
+  const table = details.getByRole("table", { name: "Optimal endgame line" });
+  expect(within(table).getByText(`${before.scoring!.you.points}–${before.scoring!.opponent.points}`)).toBeTruthy();
+  expect(table.querySelector("tbody .optimal-reply-turn-note")?.textContent).toContain("Opponent");
+  await user.click(panel.getByRole("button", { name: "Close opponent endgame" }));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Solve opponent endgame" }));
+});
+
 test.each([false, true])("after the last draw, Solve opponent endgame previews opponent lines without playing (phone %s)", async (phone) => {
   const played = playBeforeRefill();
   remote.games[0] = { ...played, trackScores: true, scoring: emptyScoring() };

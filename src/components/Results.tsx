@@ -241,6 +241,7 @@ export default function Results({
   navigation,
   compact = false,
   opponentTurn = false,
+  replayOpponent,
   fetchPage,
   fetchShortlist,
   runBingoHunter,
@@ -289,6 +290,7 @@ export default function Results({
   navigation: MoveListNavigation;
   compact?: boolean;
   opponentTurn?: boolean;
+  replayOpponent?: { rackComplete: boolean };
   fetchPage: FetchMovePage;
   runBingoHunter?: RunBingoHunter;
   canAutoRunStyle?: (style: SimulatedStyle, searchId: number) => boolean;
@@ -376,7 +378,24 @@ export default function Results({
     !rackLetters(analysisGame.rack) &&
     !replyAnalysis.crossplay;
   const emptyRackMessage = "Your rack is empty. There’s no opponent endgame to solve.";
+  const opponentSolveUnavailable = replayOpponent?.rackComplete === false
+    ? "The opponent’s rack before this move is incomplete."
+    : emptyRackEndgame ? emptyRackMessage : undefined;
   const highlightEndgame = opponentTurn && !resultSet && !!opponentPosition && !emptyRackEndgame;
+  // On the opponent's replay turn the visible rack and scores are actor-relative.
+  // The dedicated opponent solve and its results use the game owner's perspective.
+  const opponentEndgame = analysisGame && opponentPosition && {
+    game: replayOpponent ? {
+      ...analysisGame,
+      rack: opponentPosition.opponentRack,
+      scoring: analysisGame.scoring && {
+        ...analysisGame.scoring,
+        you: analysisGame.scoring.opponent,
+        opponent: analysisGame.scoring.you,
+      },
+    } : analysisGame,
+    opponentRack: replayOpponent ? rackLetters(analysisGame.rack) : opponentPosition.opponentRack,
+  };
   const endgameKey =
     opponentPosition && !emptyRackEndgame && analysisKey
       ? JSON.stringify([
@@ -414,8 +433,8 @@ export default function Results({
         ...position, firstPlayer, scorelessTurns,
         opponentHasFinalTurn: replyAnalysis.opponentHasFinalTurn,
       }, dictionaryId, cached && Array.from(cached.values()));
-    } else {
-      exactEndgame.start(position, dictionaryId);
+    } else if (!opponentSolveUnavailable && opponentEndgame) {
+      exactEndgame.start({ ...position, rack: opponentEndgame.game.rack, opponentRack: opponentEndgame.opponentRack }, dictionaryId);
     }
   }
 
@@ -1086,8 +1105,8 @@ export default function Results({
       className={`button ${highlightEndgame ? "primary" : "secondary"}`}
       type="button"
       ref={opponentSolveButton}
-      title={emptyRackEndgame ? emptyRackMessage : "Solve opponent endgame"}
-      disabled={emptyRackEndgame}
+      title={opponentSolveUnavailable ?? "Solve opponent endgame"}
+      disabled={!!opponentSolveUnavailable}
       onClick={() => startEndgame("opponent")}
     >
       <Swords size={16} aria-hidden="true" />
@@ -1164,16 +1183,18 @@ export default function Results({
       Resample style
     </button>
   );
-  if (analysisGame && opponentPosition && endgameSearch && exactEndgame.firstPlayer) {
+  if (analysisGame && opponentPosition && opponentEndgame && endgameSearch && exactEndgame.firstPlayer) {
     const firstPlayer = exactEndgame.firstPlayer;
     const title = firstPlayer === "you" ? "Your endgame" : "Opponent endgame";
     if ("result" in endgameSearch) {
       const canPlay = firstPlayer === "you" && !squareFilter?.disabled;
       const moveOptions = { useRackMarks: false, solvedEndgame: canPlay ? exactEndgame.savedResult : undefined };
+      const resultPosition = firstPlayer === "opponent"
+        ? opponentEndgame : { game: analysisGame, opponentRack: opponentPosition.opponentRack };
       return (
         <OpponentEndgameResults
-          game={analysisGame}
-          opponentRack={opponentPosition.opponentRack}
+          game={resultPosition.game}
+          opponentRack={resultPosition.opponentRack}
           result={endgameSearch.result}
           timing={endgameSearch.timing}
           firstPlayer={firstPlayer}
