@@ -53,7 +53,6 @@ import {
 import { ANALYSIS_LIMIT } from "../../shared/move-analysis";
 import { PLAYER_PROFILES, PLAYER_PROFILE_LABELS, profileWordHash, usesLearnerPolicy } from "../../shared/player-profiles";
 import { compileMoveWordFilter } from "../../shared/move-word-filter";
-import { endgameAfterRefill } from "../../shared/endgame-refill";
 import { reverseEndgamePerspective } from "../../shared/endgame";
 import { rackLetters } from "../../shared/rack-entry";
 import { scoreTotalsAtPosition } from "../../shared/game-scoring";
@@ -128,7 +127,7 @@ import ReplyHeatmapDialog, {
 const INITIAL_MOVE_LIMIT = 100;
 
 type MoveListOrder = { sort: MoveSort; reversed: boolean };
-type EndgameAction = "own" | "opponent" | "recorded";
+type EndgameAction = "list" | "recorded";
 
 const hunterStageLabels: Record<HunterProgress["phase"], string> = {
   exact: "Checking exact tile deals",
@@ -243,8 +242,11 @@ export default function Results({
   navigation,
   compact = false,
   opponentTurn = false,
-  replayOpponent,
-  recordedOpening,
+  opponentMoves = false,
+  ownerGame,
+  recordedEndgame,
+  onFindOpponent,
+  opponentUnavailable,
   fetchPage,
   fetchShortlist,
   runBingoHunter,
@@ -293,8 +295,17 @@ export default function Results({
   navigation: MoveListNavigation;
   compact?: boolean;
   opponentTurn?: boolean;
-  replayOpponent?: { rackComplete: boolean };
-  recordedOpening?: { move: Move | null };
+  opponentMoves?: boolean;
+  ownerGame?: Game;
+  recordedEndgame?: {
+    opening: { move: Move | null };
+    game: Game;
+    opponentRack: string;
+    firstPlayer: Player;
+    analysis: ReturnType<typeof useReplyAnalysis>;
+  };
+  onFindOpponent?: () => void;
+  opponentUnavailable?: string;
   fetchPage: FetchMovePage;
   runBingoHunter?: RunBingoHunter;
   canAutoRunStyle?: (style: SimulatedStyle, searchId: number) => boolean;
@@ -357,7 +368,7 @@ export default function Results({
   useEffect(() => setFilter(""), [findMovesRequest]);
   const localCalculation = useGameCalculating();
   const workerLimit = useContext(ComputeWorkerLimit) ?? computeWorkerLimit();
-  const { bagSize, bagConfirmed, invalid, opponentRack, scorelessTurns } =
+  const { bagSize, invalid, opponentRack, scorelessTurns } =
     replyAnalysis;
   const opponentRackSize = replyAnalysis.unseen - bagSize;
   const boardOddsTitle = analysisGame?.solo
@@ -367,98 +378,65 @@ export default function Results({
     () => createPremiumReplyChance(replyAnalysis.unseenPool, opponentRackSize),
     [replyAnalysis.unseenPool, opponentRackSize],
   );
-  const opponentPosition = useMemo(() => {
-    if (!analysisGame || analysisGame.solo || busy || bagSize !== 0 || invalid) return;
-    // A recorded refill can establish a prior scoreless play when settings are unset.
-    const refill = bagConfirmed ? undefined : endgameAfterRefill(analysisGame);
-    return {
-      opponentRack,
-      scorelessTurns: refill?.scorelessTurns ?? scorelessTurns,
-      opponentHasFinalTurn: replyAnalysis.trackedFinalReply,
-    };
-  }, [analysisGame, busy, bagSize, bagConfirmed, invalid, opponentRack, scorelessTurns, replyAnalysis.trackedFinalReply]);
-  const emptyRackEndgame =
-    !!analysisGame &&
-    !rackLetters(analysisGame.rack) &&
-    !replyAnalysis.crossplay;
-  const emptyRackMessage = "Your rack is empty. There’s no opponent endgame to solve.";
-  const opponentSolveUnavailable = replayOpponent?.rackComplete === false
-    ? "The opponent’s rack before this move is incomplete."
-    : emptyRackEndgame ? emptyRackMessage : undefined;
-  const highlightEndgame = opponentTurn && !resultSet && !!opponentPosition && !emptyRackEndgame;
-  // On the opponent's replay turn the visible rack and scores are actor-relative.
-  // The dedicated opponent solve and its results use the game owner's perspective.
-  const opponentEndgame = analysisGame && opponentPosition && {
-    game: replayOpponent ? {
-      ...analysisGame,
-      rack: opponentPosition.opponentRack,
-      scoring: analysisGame.scoring && {
-        ...analysisGame.scoring,
-        you: analysisGame.scoring.opponent,
-        opponent: analysisGame.scoring.you,
-      },
-    } : analysisGame,
-    opponentRack: replayOpponent ? rackLetters(analysisGame.rack) : opponentPosition.opponentRack,
-  };
-  const endgameKey =
-    opponentPosition && !emptyRackEndgame && analysisKey
-      ? JSON.stringify([
-          analysisKey,
-          opponentPosition.opponentRack,
-          opponentPosition.scorelessTurns,
-          scorelessTurns,
-          replyAnalysis.opponentHasFinalTurn,
-          opponentPosition.opponentHasFinalTurn,
-        ])
-      : undefined;
+  const listEndgame = analysisGame && !analysisGame.solo && !busy && bagSize === 0 && !invalid &&
+    (replyAnalysis.crossplay || !!rackLetters(analysisGame.rack)) && (opponentMoves ? ownerGame : analysisGame);
+  const listPosition = listEndgame ? {
+    game: listEndgame,
+    opponentRack: opponentMoves ? rackLetters(analysisGame!.rack) : opponentRack,
+    firstPlayer: opponentMoves ? "opponent" as const : "you" as const,
+    analysis: replyAnalysis,
+    opening: undefined,
+  } : undefined;
+  const highlightOpponentSearch = opponentTurn && !resultSet && !!onFindOpponent && !opponentUnavailable;
+  const endgameKey = analysisKey && (listPosition || recordedEndgame) ? JSON.stringify([
+    analysisKey, listPosition?.opponentRack, scorelessTurns, replyAnalysis.opponentHasFinalTurn,
+    recordedEndgame?.opponentRack, recordedEndgame?.analysis.scorelessTurns, recordedEndgame?.analysis.opponentHasFinalTurn,
+  ]) : undefined;
   const exactEndgame = useExactEndgame(endgameKey, workerLimit, restoredEndgame, clearRestoredEndgame);
   const endgameSearch = exactEndgame.current;
   const completedEndgame = endgameSearch && "result" in endgameSearch ? endgameSearch : undefined;
   const ownSolveButton = useRef<HTMLButtonElement>(null);
-  const opponentSolveButton = useRef<HTMLButtonElement>(null);
   const recordedSolveButton = useRef<HTMLButtonElement>(null);
-  const endgameAction = useRef<EndgameAction>("own");
+  const endgameAction = useRef<EndgameAction>("list");
   const restoreSolveFocus = useRef<EndgameAction>(undefined);
   useLayoutEffect(() => {
     if (!endgameSearch && restoreSolveFocus.current) {
-      const buttons = { own: ownSolveButton, opponent: opponentSolveButton, recorded: recordedSolveButton };
+      const buttons = { list: ownSolveButton, recorded: recordedSolveButton };
       const button = buttons[restoreSolveFocus.current].current ?? moveOptions.current?.querySelector("summary");
       restoreSolveFocus.current = undefined;
       button?.focus({ preventScroll: true });
     }
   }, [endgameSearch]);
   const saveSolvedOpenings = useEffectEvent((search: NonNullable<typeof completedEndgame>) => {
-    if (!replayOpponent && !recordedOpening) return;
-    if (exactEndgame.firstPlayer !== (replayOpponent ? "opponent" : "you")) return;
+    const context = exactEndgame.recorded ? recordedEndgame : listPosition;
+    if (!context || (!exactEndgame.recorded && context.firstPlayer !== "opponent")) return;
     for (const line of [...search.result.lines, ...(search.result.extraLines ?? [])]) {
       const move = line.line[0];
-      if (move) replyAnalysis.rememberEndgame(move.id, replayOpponent ? reverseEndgamePerspective(line) : line, exactEndgame.recorded);
+      if (move) context.analysis.rememberEndgame(move.id,
+        context.firstPlayer === "opponent" ? reverseEndgamePerspective(line) : line, exactEndgame.recorded);
     }
   });
   useEffect(() => {
     if (completedEndgame) saveSolvedOpenings(completedEndgame);
   }, [completedEndgame]);
   function startEndgame(action: EndgameAction) {
-    if (!analysisGame || !opponentPosition || !opponentEndgame || !endgameKey) return;
-    const opening = action === "recorded" ? recordedOpening : undefined;
-    if (action === "recorded" && !opening) return;
-    const firstPlayer = action === "opponent" || replayOpponent ? "opponent" : "you";
-    if (firstPlayer === "opponent" && opponentSolveUnavailable) return;
-    const visibleRackStarts = firstPlayer === "you" || !!replayOpponent;
-    const { board, rack, template, dictionaryId } = firstPlayer === "opponent" ? opponentEndgame.game : analysisGame;
+    const position = action === "recorded" ? recordedEndgame : listPosition;
+    if (!position || !endgameKey) return;
+    const { board, rack, template, dictionaryId } = position.game;
+    const { firstPlayer, opening, analysis } = position;
     setLocked(null);
     setInspectedReply(undefined);
     setSelectionMode(undefined);
     onPreview(null);
     endgameAction.current = action;
-    const cached = visibleRackStarts && replyAnalysis.cachedEndgameLines;
+    const cached = analysis.cachedEndgameLines;
     exactEndgame.start({
       board, rack, template, firstPlayer, opening,
-      opponentRack: firstPlayer === "opponent" ? opponentEndgame.opponentRack : opponentPosition.opponentRack,
-      scorelessTurns: visibleRackStarts ? scorelessTurns : opponentPosition.scorelessTurns,
-      opponentHasFinalTurn: visibleRackStarts ? replyAnalysis.opponentHasFinalTurn : opponentPosition.opponentHasFinalTurn,
-      retainExtraLines: !!replayOpponent && !opening,
-      cachedLines: cached ? Array.from(cached.values(), (line) => replayOpponent ? reverseEndgamePerspective(line) : line) : undefined,
+      opponentRack: position.opponentRack,
+      scorelessTurns: analysis.scorelessTurns,
+      opponentHasFinalTurn: analysis.opponentHasFinalTurn,
+      retainExtraLines: firstPlayer === "opponent" && !opening,
+      cachedLines: cached ? Array.from(cached.values(), (line) => firstPlayer === "opponent" ? reverseEndgamePerspective(line) : line) : undefined,
     }, dictionaryId);
   }
 
@@ -481,11 +459,12 @@ export default function Results({
   const filterInputId = useId();
   const moveOptions = useRef<HTMLDetailsElement>(null);
   const findMovesButton = useRef<HTMLButtonElement>(null);
-  const focusFindMoves = useRef(false);
+  const focusFindMoves = useRef<Player>(undefined);
   useEffect(() => {
     if (focusFindMoves.current && showIntro) {
-      focusFindMoves.current = false;
-      (introCollapsed ? introToggle : findMovesButton).current?.focus({ preventScroll: true });
+      const button = focusFindMoves.current === "opponent" && findOpponentButton.current ? findOpponentButton : findMovesButton;
+      focusFindMoves.current = undefined;
+      (introCollapsed ? introToggle : button).current?.focus({ preventScroll: true });
     }
   }, [showIntro, introCollapsed]);
   useEffect(() => {
@@ -1059,7 +1038,7 @@ export default function Results({
     disabled = false,
   ) {
     const active = sort === value;
-    const displayedDirection = value === "endgame" && replayOpponent
+    const displayedDirection = value === "endgame" && opponentMoves
       ? sortDirection === "descending" ? "ascending" : "descending" : sortDirection;
     return (
       <button
@@ -1114,8 +1093,8 @@ export default function Results({
   const markedSquares = requiredSquares?.indices.length ?? 0;
   const moveHeatmap = squareFilter?.heatmap;
   const analyzeLabel = analyzing ? "Close analysis" : "Analyze";
-  const movePanelLabel = replayOpponent ? "Opponent moves" : "Possible moves";
-  const findMovesLabel = replayOpponent ? "Find opponent moves" : "Find moves";
+  const movePanelLabel = opponentMoves ? "Opponent moves" : "Possible moves";
+  const findMovesLabel = opponentMoves ? "Find opponent moves" : "Find moves";
   const title = endgame && !replyAnalysis.invalid ? `${movePanelLabel} - Endgame` : movePanelLabel;
   function changeSelectionMode(mode: typeof selectionMode) {
     const first = preview ?? (shortlistActive ? filteredShortlist[0] : page.head[0]);
@@ -1129,20 +1108,15 @@ export default function Results({
     if (moveOptions.current?.open) closeMoveOptions();
     else moveOptions.current?.querySelector("summary")?.focus({ preventScroll: true });
   }
-  const solveEndgame = !resultSet && opponentPosition && (
-    <button
-      className={`button ${highlightEndgame ? "primary" : "secondary"}`}
-      type="button"
-      ref={opponentSolveButton}
-      title={opponentSolveUnavailable ?? "Solve opponent endgame"}
-      disabled={!!opponentSolveUnavailable}
-      onClick={() => startEndgame("opponent")}
-    >
-      <Swords size={16} aria-hidden="true" />
-      <span>Solve opponent endgame</span>
+  const findOpponentButton = useRef<HTMLButtonElement>(null);
+  const findOpponentAction = !resultSet && !opponentMoves && onFindOpponent && (
+    <button className={`button ${highlightOpponentSearch ? "primary" : "secondary"}`} type="button"
+      ref={findOpponentButton} title={opponentUnavailable} disabled={!!opponentUnavailable} onClick={onFindOpponent}>
+      <Search size={16} aria-hidden="true" />
+      Find opponent moves
     </button>
   );
-  const canSolveRecorded = !!recordedOpening && !!endgameKey && replayOpponent?.rackComplete !== false;
+  const canSolveRecorded = !!recordedEndgame && !!endgameKey;
   const solveRecordedMove = canSolveRecorded && !resultSet && (
     <button className="button secondary" type="button" ref={recordedSolveButton}
       onClick={() => startEndgame("recorded")}>
@@ -1220,15 +1194,14 @@ export default function Results({
       Resample style
     </button>
   );
-  if (analysisGame && opponentPosition && opponentEndgame && endgameSearch && exactEndgame.firstPlayer) {
+  const resultPosition = exactEndgame.recorded ? recordedEndgame : listPosition;
+  if (resultPosition && endgameSearch && exactEndgame.firstPlayer) {
     const firstPlayer = exactEndgame.firstPlayer;
     const recorded = exactEndgame.recorded;
     const title = recorded ? "Recorded endgame line" : firstPlayer === "you" ? "Your endgame" : "Opponent endgame";
     if ("result" in endgameSearch) {
       const canPlay = onPlay && firstPlayer === "you" && !squareFilter?.disabled && !recorded;
       const moveOptions = { useRackMarks: false, solvedEndgame: canPlay ? exactEndgame.savedResult : undefined };
-      const resultPosition = firstPlayer === "opponent"
-        ? opponentEndgame : { game: analysisGame, opponentRack: opponentPosition.opponentRack };
       return (
         <OpponentEndgameResults
           game={resultPosition.game}
@@ -1366,10 +1339,10 @@ export default function Results({
                 {phoneLayout ? <List size={16} aria-hidden="true" /> : "All moves"}
               </button>
             )}
-            {endgameKey && replyAnalysis.unseenPool && analysisGame && rackLetters(analysisGame.rack) && (
+            {listPosition && replyAnalysis.unseenPool && (
               <button type="button" className="icon-button move-all-toggle move-all-toggle-text move-own-solve"
-                ref={ownSolveButton} title={replayOpponent ? "Solve the opponent endgame exactly" : "Solve your endgame exactly"} aria-label="Solve" data-move-preview-action
-                onClick={() => startEndgame("own")}>
+                ref={ownSolveButton} title={opponentMoves ? "Solve the opponent endgame exactly" : "Solve your endgame exactly"} aria-label="Solve" data-move-preview-action
+                onClick={() => startEndgame("list")}>
                 <Swords size={16} aria-hidden="true" />
                 <span>Solve</span>
               </button>
@@ -1476,7 +1449,7 @@ export default function Results({
                   {analyzeLabel}
                 </button>
               )}
-              {endgameKey && !!totalMoves && (
+              {listPosition && endgameKey && !!totalMoves && (
                 <button
                   type="button"
                   className="move-list-option"
@@ -1532,7 +1505,7 @@ export default function Results({
               navigation.reset();
               setInspectedReply(undefined);
               setHeatmap(undefined);
-              focusFindMoves.current = true;
+              focusFindMoves.current = opponentMoves ? "opponent" : "you";
               onCloseResults();
             }}
           >
@@ -1553,7 +1526,7 @@ export default function Results({
           candidates={candidates}
           onRemove={toggleCandidate}
           endgameSettings={replyAnalysis}
-          opponentOpening={!!replayOpponent}
+          opponentOpening={!!opponentMoves}
         />
       )}
       {selectingEndgames && analysisGame && replyAnalysis.endgamePosition && (
@@ -1562,7 +1535,7 @@ export default function Results({
           game={analysisGame}
           position={replyAnalysis.endgamePosition}
           opponentRack={opponentRack}
-          opponentOpening={!!replayOpponent}
+          opponentOpening={!!opponentMoves}
           candidates={candidates}
           cachedLines={replyAnalysis.cachedEndgameLines}
           onSolved={(moveId, line) => replyAnalysis.rememberEndgame(moveId, line, true)}
@@ -1590,18 +1563,16 @@ export default function Results({
             <button className="button secondary" type="button" onClick={() => onSolve()}>
               Try again
             </button>
-            {solveEndgame}
+            {findOpponentAction}
             {solveRecordedMove}
           </div>
         </div>
       ) : resultSet === null ? (
         <div className="results-empty" id={introId} hidden={introCollapsed}>
           <EmptyMoveTiles rules={bingoRules.rules} />
-          <h3>{replayOpponent ? "Find moves from the opponent’s rack" : solveEndgame && emptyRackEndgame ? "No opponent endgame" : "A good move starts here."}</h3>
-          {replayOpponent ? (
-            <p>{replayOpponent.rackComplete ? "Preview and analyze legal plays." : "The opponent’s rack before this move is incomplete."}</p>
-          ) : solveEndgame && emptyRackEndgame ? (
-            <p>{emptyRackMessage}</p>
+          <h3>{opponentUnavailable ? "No opponent endgame" : "A good move starts here."}</h3>
+          {opponentUnavailable ? (
+            <p>{opponentUnavailable}</p>
           ) : (
             <p>
               Enter the board and your rack.
@@ -1611,7 +1582,7 @@ export default function Results({
           )}
           <div className="results-search-actions">
             <button
-              className={`button ${highlightEndgame ? "secondary" : "primary"}`}
+              className={`button ${highlightOpponentSearch ? "secondary" : "primary"}`}
               type="button"
               onClick={() => onSolve()}
               ref={findMovesButton}
@@ -1620,7 +1591,7 @@ export default function Results({
               <Sparkles size={16} />
               {findMovesLabel}
             </button>
-            {solveEndgame}
+            {findOpponentAction}
             {solveRecordedMove}
           </div>
         </div>
@@ -1896,10 +1867,10 @@ export default function Results({
                   : undefined;
                 const length = exactLine && endgameLength(exactLine);
                 const actorSwing = exactLine?.spread ?? estimate?.spread;
-                const swing = replayOpponent && actorSwing !== undefined ? -actorSwing : actorSwing;
+                const swing = opponentMoves && actorSwing !== undefined ? -actorSwing : actorSwing;
                 const exact = !!exactLine || !!estimate?.exact;
                 const finalMargin = swing !== undefined && replyScores
-                  ? (replayOpponent ? replyScores.opponent - replyScores.you : replyScores.you - replyScores.opponent) + swing
+                  ? (opponentMoves ? replyScores.opponent - replyScores.you : replyScores.you - replyScores.opponent) + swing
                   : undefined;
                 const openingReply = exactLine?.line[1];
                 const threat = exactLine
@@ -2087,7 +2058,7 @@ export default function Results({
                           {swing !== undefined ? (
                             <span
                               className="reply-cell endgame-estimate"
-                              title={`${exact ? "Exact" : "Estimated"} endgame swing ${signedPoints(swing)}${threat ? `. ${replayOpponent ? "You" : "Opponent"} can go out with ${threat.word} for ${threat.score} points.` : ""}`}
+                              title={`${exact ? "Exact" : "Estimated"} endgame swing ${signedPoints(swing)}${threat ? `. ${opponentMoves ? "You" : "Opponent"} can go out with ${threat.word} for ${threat.score} points.` : ""}`}
                             >
                               <strong
                                 className={scoreTone(swing) ?? "reply-neutral"}
@@ -2304,7 +2275,7 @@ export default function Results({
               game={analysisGame}
               line={replyLine}
               opponentRack={replyAnalysis.opponentRack}
-              opponentOpening={!!replayOpponent}
+              opponentOpening={!!opponentMoves}
               definitions={definitions}
             />
           ) : replyDetail ? (

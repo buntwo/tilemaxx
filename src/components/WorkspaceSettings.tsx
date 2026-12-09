@@ -249,7 +249,7 @@ export default function WorkspaceSettings({
             />
           </div>
           <p className="workspace-hardware-scope" id="compute-worker-scope">
-            Applies to reply histograms, exact endgame lines, Solve opponent endgame,
+            Applies to reply histograms, exact endgame searches,
             board-based bingo odds, Optimal exchange, and policy timelines.
           </p>
         </fieldset>

@@ -68,6 +68,7 @@ export function useReplyAnalysis(
   workerLimit = computeWorkerLimit(),
   extraCandidates?: ReplyCandidate[] | null,
   replayScorelessTurns = 0,
+  defaultOpponentHasFinalTurn = true,
 ) {
   const [settings, setSettings] = useState<
     Record<string, { bagSize: number } & EndgameSettings>
@@ -106,7 +107,7 @@ export function useReplyAnalysis(
   const crossplay = game?.template.rules === "crossplay";
   const finalTurns = useMemo(() => game && crossplayTurnsRemaining(game), [game]);
   const trackedFinalReply = finalTurns === 1 ? false : finalTurns === 2 ? true : undefined;
-  const opponentHasFinalTurn = trackedFinalReply ?? options?.opponentHasFinalTurn ?? true;
+  const opponentHasFinalTurn = trackedFinalReply ?? options?.opponentHasFinalTurn ?? defaultOpponentHasFinalTurn;
   const streak = game && endgameStreaks[game.template.rules];
   const invalid = !!pool?.excess.length;
   const runKey = JSON.stringify([

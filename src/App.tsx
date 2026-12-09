@@ -71,8 +71,10 @@ import {
 import { useReplyAnalysis } from "./useReplyAnalysis";
 import type { SavedExactEndgame } from "./useOpponentEndgame";
 import { recordedReplayOpening } from "../shared/game-replay";
+import { endgameAfterRefill } from "../shared/endgame-refill";
+import { endgameOpponentRack, unseenTiles } from "../shared/tile-pool";
 import { MOVE_CACHE_LIMIT } from "../shared/move-results";
-import { rackComposition, splitRack } from "../shared/rack-entry";
+import { rackComposition, rackLetters, splitRack } from "../shared/rack-entry";
 import { playOwnMoveWithRackCorrection, type OwnPlayRackCorrection } from "../shared/own-play";
 import BoardStudio from "./components/BoardStudio";
 import ScreenshotImport from "./components/ScreenshotImport";
@@ -114,6 +116,7 @@ import {
   recordOpponentPlayForSearch,
   recordOpponentRackOut,
   reopenSearchRecordedOpponentPlay,
+  scoreTotalsAtPosition,
   setScoreTracking,
   tracksScores,
   treatBoardEditAsCorrection,
@@ -221,6 +224,20 @@ function positionSignature(game: Game) {
     rules,
     tileCounts,
   ]);
+}
+
+function otherRackPosition(game: Game, rack: string): Game {
+  const totals = scoreTotalsAtPosition(game);
+  return {
+    ...game,
+    rack,
+    excludedRackSlots: undefined,
+    requiredRackSlots: undefined,
+    scoring: totals && game.scoring && {
+      you: { ...game.scoring.opponent, points: totals.opponent },
+      opponent: { ...game.scoring.you, points: totals.you },
+    },
+  };
 }
 
 function describeGameBoard(game: Game) {
@@ -384,6 +401,13 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const alternativePreview = replay?.alternativePreview;
   const replayDrawShelf = replay?.frames.some(({ draw }) => draw !== undefined) ?? false;
   const game = gameReplay.position ?? archive.position ?? savedGame;
+  const ownerGame = useMemo(() => {
+    if (!game || !replayOpponentTurn) return game;
+    const rack = trial
+      ? endgameOpponentRack(unseenTiles(game, game.template), game.template.rackSize)
+      : replay?.frame.observerRack;
+    return rack === undefined ? undefined : otherRackPosition(game, rack);
+  }, [game, replayOpponentTurn, trial, replay?.frame.observerRack]);
   const recordedOpening = useMemo(() => {
     if (historical && !trial && replay?.frame.board && replayRackComplete && game)
       return recordedReplayOpening(replay.frame, game.rack);
@@ -405,22 +429,60 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const signature = game ? positionSignature(game) : "";
   const gameOver = !!game && (game.archived ? isFinishedArchivePosition(game) : !!game.scoring?.end);
   const compactGame = workspace === "games" && !narrowLayout;
-  const solver = useSolver(signature, game, workspace === "games");
+  const [opponentSearchFor, setOpponentSearchFor] = useState<string>();
+  const searchingOpponent = !!signature && opponentSearchFor === signature;
+  useEffect(() => {
+    setOpponentSearchFor((current) => workspace === "games" && current === signature ? current : undefined);
+  }, [signature, workspace]);
+  const opponentSearchKey = `${signature}:opponent`;
+  const analysisKey = searchingOpponent ? opponentSearchKey : signature;
+  const solver = useSolver(analysisKey, game, workspace === "games");
   const [findMovesRequest, setFindMovesRequest] = useState(0);
-  const [searchAfterEntry, setSearchAfterEntry] = useState<{ from: string; to: string; reload: boolean }>();
+  const [searchAfterEntry, setSearchAfterEntry] = useState<{ from: string; to: string; reload: boolean; player: Player }>();
   const { busy, warnings: solverWarnings, searchResults } = solver;
   const searchId = searchResults?.searchId;
   const calculating = useGameCalculating();
-  const replyAnalysis = useReplyAnalysis(
-    boardUnavailable ? undefined : game,
+  const canAnalyzeReplies = workspace === "games" && !!game && !game.solo && !gameOver && !busy && !solver.error;
+  const recordedScoreless = historical && !trial ? replay?.scorelessTurns : undefined;
+  const ownReplies = useReplyAnalysis(
+    boardUnavailable ? undefined : ownerGame,
     signature,
-    searchResults?.head ?? null,
-    workspace === "games" && !!game && !game.solo && !gameOver && !busy && !solver.error,
+    searchingOpponent ? null : searchResults?.head ?? null,
+    canAnalyzeReplies && !searchingOpponent,
     { searchId, rank: solver.rankEndgame },
     workerLimit,
-    solver.replyCandidates,
-    historical && !trial ? replay?.scorelessTurns : undefined,
+    searchingOpponent ? undefined : solver.replyCandidates,
+    recordedScoreless,
   );
+  const rackFromPool = ownerGame && ownReplies.unseenPool && ownReplies.bagSize === 0 && !ownReplies.invalid
+    ? endgameOpponentRack(ownReplies.unseenPool, ownerGame.template.rackSize) : undefined;
+  const opponentGame = useMemo(() => {
+    if (!game || game.solo || boardUnavailable || gameOver) return;
+    if (replayOpponentTurn && !trial) return replayRackComplete ? game : undefined;
+    if (ownerGame && rackFromPool !== undefined) return otherRackPosition(ownerGame, rackFromPool);
+  }, [game, boardUnavailable, gameOver, ownerGame, rackFromPool, replayOpponentTurn, replayRackComplete, trial]);
+  const opponentScoreless = !ownReplies.bagConfirmed && ownerGame && !historical
+    ? endgameAfterRefill(ownerGame)?.scorelessTurns : undefined;
+  const opponentReplies = useReplyAnalysis(
+    opponentGame,
+    opponentSearchKey,
+    searchingOpponent ? searchResults?.head ?? null : null,
+    canAnalyzeReplies && searchingOpponent,
+    { searchId, rank: solver.rankEndgame },
+    workerLimit,
+    searchingOpponent ? solver.replyCandidates : undefined,
+    opponentScoreless ?? ownReplies.scorelessTurns,
+    ownReplies.opponentHasFinalTurn,
+  );
+  const analysisGame = searchingOpponent ? opponentGame : ownerGame;
+  const replyAnalysis = searchingOpponent ? opponentReplies : ownReplies;
+  const recordedEndgame = recordedOpening && ownerGame && opponentGame && ownReplies.bagSize === 0 && !ownReplies.invalid && {
+    opening: recordedOpening,
+    game: ownerGame,
+    opponentRack: opponentGame.rack,
+    firstPlayer: replayOpponentTurn ? "opponent" as const : "you" as const,
+    analysis: replayOpponentTurn ? opponentReplies : ownReplies,
+  };
   const gameStyle = useGamePlayingStyle(game?.id, game?.solo);
   const moveListNavigation = useMoveListNavigation(
     solver.results?.searchId,
@@ -430,14 +492,14 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const playingStyle = moveListNavigation.style;
   const sampledProfile = isSimulatedStyle(playingStyle) ? undefined : playingStyle;
   const { sample: styleSample, resample: resampleStyle } = usePlayingStyleSample(signature, sampledProfile);
-  const exchangeProfile = game?.solo ? undefined : sampledProfile;
+  const exchangeProfile = game?.solo || searchingOpponent || replayOpponentTurn ? undefined : sampledProfile;
   const exchangeSeed = game ? profileWordHash(game.id) : 0;
   const exchangeSearch = solver.results?.searchId;
   const exchangeChoice = exchangeProfile && exchangeSearch !== undefined
     ? solver.styleChoice(exchangeSearch, exchangeProfile, replyAnalysis.bagSize, exchangeSeed, styleSample, replyAnalysis.scorelessTurns)
     : undefined;
   const styleExchange = useStyleExchange(
-    workspace === "games" && !game?.solo && !gameOver && !busy && !solver.error && !solverWarnings.length && !replyAnalysis.invalid ? game : undefined,
+    workspace === "games" && !searchingOpponent && !game?.solo && !gameOver && !busy && !solver.error && !solverWarnings.length && !replyAnalysis.invalid ? ownerGame : undefined,
     signature,
     exchangeSearch,
     exchangeProfile,
@@ -446,8 +508,9 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     replyAnalysis.scorelessTurns,
     exchangeSeed,
   );
-  const exchangeAdvice = moveListNavigation.view === "style" ? styleExchange.advice : solver.exchangeAdvice;
-  const recommendedPass = playingStyle === "master" && moveListNavigation.view === "style"
+  const exchangeAdvice = searchingOpponent || replayOpponentTurn ? undefined
+    : moveListNavigation.view === "style" ? styleExchange.advice : solver.exchangeAdvice;
+  const recommendedPass = !searchingOpponent && playingStyle === "master" && moveListNavigation.view === "style"
     ? solver.masterPass(exchangeSearch, replyAnalysis.bagSize, replyAnalysis.scorelessTurns, replyAnalysis.opponentHasFinalTurn)
     : undefined;
   const activeFlight =
@@ -534,7 +597,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     formBusy ||
     solver.calculating ||
     styleExchange.pending ||
-    replyAnalysis.calculating ||
+    ownReplies.calculating || opponentReplies.calculating ||
     calculating ||
     !!activeFlight ||
     historical;
@@ -619,8 +682,9 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     if (focused === refill.from || (focused === document.body && !refill.from?.isConnected))
       rackEntry.current?.focusEntry(true);
   }, [activeFlight, dialog, gameOver, signature, workspace]);
-  const hasPlayableRack = !!game && !gameOver && !boardUnavailable && !!splitRack(game).available &&
-    (!replayOpponentTurn || !!trial || replayRackComplete);
+  const hasPlayableRack = !!ownerGame && !gameOver && !boardUnavailable && !!splitRack(ownerGame).available;
+  const opponentUnavailable = opponentGame && ownerGame && !rackLetters(ownerGame.rack) &&
+    ownerGame.template.rules !== "crossplay" ? "Your rack is empty. There’s no opponent endgame to solve." : undefined;
   useEffect(() => {
     updateFavicon();
     void store.refresh();
@@ -824,22 +888,34 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     }
   }
   function solve(reload = false) {
-    if (!game || !hasPlayableRack) return false;
-    const entered = boardEntry.current?.commitBoardEntry(true);
+    if (!game || !ownerGame || !hasPlayableRack) return false;
+    const entered = replayOpponentTurn ? undefined : boardEntry.current?.commitBoardEntry(true);
     if (entered === false) return false;
     gameReplay.hideRecorded();
     setOwnPlay(undefined);
-    const position = recordOpponentPlayForSearch(entered ?? game);
-    if (position !== game) updateAfterTurn(position);
+    const position = replayOpponentTurn ? ownerGame : recordOpponentPlayForSearch(entered ?? game);
+    if (!replayOpponentTurn && position !== game) updateAfterTurn(position);
     if (position.scoring?.end && !position.archived) return true;
-    if (entered) {
+    if (entered || searchingOpponent) {
       // The solver resets when the saved board changes. Start the search after
       // it has switched to the board with the opponent's play.
-      setSearchAfterEntry({ from: signature, to: positionSignature(position), reload });
+      setOpponentSearchFor(undefined);
+      setSearchAfterEntry({ from: signature, to: replayOpponentTurn ? signature : positionSignature(position), reload, player: "you" });
     } else {
       findMoves(position, reload);
     }
     return true;
+  }
+  function findOpponentMoves(reload = false) {
+    if (!opponentGame || opponentUnavailable) return;
+    gameReplay.hideRecorded();
+    setOwnPlay(undefined);
+    if (searchingOpponent) {
+      findMoves(opponentGame, reload);
+    } else {
+      setOpponentSearchFor(signature);
+      setSearchAfterEntry({ from: signature, to: signature, reload, player: "opponent" });
+    }
   }
   function findMoves(position: Game, reload: boolean) {
     setBlockedPlay(false);
@@ -849,13 +925,13 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   }
   useEffect(() => {
     if (!searchAfterEntry) return;
-    if (workspace !== "games" || !game || (signature !== searchAfterEntry.from && signature !== searchAfterEntry.to)) {
+    if (workspace !== "games" || !analysisGame || (signature !== searchAfterEntry.from && signature !== searchAfterEntry.to)) {
       setSearchAfterEntry(undefined);
-    } else if (signature === searchAfterEntry.to && !busy) {
+    } else if (signature === searchAfterEntry.to && !busy && searchingOpponent === (searchAfterEntry.player === "opponent")) {
       setSearchAfterEntry(undefined);
-      findMoves(game, searchAfterEntry.reload);
+      findMoves(analysisGame, searchAfterEntry.reload);
     }
-  }, [searchAfterEntry, signature, game, workspace, busy]);
+  }, [searchAfterEntry, signature, analysisGame, searchingOpponent, workspace, busy]);
   function editPosition() {
     setBlockedPlay(false);
     gameReplay.hideRecorded();
@@ -947,7 +1023,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       gameReplay.hideRecorded();
       if (narrowLayout) {
         boardTurns.dismiss?.();
-        if (player === "you" || replayOpponentTurn) moveReview.open();
+        if (player === "you" || replayOpponentTurn || searchingOpponent) moveReview.open();
       }
     }
     setPreview(move ? {
@@ -968,9 +1044,9 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     }
     try {
       const corrected = correction && playOwnMoveWithRackCorrection(
-        game, correction, replyAnalysis.bagConfirmed ? replyAnalysis.bagSize : undefined,
+        game, correction, ownReplies.bagConfirmed ? ownReplies.bagSize : undefined,
       );
-      const bagSize = corrected?.bagSize ?? replyAnalysis.bagSize;
+      const bagSize = corrected?.bagSize ?? ownReplies.bagSize;
       const previewExplanation = movePreview?.move === move && movePreview.explanation?.position === signature
         ? movePreview.explanation.value : undefined;
       let decision = historical ? undefined : styleExplanation ?? previewExplanation;
@@ -1007,9 +1083,9 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           ...motion,
           before: game,
           bag: replayBag ?? {
-            bagSize: replyAnalysis.bagSize,
-            bagConfirmed: replyAnalysis.bagConfirmed,
-            unseenPool: replyAnalysis.unseenPool,
+            bagSize: ownReplies.bagSize,
+            bagConfirmed: ownReplies.bagConfirmed,
+            unseenPool: ownReplies.unseenPool,
           },
           destination,
           move,
@@ -1620,7 +1696,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
               >
                 <LastPlay
                   game={activeFlight?.before ?? game}
-                  bag={activeFlight?.bag ?? (replayRackFrame ? replayBag : replyAnalysis)}
+                  bag={activeFlight?.bag ?? (replayRackFrame ? replayBag : ownReplies)}
                   recordedPlay={historical && !(activeFlight?.before ?? trial)?.past.some(({ player }) => player)
                     ? replay?.lastPlay ?? null : undefined}
                   reserveSpace={narrowLayout}
@@ -1703,7 +1779,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                             "Choose a move to preview"
                           ))}
                         </span>
-                        {!replayOpponentTurn && !movePreview?.analysis && (
+                        {!searchingOpponent && !replayOpponentTurn && !movePreview?.analysis && (
                           <button
                             className="button primary board-review-play"
                             data-move-preview-action
@@ -1824,11 +1900,11 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   onEnterOwnPlay={canEnterOwnPlay && !enteringOwnPlay ? startOwnPlay : undefined}
                   positionKey={signature}
                   exchangeAdvice={exchangeAdvice}
-                  bagCount={replyAnalysis.bagSize}
-                  bagConfirmed={replyAnalysis.bagConfirmed}
-                  tileCountsInvalid={replyAnalysis.invalid}
-                  exchangeScorelessTurns={replyAnalysis.scorelessTurns}
-                  opponentRack={historical && !trial ? "" : replyAnalysis.opponentRack}
+                  bagCount={ownReplies.bagSize}
+                  bagConfirmed={ownReplies.bagConfirmed}
+                  tileCountsInvalid={ownReplies.invalid}
+                  exchangeScorelessTurns={ownReplies.scorelessTurns}
+                  opponentRack={historical && !trial ? "" : ownReplies.opponentRack}
                   preview={
                     recordedPreview ?? alternativePreview ?? (preferences.highlightRackPreview &&
                       movePreview?.player === (replayOpponentTurn ? "opponent" : "you") ? preview : null)
@@ -1856,11 +1932,12 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
               ) : (
                 <Results
                   compact={compactGame}
-                  opponentTurn={boardTurns.player === "opponent"}
-                  replayOpponent={replayOpponentTurn ? {
-                    rackComplete: !!trial || replayRackComplete,
-                  } : undefined}
-                  recordedOpening={recordedOpening}
+                  opponentTurn={replayOpponentTurn || boardTurns.player === "opponent"}
+                  opponentMoves={searchingOpponent}
+                  ownerGame={ownerGame}
+                  recordedEndgame={recordedEndgame || undefined}
+                  onFindOpponent={opponentGame ? findOpponentMoves : undefined}
+                  opponentUnavailable={opponentUnavailable}
                   results={solver.results}
                   findMovesRequest={findMovesRequest}
                   onPlayingStyleChange={gameStyle.select}
@@ -1911,20 +1988,24 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   }}
                   optionsButtonRef={moveOptionsButton}
                   onPreview={(move, analysis, player, explanation, options) =>
-                    previewMove(move, replayOpponentTurn || analysis, player ?? (replayOpponentTurn ? "opponent" : "you"), explanation, options)
+                    previewMove(move, searchingOpponent || replayOpponentTurn || analysis, player ?? (searchingOpponent ? "opponent" : "you"), explanation, options)
                   }
                   phoneLayout={narrowLayout}
-                  onPlay={replayOpponentTurn ? undefined : play}
-                  onSolve={solve}
-                  onCancelSearch={solver.cancelSearch}
+                  onPlay={searchingOpponent || replayOpponentTurn ? undefined : play}
+                  onSolve={searchingOpponent ? findOpponentMoves : solve}
+                  onCancelSearch={() => {
+                    solver.cancelSearch();
+                    setOpponentSearchFor(undefined);
+                  }}
                   onCloseResults={() => {
                     editPosition();
                     squareFilter.clear();
                     solver.closeResults(!replyAnalysis.calculating);
+                    setOpponentSearchFor(undefined);
                   }}
                   hasRack={hasPlayableRack}
-                  analysisGame={game}
-                  analysisKey={signature}
+                  analysisGame={analysisGame}
+                  analysisKey={analysisKey}
                   restoredEndgame={restoredEndgame}
                   clearRestoredEndgame={setRestoredEndgame}
                   replyAnalysis={replyAnalysis}
@@ -1941,7 +2022,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   boardOddsProgress={solver.boardOddsProgress}
                   boardOddsError={solver.boardOddsError}
                   onBoardOdds={(candidates, bagSize) =>
-                    solver.runBoardOdds(game, candidates, bagSize, workerLimit)
+                    analysisGame && solver.runBoardOdds(analysisGame, candidates, bagSize, workerLimit)
                   }
                   onCancelBoardOdds={solver.cancelBoardOdds}
                 />
@@ -2465,7 +2546,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
         <EndGameDialog
           key={game.id}
           game={game}
-          bagEmpty={replyAnalysis.bagSize === 0}
+          bagEmpty={ownReplies.bagSize === 0}
           onEnd={(next, archive) => {
             editPosition();
             if (busy) solver.cancelSearch();

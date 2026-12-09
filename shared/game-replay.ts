@@ -33,6 +33,7 @@ export type ReplayFrame = {
   move?: TrackedMove;
   position?: TurnPosition;
   rack?: string;
+  observerRack?: string;
   playedSlots?: number[];
   afterRack?: string;
   draw?: ReplayDraw;
@@ -358,6 +359,7 @@ function recoverReplay(
       template: frameTemplate,
       move: { ...move, bingo },
       position,
+      ...(move.player === "opponent" && { observerRack: ownRacks[index] }),
       ...(position && replayPlacement(move.player, position, frameTemplate, solo, ownRacks[index])),
       scores: gameScoreTotals(stats),
       stats,
