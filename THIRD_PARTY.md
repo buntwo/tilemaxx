@@ -22,11 +22,24 @@ The bundled public-domain Moby Words II frequency list by Grady Ward (`freq.txt`
 
 Bundled `public/dictionaries/enable.txt` is ENABLE1 from https://github.com/dolph/dictionary/blob/master/enable1.txt, downloaded 2026-11-12. ENABLE (Enhanced North American Benchmark Lexicon), originally compiled by M. Cooper and A. Beale, is a public-domain word list. It is not an official current WWF or tournament dictionary.
 
-## Woogles rack leave values
+## Rack leave values
 
-The bundled statistics are Woogles’ 2026 KLV2 leave tables for [NWL23](https://woogles.io/wasm/2026/NWL23.klv2) (`c9526d6e2e4bd7735e9542dc257a337064ee776048c81773625c4bbfb18cb02a` SHA-256) and [CSW24](https://woogles.io/wasm/2026/CSW24.klv2) (`9f3266615444d35bc9fe65f0b456fbbcff96c9dd6018f6361b9d860aaef8290d` SHA-256). Each table associates combinations of one to six rack tiles with estimated point values. See [Woogles’ training methodology and data credits](https://blog.woogles.io/posts/2025-06-02-new-leaves/).
+The bundled KLV2 files contain tile combinations and their estimated point values. Woogles’ 2026 tables cover leaves of one to six tiles. See [Woogles’ training methodology and data credits](https://blog.woogles.io/posts/2025-06-02-new-leaves/).
 
-Tilemaxx selects NWL23 for US English and CSW24 for UK English from the selected word list when its name identifies the family. Other English lists use the game’s English variant, with US as the default for older saves. The tables cover English board presets. Longer leaves and other languages use Tilemaxx’s heuristic.
+| Source | SHA-256 |
+| --- | --- |
+| Woogles [NWL23](https://woogles.io/wasm/2026/NWL23.klv2) | `c9526d6e2e4bd7735e9542dc257a337064ee776048c81773625c4bbfb18cb02a` |
+| Woogles [CSW24](https://woogles.io/wasm/2026/CSW24.klv2) | `9f3266615444d35bc9fe65f0b456fbbcff96c9dd6018f6361b9d860aaef8290d` |
+| Woogles [FRA24](https://woogles.io/wasm/2026/FRA24.klv2) | `193a134f8578d2ba52b4c3febe0e674ceafbbce666e1e329d57e3d5ef4350ff8` |
+| Woogles [RD29](https://woogles.io/wasm/2026/RD29.klv2) | `e68134f698b829cffe838cc3c2d434acf51e9c8f1072ff63e3144e5ecbf08136` |
+| Woogles [NSF26](https://woogles.io/wasm/2026/NSF26.klv2) | `2f1033be7798fe6ff4a414b235b52e551b2809c26b05d04e90eb44846f3eed0d` |
+| Macondo [DSW25](https://github.com/domino14/macondo/blob/ebcd684c632016cded6d4a465f7604f6a3da662d/data/strategy/DSW25/leaves.klv2) | `0685a21db091a9d7d539c44158a2c462ec1b9a01335eb976245eb16c5b2b1c57` |
+
+The DSW25 file is bundled unchanged from Macondo. [Macondo’s GPL-3.0 license](public/licenses/MACONDO-LICENSE.txt).
+
+The `Tilemaxx-*.klv2` tables for Danish, Swedish, and French and Italian Lexulous were generated from sampled moves on Tilemaxx self-play boards. They estimate the point value of keeping a leave and filling the rack from the game’s standard tile distribution. The Lexulous tables cover leaves of up to seven tiles.
+
+Tilemaxx selects NWL23 for US English and CSW24 for UK English from the selected word list when its name identifies the family. Other English lists use the game’s English variant, with US as the default for older saves. Other languages select by ruleset and use the heuristic when the rack size or tile bag differs from the corresponding standard, or when the table has no entry for a leave.
 
 ## Private dictionaries
 

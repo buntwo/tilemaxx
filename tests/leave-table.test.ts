@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { analysisTemplate, decodeLeaveTable, installLeaveTable, leaveTableId } from "../shared/leave-table";
+import { analysisTemplate, decodeLeaveTable, installLeaveTable, learnedLeave, leaveTableId } from "../shared/leave-table";
 import { Lexicon } from "../shared/lexicon";
 import { emptyBoard } from "../shared/model";
 import { MoveResultIndex } from "../shared/move-results";
-import { PRESETS } from "../shared/presets";
+import { PRESETS, templateForLanguage } from "../shared/presets";
 import { leaveValue } from "../shared/rack-leave";
 import { prepareSolver, solvePosition } from "../shared/solver";
 
@@ -21,13 +21,53 @@ test("selects each game’s English leave table, including legacy US games", () 
   assert.equal(leaveTableId(analysisTemplate({ template: base })), "NWL23");
   assert.equal(leaveTableId(analysisTemplate({ template: base, englishVariant: "en-US" }, "CSW24.txt")), "CSW24");
   assert.equal(leaveTableId(analysisTemplate({ template: base, englishVariant: "en-GB" }, "WOW24 official")), "NWL23");
-  assert.equal(leaveTableId({ rules: "scrabble-fr", englishVariant: "en-GB" }), undefined);
   assert.equal(leaveValue("RES", us), 17.42603874206543);
   assert.equal(leaveValue("SER", uk), 18.203235626220703);
   assert.equal(leaveValue("ERS", us), 17.42603874206543);
   assert.equal(leaveValue("AEINRST", uk), leaveValue("AEINRST", base.rules));
   assert.equal(leaveValue("", uk), 0);
   assert.throws(() => decodeLeaveTable(bytes("NWL23").subarray(0, 256)));
+});
+
+test("loads non-English leaves for the game's rules and standard tile bag", () => {
+  const wordfeud = PRESETS.find(({ id }) => id === "wordfeud")!;
+  const cases = [
+    [templateForLanguage(base, "de"), "RD29", "AÄ"],
+    [templateForLanguage(base, "nb"), "NSF26", "ÅØ?"],
+    [templateForLanguage(wordfeud, "nn-WF"), "NSF26", "ÅØ?"],
+    [templateForLanguage(base, "da"), "Tilemaxx-scrabble-da", "ÆØÅ"],
+    [templateForLanguage(wordfeud, "da-WF"), "Tilemaxx-wordfeud-da", "ÆØÅ"],
+    [templateForLanguage(base, "sv"), "Tilemaxx-scrabble-sv", "ÅÄÖ"],
+    [templateForLanguage(wordfeud, "sv-WF"), "Tilemaxx-wordfeud-sv", "ÅÄÖ"],
+    [templateForLanguage(wordfeud, "sv-WF-strict"), "Tilemaxx-wordfeud-sv-strict", "ÅÄÖ"],
+  ] as const;
+  for (const [template, id, leave] of cases) {
+    assert.equal(leaveTableId(analysisTemplate({ template, englishVariant: "en-GB" })), id);
+    assert.equal(leaveTableId({ ...template, rackSize: template.rackSize + 1 }), undefined);
+    assert.equal(leaveTableId({ ...template, tileCounts: { ...template.tileCounts, "?": 3 } }), undefined);
+    installLeaveTable(id, bytes(id));
+    const evaluate = learnedLeave(template)!;
+    const value = evaluate(leave);
+    assert.ok(Number.isFinite(value));
+    assert.equal(value, evaluate([...leave].reverse().join("")));
+  }
+  assert.equal(learnedLeave(cases[0][0])?.("ÄA"), -4.495999813079834);
+  assert.equal(learnedLeave(cases[1][0])?.("Ø?Å"), 25.12424087524414);
+  assert.equal(leaveTableId({ rules: "wordfeud-fr", englishVariant: "en-GB" }), "FRA24");
+  assert.equal(leaveTableId({ rules: "lexulous-fr", id: "super-lexulous" }), undefined);
+});
+
+test("uses seven-tile Lexulous leaves", () => {
+  const base = PRESETS.find(({ id }) => id === "lexulous")!;
+  for (const language of ["fr", "it"] as const) {
+    const template = templateForLanguage(base, language);
+    const id = `Tilemaxx-lexulous-${language}` as const;
+    assert.equal(leaveTableId(template), id);
+    installLeaveTable(id, bytes(id));
+    const lookup = learnedLeave(template)!;
+    assert.ok(Number.isFinite(lookup("AEILNRS")));
+    assert.equal(lookup("AEILNRSS"), undefined);
+  }
 });
 
 test("equity pages and blank-rack reply search use the selected game table", () => {
