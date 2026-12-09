@@ -1,7 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { OpponentEndgameTiming } from "./move-timing";
-import type { ExactEndgamePosition } from "../shared/reply-analysis";
-import type { EndgameLine } from "../shared/endgame";
 import type { Player } from "../shared/model";
 import { useGameCalculation } from "./components/GameCalculations";
 import type {
@@ -11,6 +9,7 @@ import type {
   ExactEndgameContinuation,
   ExactEndgameRequest,
   ExactEndgameResume,
+  ExactEndgameSearch,
   OpponentEndgameResult,
 } from "./parallel-opponent-endgame";
 
@@ -26,7 +25,8 @@ type Search =
   | FinishedSearch
   | { pending: false; error: string };
 
-export type SavedExactEndgame = { key: string; firstPlayer: Player; value: FinishedSearch };
+type Query = { key: string; firstPlayer: Player; recorded: boolean };
+export type SavedExactEndgame = Query & { value: FinishedSearch };
 export type SolvedMoveOptions = { useRackMarks?: boolean; solvedEndgame?: SavedExactEndgame };
 
 export function useExactEndgame(
@@ -35,7 +35,7 @@ export function useExactEndgame(
   restore?: SavedExactEndgame,
   clearRestore?: (value: undefined) => void,
 ) {
-  const [search, setSearch] = useState<{ key: string; firstPlayer: Player; value: Search }>();
+  const [search, setSearch] = useState<Query & { value: Search }>();
   const active = useRef<Worker | null>(null);
   const continueRun = useRef<(() => void) | null>(null);
   const matching = search?.key === key ? search : undefined;
@@ -63,7 +63,7 @@ export function useExactEndgame(
     if (key === undefined) return;
     stop();
     const firstPlayer = request.kind === "solve-own-endgame" ? "you" : "opponent";
-    const publish = (value: Search) => setSearch({ key, firstPlayer, value });
+    const publish = (value: Search) => setSearch({ key, firstPlayer, recorded: !!request.opening, value });
     let startedAt = performance.now();
     let elapsed = restored?.timing.total ?? 0;
     publish({ pending: true, progress: restored && { checked: restored.result.checked, total: restored.result.total } });
@@ -127,10 +127,11 @@ export function useExactEndgame(
   return {
     current,
     firstPlayer: matching?.firstPlayer,
+    recorded: matching?.recorded,
     savedResult: matching && current && "result" in current ? { ...matching, value: current } : undefined,
-    start(position: ExactEndgamePosition, dictionaryId: string, cachedLines?: EndgameLine[]) {
+    start(position: ExactEndgameSearch, dictionaryId: string) {
       const request = { ...position, dictionaryId, workerLimit };
-      run(position.firstPlayer === "you" ? { ...request, kind: "solve-own-endgame", cachedLines }
+      run(position.firstPlayer === "you" ? { ...request, kind: "solve-own-endgame" }
         : { ...request, kind: "solve-opponent-endgame" });
     },
     continueSearch() {

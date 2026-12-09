@@ -67,6 +67,7 @@ export function useReplyAnalysis(
   endgame?: { searchId: number | undefined; rank: RankEndgame },
   workerLimit = computeWorkerLimit(),
   extraCandidates?: ReplyCandidate[] | null,
+  replayScorelessTurns = 0,
 ) {
   const [settings, setSettings] = useState<
     Record<string, { bagSize: number } & EndgameSettings>
@@ -101,7 +102,7 @@ export function useReplyAnalysis(
   const options = solo ? undefined : settings[positionKey ?? ""];
   const confirmed = solo || !!options;
   const bagSize = options?.bagSize ?? minimumBag;
-  const scorelessTurns = options?.scorelessTurns ?? 0;
+  const scorelessTurns = options?.scorelessTurns ?? replayScorelessTurns;
   const crossplay = game?.template.rules === "crossplay";
   const finalTurns = useMemo(() => game && crossplayTurnsRemaining(game), [game]);
   const trackedFinalReply = finalTurns === 1 ? false : finalTurns === 2 ? true : undefined;

@@ -13,6 +13,7 @@ export default function SelectedEndgameLines({
   game,
   position,
   opponentRack,
+  opponentOpening = false,
   candidates,
   workerLimit,
   cachedLines,
@@ -23,6 +24,7 @@ export default function SelectedEndgameLines({
   game: Game;
   position: ReplyPosition;
   opponentRack: string;
+  opponentOpening?: boolean;
   candidates: Move[];
   workerLimit: number;
   cachedLines?: ReadonlyMap<string, EndgameLine>;
@@ -99,6 +101,7 @@ export default function SelectedEndgameLines({
           {candidates.map((move) => {
             const location = moveLocation(move);
             const line = getLine(move.id);
+            const swing = line && (opponentOpening ? -line.spread : line.spread);
             const title = <><MoveWord move={move} rules={game.template} /> {location}</>;
             return (
               <li key={move.id}>
@@ -109,7 +112,7 @@ export default function SelectedEndgameLines({
                     aria-expanded={expanded === move.id}
                     onClick={() => setExpanded(expanded === move.id ? undefined : move.id)}
                   >
-                    {title} <strong className={scoreTone(line.spread)}>{signedPoints(line.spread)}</strong>
+                    {title} <strong className={scoreTone(swing)}>{signedPoints(swing ?? 0)}</strong>
                   </button>
                 ) : <span className="selected-endgame-move">{title}</span>}
                 <button
@@ -138,7 +141,7 @@ export default function SelectedEndgameLines({
         {!!candidates.length && <span className="analysis-counter" role="status">{ready} of {candidates.length} solved</span>}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      {openLine && <OptimalReplyDetails key={expanded} game={game} line={openLine} opponentRack={opponentRack} />}
+      {openLine && <OptimalReplyDetails key={expanded} game={game} line={openLine} opponentRack={opponentRack} opponentOpening={opponentOpening} />}
     </section>
   );
 }

@@ -11984,13 +11984,19 @@ test("Crossplay Solve opponent endgame stops after the opponent's last turn", as
   expect(requests[0].opponentHasFinalTurn).toBe(false);
 });
 
-test("Solve opponent endgame in replay opens with the recorded opponent rack and the owner's score perspective", async () => {
+function crossplayOpponentReplay(lexicon: Lexicon) {
   const before = crossplayAfterFirstFinalTurn();
-  const lexicon = new Lexicon(opponentEndgameWords);
   const recorded = solve(lexicon, before.board, "AOT", before.template)[0];
   const board = before.board.slice();
   for (const { index, letter } of recorded.tiles) board[index] = letter;
-  remote.games[0] = archiveForReview(recordOpponentPlay(new BoardEditHistory().apply(before, board, "enter")));
+  const archived = archiveForReview(recordOpponentPlay(new BoardEditHistory().apply(before, board, "enter")));
+  return { before, recorded, archived };
+}
+
+test("Solve opponent endgame in replay opens with the recorded opponent rack and the owner's score perspective", async () => {
+  const lexicon = new Lexicon(opponentEndgameWords);
+  const { before, recorded, archived } = crossplayOpponentReplay(lexicon);
+  remote.games[0] = archived;
   history.replaceState(null, "", "/games/g?move=3");
   const requests: OpponentEndgameRequest[] = [];
   vi.stubGlobal("Worker", class extends SolverWorker {
@@ -12020,6 +12026,60 @@ test("Solve opponent endgame in replay opens with the recorded opponent rack and
   expect(table.querySelector("tbody .optimal-reply-turn-note")?.textContent).toContain("Opponent");
   await user.click(panel.getByRole("button", { name: "Close opponent endgame" }));
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Solve opponent endgame" }));
+});
+
+test.each([1200, 390])("opponent replay solves just the recorded move and previews other legal plays at %ipx", async (width) => {
+  const lexicon = new Lexicon(opponentEndgameWords);
+  const { recorded, archived } = crossplayOpponentReplay(lexicon);
+  remote.games[0] = archived;
+  history.replaceState(null, "", "/games/g?move=3");
+  shellWidth = width;
+  const exactRequests: OpponentEndgameRequest[] = [];
+  const moveRequests: Extract<SolverRequest, { kind: "solve" }>[] = [];
+  vi.stubGlobal("Worker", class extends SolverWorker {
+    protected words = opponentEndgameWords;
+    postMessage(request: SolverRequest | OpponentEndgameRequest) {
+      if (request.kind === "solve") moveRequests.push(request);
+      if (request.kind !== "solve-opponent-endgame") return super.postMessage(request);
+      exactRequests.push(request);
+      void parallelOpponentEndgame(lexicon, request, 1, () => {})
+        .then((result) => this.onmessage?.({ data: { result } }));
+    }
+  });
+
+  const user = userEvent.setup();
+  render(<App />);
+  const results = within(await screen.findByRole("region", { name: "Opponent moves" }));
+  await user.click(results.getByRole("button", { name: "Solve recorded move" }));
+  const exact = within(await screen.findByRole("region", { name: "Recorded endgame line" }));
+  expect(exactRequests[0]).toMatchObject({ rack: "DS", opponentRack: "AOT", opening: { move: { id: recorded.id } } });
+  expect(moveRequests).toHaveLength(0);
+  const line = within(exact.getByRole("table", { name: "Optimal endgame line" }));
+  expect(line.getByRole("img", { name: recorded.word })).toBeTruthy();
+  expect(line.getByText(/Opponent ·/)).toBeTruthy();
+  await user.click(exact.getByRole("button", { name: "Close recorded endgame line" }));
+
+  const list = within(screen.getByRole("region", { name: "Opponent moves" }));
+  await user.click(list.getByRole("button", { name: "Find opponent moves" }));
+  const recordedRow = () => list.findByRole("button", { name: new RegExp(`^${recorded.word}, ${recorded.score} points, ${moveLocation(recorded)} `) });
+  const row = await recordedRow();
+  expect([...moveRequests[0].rack].sort().join("")).toBe("AOT");
+  await user.click(row);
+  await user.click(row);
+  expect(document.querySelector('.board-entry [data-preview-player="opponent"] .ghost')).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+  expect(screen.getByRole("slider", { name: "Replay moves" })).toHaveProperty("value", "3");
+  expect(archived.trackedMoves).toEqual(current().trackedMoves);
+  await user.click(list.getByRole("button", { name: "Move heatmap" }));
+  expect(list.getByRole("button", { name: "Move heatmap" }).getAttribute("aria-pressed")).toBe("true");
+  await user.click(list.getByRole("button", { name: "Move heatmap" }));
+  await chooseMoveOption(user, "Analyze", "Opponent moves");
+  expect(list.getByRole("region", { name: "Move analysis" })).toBeTruthy();
+  await chooseMoveOption(user, "Solve endgame lines", "Opponent moves");
+  const selected = within(list.getByRole("region", { name: "Solve endgame lines" }));
+  const rowAfterModeChange = await recordedRow();
+  if (rowAfterModeChange.getAttribute("aria-pressed") !== "true") await user.click(rowAfterModeChange);
+  expect(selected.getByText(/1 of [12] solved/)).toBeTruthy();
 });
 
 test.each([false, true])("after the last draw, Solve opponent endgame previews opponent lines without playing (phone %s)", async (phone) => {

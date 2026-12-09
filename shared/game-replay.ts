@@ -6,6 +6,7 @@ import {
   gameScoreTotals,
   reviewTurns,
   scorePlacement,
+  summarizeRecordedBoardPlay,
 } from "./game-scoring";
 import {
   emptyBoard,
@@ -15,6 +16,7 @@ import {
   type Board,
   type BoardTemplate,
   type Game,
+  type Move,
   type Player,
   type PlayerScore,
   type RecoveredReplayTurn,
@@ -414,6 +416,31 @@ export type ReplayRackLayout = {
   unknownSlots: number[];
   incomplete: boolean;
 };
+
+/** Resolve only the recorded opening, without enumerating other legal moves. */
+export function recordedReplayOpening(frame: ReplayFrame, rack: string): { move: Move | null } | undefined {
+  const { move, position, template } = frame;
+  if (!move || !position || frame.rack === undefined) return;
+  if (move.action) return move.action.kind === "pass" ? { move: null } : undefined;
+  const { breakdown } = summarizeRecordedBoardPlay(move, position, template);
+  const played = rackSlotsForMove({ board: position.board, rack }, position.tiles);
+  if (!breakdown || !played) return;
+  const [main, ...crosses] = breakdown.words;
+  const start = main.cells[0];
+  const tiles = position.tiles;
+  return { move: {
+    id: tiles.map(({ index, letter }) => `${index}:${letter}`).sort().join(","),
+    word: main.word,
+    row: Math.floor(start / template.size),
+    col: start % template.size,
+    direction: main.direction,
+    score: breakdown.score,
+    tiles,
+    leave: rackComposition([...rack].filter((_, slot) => !played.includes(slot)).join("")),
+    blanks: tiles.filter(({ letter }) => letter === letter.toLowerCase()).length,
+    crosses: crosses.map(({ word }) => word),
+  } };
+}
 
 /** A disposable game and rack layout at the start of the selected turn. */
 export function replayGamePosition(

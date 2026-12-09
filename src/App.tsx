@@ -1,6 +1,6 @@
 import { isSimulatedStyle } from "../shared/simulated-styles";
 import { explainStyleExchange, type StyleExplanation } from "../shared/style-explanation";
-import { Activity, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ImagePlus,
   ArrowRight,
@@ -70,6 +70,7 @@ import {
 } from "./components/tile-motion";
 import { useReplyAnalysis } from "./useReplyAnalysis";
 import type { SavedExactEndgame } from "./useOpponentEndgame";
+import { recordedReplayOpening } from "../shared/game-replay";
 import { MOVE_CACHE_LIMIT } from "../shared/move-results";
 import { rackComposition, splitRack } from "../shared/rack-entry";
 import { playOwnMoveWithRackCorrection, type OwnPlayRackCorrection } from "../shared/own-play";
@@ -369,6 +370,8 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const replay = gameReplay.active;
   const historical = gameReplay.historical;
   const trial = gameReplay.trial;
+  const replayOpponentTurn = historical && replay?.frame.move?.player === "opponent";
+  const replayRackComplete = replay?.rackLayout?.incomplete === false;
   const boardUnavailable = historical && !replay?.frame.board;
   const replayRackFrame = historical && (!trial || boardUnavailable) ? replay?.frame : undefined;
   const remaining = replayRackFrame?.remaining;
@@ -381,6 +384,10 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   const alternativePreview = replay?.alternativePreview;
   const replayDrawShelf = replay?.frames.some(({ draw }) => draw !== undefined) ?? false;
   const game = gameReplay.position ?? archive.position ?? savedGame;
+  const recordedOpening = useMemo(() => {
+    if (historical && !trial && replay?.frame.board && replayRackComplete && game)
+      return recordedReplayOpening(replay.frame, game.rack);
+  }, [historical, trial, replay?.frame, replayRackComplete, game?.rack]);
   const boardZoom = useBoardZoom(
     workspace === "games" ? game?.id : undefined,
     preferences.showBoardZoomPreview,
@@ -412,6 +419,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     { searchId, rank: solver.rankEndgame },
     workerLimit,
     solver.replyCandidates,
+    historical && !trial ? replay?.scorelessTurns : undefined,
   );
   const gameStyle = useGamePlayingStyle(game?.id, game?.solo);
   const moveListNavigation = useMoveListNavigation(
@@ -611,7 +619,8 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     if (focused === refill.from || (focused === document.body && !refill.from?.isConnected))
       rackEntry.current?.focusEntry(true);
   }, [activeFlight, dialog, gameOver, signature, workspace]);
-  const hasPlayableRack = !!game && !gameOver && !boardUnavailable && !!splitRack(game).available;
+  const hasPlayableRack = !!game && !gameOver && !boardUnavailable && !!splitRack(game).available &&
+    (!replayOpponentTurn || !!trial || replayRackComplete);
   useEffect(() => {
     updateFavicon();
     void store.refresh();
@@ -938,7 +947,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       gameReplay.hideRecorded();
       if (narrowLayout) {
         boardTurns.dismiss?.();
-        if (player === "you") moveReview.open();
+        if (player === "you" || replayOpponentTurn) moveReview.open();
       }
     }
     setPreview(move ? {
@@ -1694,7 +1703,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                             "Choose a move to preview"
                           ))}
                         </span>
-                        {!movePreview?.analysis && (
+                        {!replayOpponentTurn && !movePreview?.analysis && (
                           <button
                             className="button primary board-review-play"
                             data-move-preview-action
@@ -1821,7 +1830,8 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   exchangeScorelessTurns={replyAnalysis.scorelessTurns}
                   opponentRack={historical && !trial ? "" : replyAnalysis.opponentRack}
                   preview={
-                    recordedPreview ?? alternativePreview ?? (preferences.highlightRackPreview && movePreview?.player !== "opponent" ? preview : null)
+                    recordedPreview ?? alternativePreview ?? (preferences.highlightRackPreview &&
+                      movePreview?.player === (replayOpponentTurn ? "opponent" : "you") ? preview : null)
                   }
                   flyingRack={activeFlight}
                   replayFrame={replayRackFrame}
@@ -1847,9 +1857,10 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                 <Results
                   compact={compactGame}
                   opponentTurn={boardTurns.player === "opponent"}
-                  replayOpponent={historical && opponentTurn ? {
-                    rackComplete: !!trial || replay?.rackLayout?.incomplete === false,
+                  replayOpponent={replayOpponentTurn ? {
+                    rackComplete: !!trial || replayRackComplete,
                   } : undefined}
+                  recordedOpening={recordedOpening}
                   results={solver.results}
                   findMovesRequest={findMovesRequest}
                   onPlayingStyleChange={gameStyle.select}
@@ -1899,9 +1910,11 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                     } : undefined,
                   }}
                   optionsButtonRef={moveOptionsButton}
-                  onPreview={previewMove}
+                  onPreview={(move, analysis, player, explanation, options) =>
+                    previewMove(move, replayOpponentTurn || analysis, player ?? (replayOpponentTurn ? "opponent" : "you"), explanation, options)
+                  }
                   phoneLayout={narrowLayout}
-                  onPlay={play}
+                  onPlay={replayOpponentTurn ? undefined : play}
                   onSolve={solve}
                   onCancelSearch={solver.cancelSearch}
                   onCloseResults={() => {

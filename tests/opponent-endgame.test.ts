@@ -129,6 +129,12 @@ test("the worker pool ranks five exact opponent lines against all plays and pass
   assert.deepEqual(serial.lines, result.lines);
   assert.equal(serial.checked, result.checked);
   assert.deepEqual(result.batches.map(({ checked }) => checked), [roots.length]);
+  const retained = await parallelOpponentEndgame(lexicon, { ...position, retainExtraLines: true }, 4, () => {}, makeWorker);
+  assert.deepEqual(retained.lines, result.lines);
+  assert.ok(retained.extraLines?.length);
+  for (const line of retained.extraLines) {
+    assert.deepEqual(line, all[roots.findIndex((move) => move?.id === line.line[0]?.id)]);
+  }
   const exhausted = await parallelOpponentEndgame(
     lexicon,
     position,
@@ -138,6 +144,19 @@ test("the worker pool ranks five exact opponent lines against all plays and pass
     0,
   );
   assert.deepEqual(exhausted, { checked: 0, total: roots.length, lines: [], batches: [] });
+});
+
+test("a recorded placement or pass searches only that opening", async () => {
+  const game = { ...playBeforeRefill(), rack: "SDD" };
+  const position = { ...game, ...endgameAfterRefill(game)! };
+  const lexicon = new Lexicon(opponentEndgameWords);
+  const moves = solve(lexicon, game.board, position.opponentRack, game.template);
+  for (const move of [moves.at(-1)!, null]) {
+    const result = await parallelOpponentEndgame(lexicon, { ...position, opening: { move } }, 1, () => {});
+    assert.equal(result.checked, 1);
+    assert.equal(result.total, 1);
+    assert.deepEqual(result.lines, [opponentEndgameLine(lexicon, position, move, 1_000)]);
+  }
 });
 
 test("the same worker pool ranks our openings and skips completed exact roots", async () => {

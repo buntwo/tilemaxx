@@ -6,6 +6,7 @@ import {
   endgameStreaks,
   nextEndgameStreak,
   rackPoints,
+  reverseEndgamePerspective,
   searchEmptyBagCandidate,
   solveEmptyBag,
   validEndgameStreak,
@@ -640,10 +641,5 @@ export function exactEndgameRoot(
     placeTiles,
     { timeLimitMs, positionLimit: Infinity, minimumSpread },
   );
-  if (!result || yourTurn) return result;
-  return {
-    line: result.line,
-    spread: -result.spread || 0,
-    points: { you: result.points.opponent, opponent: result.points.you },
-  };
+  return result && !yourTurn ? reverseEndgamePerspective(result) : result;
 }

@@ -54,6 +54,7 @@ import { ANALYSIS_LIMIT } from "../../shared/move-analysis";
 import { PLAYER_PROFILES, PLAYER_PROFILE_LABELS, profileWordHash, usesLearnerPolicy } from "../../shared/player-profiles";
 import { compileMoveWordFilter } from "../../shared/move-word-filter";
 import { endgameAfterRefill } from "../../shared/endgame-refill";
+import { reverseEndgamePerspective } from "../../shared/endgame";
 import { rackLetters } from "../../shared/rack-entry";
 import { scoreTotalsAtPosition } from "../../shared/game-scoring";
 import { type BoardOddsResult, type RackOdds } from "../../shared/bingo-odds";
@@ -127,6 +128,7 @@ import ReplyHeatmapDialog, {
 const INITIAL_MOVE_LIMIT = 100;
 
 type MoveListOrder = { sort: MoveSort; reversed: boolean };
+type EndgameAction = "own" | "opponent" | "recorded";
 
 const hunterStageLabels: Record<HunterProgress["phase"], string> = {
   exact: "Checking exact tile deals",
@@ -242,6 +244,7 @@ export default function Results({
   compact = false,
   opponentTurn = false,
   replayOpponent,
+  recordedOpening,
   fetchPage,
   fetchShortlist,
   runBingoHunter,
@@ -291,6 +294,7 @@ export default function Results({
   compact?: boolean;
   opponentTurn?: boolean;
   replayOpponent?: { rackComplete: boolean };
+  recordedOpening?: { move: Move | null };
   fetchPage: FetchMovePage;
   runBingoHunter?: RunBingoHunter;
   canAutoRunStyle?: (style: SimulatedStyle, searchId: number) => boolean;
@@ -326,7 +330,7 @@ export default function Results({
     options?: ResultMoveOptions,
   ) => void;
   phoneLayout?: boolean;
-  onPlay: (m: Move, options?: ResultMoveOptions & { styleExplanation?: StyleExplanation }) => void;
+  onPlay?: (m: Move, options?: ResultMoveOptions & { styleExplanation?: StyleExplanation }) => void;
   onSolve: (reload?: boolean) => void;
   onCancelSearch: () => void;
   onCloseResults: () => void;
@@ -409,37 +413,57 @@ export default function Results({
       : undefined;
   const exactEndgame = useExactEndgame(endgameKey, workerLimit, restoredEndgame, clearRestoredEndgame);
   const endgameSearch = exactEndgame.current;
+  const completedEndgame = endgameSearch && "result" in endgameSearch ? endgameSearch : undefined;
   const ownSolveButton = useRef<HTMLButtonElement>(null);
   const opponentSolveButton = useRef<HTMLButtonElement>(null);
-  const restoreSolveFocus = useRef<Player>(undefined);
+  const recordedSolveButton = useRef<HTMLButtonElement>(null);
+  const endgameAction = useRef<EndgameAction>("own");
+  const restoreSolveFocus = useRef<EndgameAction>(undefined);
   useLayoutEffect(() => {
     if (!endgameSearch && restoreSolveFocus.current) {
-      const button = restoreSolveFocus.current === "you" ? ownSolveButton : opponentSolveButton;
+      const buttons = { own: ownSolveButton, opponent: opponentSolveButton, recorded: recordedSolveButton };
+      const button = buttons[restoreSolveFocus.current].current ?? moveOptions.current?.querySelector("summary");
       restoreSolveFocus.current = undefined;
-      button.current?.focus({ preventScroll: true });
+      button?.focus({ preventScroll: true });
     }
   }, [endgameSearch]);
-  function startEndgame(firstPlayer: Player) {
-    if (!analysisGame || !opponentPosition || emptyRackEndgame) return;
-    const { board, rack, template, dictionaryId } = analysisGame;
+  const saveSolvedOpenings = useEffectEvent((search: NonNullable<typeof completedEndgame>) => {
+    if (!replayOpponent && !recordedOpening) return;
+    if (exactEndgame.firstPlayer !== (replayOpponent ? "opponent" : "you")) return;
+    for (const line of [...search.result.lines, ...(search.result.extraLines ?? [])]) {
+      const move = line.line[0];
+      if (move) replyAnalysis.rememberEndgame(move.id, replayOpponent ? reverseEndgamePerspective(line) : line, exactEndgame.recorded);
+    }
+  });
+  useEffect(() => {
+    if (completedEndgame) saveSolvedOpenings(completedEndgame);
+  }, [completedEndgame]);
+  function startEndgame(action: EndgameAction) {
+    if (!analysisGame || !opponentPosition || !opponentEndgame || !endgameKey) return;
+    const opening = action === "recorded" ? recordedOpening : undefined;
+    if (action === "recorded" && !opening) return;
+    const firstPlayer = action === "opponent" || replayOpponent ? "opponent" : "you";
+    if (firstPlayer === "opponent" && opponentSolveUnavailable) return;
+    const visibleRackStarts = firstPlayer === "you" || !!replayOpponent;
+    const { board, rack, template, dictionaryId } = firstPlayer === "opponent" ? opponentEndgame.game : analysisGame;
     setLocked(null);
     setInspectedReply(undefined);
     setSelectionMode(undefined);
     onPreview(null);
-    const position = { board, rack, template, ...opponentPosition };
-    if (firstPlayer === "you") {
-      const cached = replyAnalysis.cachedEndgameLines;
-      exactEndgame.start({
-        ...position, firstPlayer, scorelessTurns,
-        opponentHasFinalTurn: replyAnalysis.opponentHasFinalTurn,
-      }, dictionaryId, cached && Array.from(cached.values()));
-    } else if (!opponentSolveUnavailable && opponentEndgame) {
-      exactEndgame.start({ ...position, rack: opponentEndgame.game.rack, opponentRack: opponentEndgame.opponentRack }, dictionaryId);
-    }
+    endgameAction.current = action;
+    const cached = visibleRackStarts && replyAnalysis.cachedEndgameLines;
+    exactEndgame.start({
+      board, rack, template, firstPlayer, opening,
+      opponentRack: firstPlayer === "opponent" ? opponentEndgame.opponentRack : opponentPosition.opponentRack,
+      scorelessTurns: visibleRackStarts ? scorelessTurns : opponentPosition.scorelessTurns,
+      opponentHasFinalTurn: visibleRackStarts ? replyAnalysis.opponentHasFinalTurn : opponentPosition.opponentHasFinalTurn,
+      retainExtraLines: !!replayOpponent && !opening,
+      cachedLines: cached ? Array.from(cached.values(), (line) => replayOpponent ? reverseEndgamePerspective(line) : line) : undefined,
+    }, dictionaryId);
   }
 
   function closeEndgame() {
-    restoreSolveFocus.current = exactEndgame.firstPlayer;
+    restoreSolveFocus.current = endgameAction.current;
     onPreview(null);
     exactEndgame.close();
   }
@@ -900,6 +924,7 @@ export default function Results({
     else onPreview(move);
   }
   function playCandidate(move: Move) {
+    if (!onPlay) return;
     if (profile) onPlay(move, { sourceStyle: profile, styleExplanation: explain(move) });
     else onPlay(move);
   }
@@ -1034,6 +1059,8 @@ export default function Results({
     disabled = false,
   ) {
     const active = sort === value;
+    const displayedDirection = value === "endgame" && replayOpponent
+      ? sortDirection === "descending" ? "ascending" : "descending" : sortDirection;
     return (
       <button
         className="result-column-sort"
@@ -1041,13 +1068,13 @@ export default function Results({
         onClick={() => setSort(value, active && !reversed)}
         aria-label={`Sort by ${title}`}
         aria-pressed={active}
-        data-sort-direction={active ? sortDirection : undefined}
-        title={active ? `${title} (${sortDirection})` : title}
+        data-sort-direction={active ? displayedDirection : undefined}
+        title={active ? `${title} (${displayedDirection})` : title}
         disabled={disabled}
       >
         {label}
         {active &&
-          (sortDirection === "descending" ? (
+          (displayedDirection === "descending" ? (
             <ChevronDown size={9} aria-hidden="true" />
           ) : (
             <ChevronUp size={9} aria-hidden="true" />
@@ -1087,7 +1114,9 @@ export default function Results({
   const markedSquares = requiredSquares?.indices.length ?? 0;
   const moveHeatmap = squareFilter?.heatmap;
   const analyzeLabel = analyzing ? "Close analysis" : "Analyze";
-  const title = endgame && !replyAnalysis.invalid ? "Possible moves - Endgame" : "Possible moves";
+  const movePanelLabel = replayOpponent ? "Opponent moves" : "Possible moves";
+  const findMovesLabel = replayOpponent ? "Find opponent moves" : "Find moves";
+  const title = endgame && !replyAnalysis.invalid ? `${movePanelLabel} - Endgame` : movePanelLabel;
   function changeSelectionMode(mode: typeof selectionMode) {
     const first = preview ?? (shortlistActive ? filteredShortlist[0] : page.head[0]);
     setCandidates(!mode ? [] : mode === "analysis" && shortlistActive
@@ -1111,6 +1140,14 @@ export default function Results({
     >
       <Swords size={16} aria-hidden="true" />
       <span>Solve opponent endgame</span>
+    </button>
+  );
+  const canSolveRecorded = !!recordedOpening && !!endgameKey && replayOpponent?.rackComplete !== false;
+  const solveRecordedMove = canSolveRecorded && !resultSet && (
+    <button className="button secondary" type="button" ref={recordedSolveButton}
+      onClick={() => startEndgame("recorded")}>
+      <Swords size={16} aria-hidden="true" />
+      Solve recorded move
     </button>
   );
   const bingoOddsControls = !busy && !error && resultSet && !!totalMoves &&
@@ -1185,9 +1222,10 @@ export default function Results({
   );
   if (analysisGame && opponentPosition && opponentEndgame && endgameSearch && exactEndgame.firstPlayer) {
     const firstPlayer = exactEndgame.firstPlayer;
-    const title = firstPlayer === "you" ? "Your endgame" : "Opponent endgame";
+    const recorded = exactEndgame.recorded;
+    const title = recorded ? "Recorded endgame line" : firstPlayer === "you" ? "Your endgame" : "Opponent endgame";
     if ("result" in endgameSearch) {
-      const canPlay = firstPlayer === "you" && !squareFilter?.disabled;
+      const canPlay = onPlay && firstPlayer === "you" && !squareFilter?.disabled && !recorded;
       const moveOptions = { useRackMarks: false, solvedEndgame: canPlay ? exactEndgame.savedResult : undefined };
       const resultPosition = firstPlayer === "opponent"
         ? opponentEndgame : { game: analysisGame, opponentRack: opponentPosition.opponentRack };
@@ -1198,6 +1236,7 @@ export default function Results({
           result={endgameSearch.result}
           timing={endgameSearch.timing}
           firstPlayer={firstPlayer}
+          recorded={recorded}
           phoneLayout={phoneLayout}
           onClose={closeEndgame}
           onPreview={(move) => onPreview(move, !canPlay, firstPlayer, undefined, moveOptions)}
@@ -1224,11 +1263,12 @@ export default function Results({
           <OpponentEndgamePending
             progress={endgameSearch.progress}
             firstPlayer={firstPlayer}
+            recorded={recorded}
             onCancel={closeEndgame}
           />
         ) : (
           <div className="results-empty">
-            <h3>{firstPlayer === "you" ? "Couldn’t solve your endgame" : "Couldn’t solve the opponent endgame"}</h3>
+            <h3>{recorded ? "Couldn’t solve the recorded move" : firstPlayer === "you" ? "Couldn’t solve your endgame" : "Couldn’t solve the opponent endgame"}</h3>
             <p className="error" role="alert">{endgameSearch.error}</p>
             <button type="button" className="button secondary" onClick={closeEndgame}>
               Back
@@ -1240,7 +1280,7 @@ export default function Results({
   }
   return (
     <section
-      aria-label="Possible moves"
+      aria-label={movePanelLabel}
       data-intro-collapsed={(showIntro && introCollapsed) || undefined}
       className={`results-panel panel ${!endgame && (analysisGame || rackOdds) ? "with-bingo-odds" : ""}${showReplyColumn ? " with-reply-column" : ""}${showEndgameSwing ? " with-endgame-estimates" : ""}${(showAdjustedPoints || profile) ? " with-third-score-line" : ""}${premiumProfile ? " with-future-best" : ""}`}
       style={{
@@ -1328,8 +1368,8 @@ export default function Results({
             )}
             {endgameKey && replyAnalysis.unseenPool && analysisGame && rackLetters(analysisGame.rack) && (
               <button type="button" className="icon-button move-all-toggle move-all-toggle-text move-own-solve"
-                ref={ownSolveButton} title="Solve your endgame exactly" aria-label="Solve" data-move-preview-action
-                onClick={() => startEndgame("you")}>
+                ref={ownSolveButton} title={replayOpponent ? "Solve the opponent endgame exactly" : "Solve your endgame exactly"} aria-label="Solve" data-move-preview-action
+                onClick={() => startEndgame("own")}>
                 <Swords size={16} aria-hidden="true" />
                 <span>Solve</span>
               </button>
@@ -1447,6 +1487,15 @@ export default function Results({
                   Solve endgame lines
                 </button>
               )}
+              {canSolveRecorded && (
+                <button type="button" className="move-list-option" onClick={() => {
+                  closeMoveOptions(false);
+                  startEndgame("recorded");
+                }}>
+                  <Swords size={16} aria-hidden="true" />
+                  Solve recorded move
+                </button>
+              )}
               {squareFilter && (
                 <button
                   type="button"
@@ -1504,6 +1553,7 @@ export default function Results({
           candidates={candidates}
           onRemove={toggleCandidate}
           endgameSettings={replyAnalysis}
+          opponentOpening={!!replayOpponent}
         />
       )}
       {selectingEndgames && analysisGame && replyAnalysis.endgamePosition && (
@@ -1512,6 +1562,7 @@ export default function Results({
           game={analysisGame}
           position={replyAnalysis.endgamePosition}
           opponentRack={opponentRack}
+          opponentOpening={!!replayOpponent}
           candidates={candidates}
           cachedLines={replyAnalysis.cachedEndgameLines}
           onSolved={(moveId, line) => replyAnalysis.rememberEndgame(moveId, line, true)}
@@ -1540,13 +1591,16 @@ export default function Results({
               Try again
             </button>
             {solveEndgame}
+            {solveRecordedMove}
           </div>
         </div>
       ) : resultSet === null ? (
         <div className="results-empty" id={introId} hidden={introCollapsed}>
           <EmptyMoveTiles rules={bingoRules.rules} />
-          <h3>{solveEndgame && emptyRackEndgame ? "No opponent endgame" : "A good move starts here."}</h3>
-          {solveEndgame && emptyRackEndgame ? (
+          <h3>{replayOpponent ? "Find moves from the opponent’s rack" : solveEndgame && emptyRackEndgame ? "No opponent endgame" : "A good move starts here."}</h3>
+          {replayOpponent ? (
+            <p>{replayOpponent.rackComplete ? "Preview and analyze legal plays." : "The opponent’s rack before this move is incomplete."}</p>
+          ) : solveEndgame && emptyRackEndgame ? (
             <p>{emptyRackMessage}</p>
           ) : (
             <p>
@@ -1564,9 +1618,10 @@ export default function Results({
               disabled={!hasRack}
             >
               <Sparkles size={16} />
-              Find moves
+              {findMovesLabel}
             </button>
             {solveEndgame}
+            {solveRecordedMove}
           </div>
         </div>
       ) : wordFilter.error ? (
@@ -1630,10 +1685,10 @@ export default function Results({
       ) : !shortlistActive && page.unavailable ? (
         <div className="results-empty">
           <p role="status">
-            Move results are unavailable. Find moves again to reload them.
+            Move results are unavailable. Run the search again to reload them.
           </p>
           <button className="button primary" onClick={() => onSolve(true)}>
-            Find moves
+            {findMovesLabel}
           </button>
         </div>
       ) : pagePending ? (
@@ -1715,7 +1770,7 @@ export default function Results({
           )}
           {!!hunterResult?.ceilings?.length && (
             <HighCeilingSetups setups={hunterResult.ceilings} selected={locked}
-              onPreview={togglePin} onPlay={(move) => { setLocked(null); playCandidate(move); }} />
+              onPreview={togglePin} onPlay={onPlay ? (move) => { setLocked(null); playCandidate(move); } : undefined} />
           )}
           <div className="result-columns">
             <div className="result-word-heading">
@@ -1840,10 +1895,11 @@ export default function Results({
                   ? replyAnalysis.cachedEndgame(m.id)
                   : undefined;
                 const length = exactLine && endgameLength(exactLine);
-                const swing = exactLine?.spread ?? estimate?.spread;
+                const actorSwing = exactLine?.spread ?? estimate?.spread;
+                const swing = replayOpponent && actorSwing !== undefined ? -actorSwing : actorSwing;
                 const exact = !!exactLine || !!estimate?.exact;
                 const finalMargin = swing !== undefined && replyScores
-                  ? replyScores.you - replyScores.opponent + swing
+                  ? (replayOpponent ? replyScores.opponent - replyScores.you : replyScores.you - replyScores.opponent) + swing
                   : undefined;
                 const openingReply = exactLine?.line[1];
                 const threat = exactLine
@@ -1956,7 +2012,7 @@ export default function Results({
                           return;
                         }
                         if (histogramSelection) setInspectedReply(undefined);
-                        if (shouldPlayMove(e.detail, pointer.current, locked === m.id)) {
+                        if (onPlay && shouldPlayMove(e.detail, pointer.current, locked === m.id)) {
                           setLocked(null);
                           playCandidate(m);
                         } else {
@@ -2031,7 +2087,7 @@ export default function Results({
                           {swing !== undefined ? (
                             <span
                               className="reply-cell endgame-estimate"
-                              title={`${exact ? "Exact" : "Estimated"} endgame swing ${signedPoints(swing)}${threat ? `. Opponent can go out with ${threat.word} for ${threat.score} points.` : ""}`}
+                              title={`${exact ? "Exact" : "Estimated"} endgame swing ${signedPoints(swing)}${threat ? `. ${replayOpponent ? "You" : "Opponent"} can go out with ${threat.word} for ${threat.score} points.` : ""}`}
                             >
                               <strong
                                 className={scoreTone(swing) ?? "reply-neutral"}
@@ -2190,10 +2246,10 @@ export default function Results({
         ) : !selectingEndgames && (
           <>
             <span className="hover-hint">
-              Hover to preview · right-click or P to pin/unpin · click to play
+              Hover to preview · right-click or P to pin/unpin{onPlay && " · click to play"}
             </span>
             <span className="tap-hint">
-              Tap to preview · tap again to play
+              Tap to preview{onPlay && " · tap again to play"}
               {showList && definitions.touch && " · hold the word to define"}
             </span>
           </>
@@ -2248,6 +2304,7 @@ export default function Results({
               game={analysisGame}
               line={replyLine}
               opponentRack={replyAnalysis.opponentRack}
+              opponentOpening={!!replayOpponent}
               definitions={definitions}
             />
           ) : replyDetail ? (

@@ -17,7 +17,7 @@ export default function HighCeilingSetups({
   setups: readonly BingoCeilingResult[];
   selected: string | null;
   onPreview: (move: Move) => void;
-  onPlay: (move: Move) => void;
+  onPlay?: (move: Move) => void;
 }) {
   return (
     <details className="high-ceiling-setups">
@@ -38,7 +38,7 @@ export default function HighCeilingSetups({
                   ? "No hits in reply sample"
                   : `${exact ? "" : "≈"}${percent(chance)} after reply`}
               </span>
-              {selected === move.id && (
+              {onPlay && selected === move.id && (
                 <button type="button" className="button secondary" data-move-preview-action onClick={() => onPlay(move)}>
                   Play <DefinitionWord word={move.word} />
                 </button>

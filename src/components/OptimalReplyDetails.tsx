@@ -1,6 +1,6 @@
 import { moveLocation } from "../../shared/notation";
 import { useEffect, useRef, useState } from "react";
-import type { EndgameLine } from "../../shared/endgame";
+import { reverseEndgamePerspective, type EndgameLine } from "../../shared/endgame";
 import { scoreTotalsAtPosition } from "../../shared/game-scoring";
 import {
   isBingo,
@@ -37,18 +37,24 @@ function ScoreWithMargin({ scores }: { scores: Scores }) {
 
 export default function OptimalReplyDetails({
   game,
-  line,
+  line: actorLine,
   opponentRack,
-  firstPlayer = "you",
+  firstPlayer: actor = "you",
+  opponentOpening = false,
   definitions,
 }: {
   game: Game;
   line: EndgameLine;
   opponentRack: string;
   firstPlayer?: Player;
+  opponentOpening?: boolean;
   definitions?: ReturnType<typeof useMoveDefinitions>;
 }) {
-  const totals = scoreTotalsAtPosition(game);
+  const actorTotals = scoreTotalsAtPosition(game);
+  const totals = opponentOpening && actorTotals
+    ? { you: actorTotals.opponent, opponent: actorTotals.you } : actorTotals;
+  const line = opponentOpening ? reverseEndgamePerspective(actorLine) : actorLine;
+  const firstPlayer = opponentOpening ? "opponent" : actor;
   const scoresWith = (points: Scores) =>
     totals && {
       you: totals.you + points.you,
@@ -56,7 +62,7 @@ export default function OptimalReplyDetails({
     };
   const final = scoresWith(line.points);
   const played = { you: 0, opponent: 0 };
-  const racks = { you: game.rack, opponent: opponentRack };
+  const racks = opponentOpening ? { you: opponentRack, opponent: game.rack } : { you: game.rack, opponent: opponentRack };
   let board = game.board;
   const secondPlayer = firstPlayer === "you" ? "opponent" : "you";
   const steps = line.line.map<Step>((move, index) => {
@@ -94,7 +100,7 @@ export default function OptimalReplyDetails({
     line: EndgameLine;
     index: number;
   }>();
-  const selected = selection?.line === line ? selection.index : undefined;
+  const selected = selection?.line === actorLine ? selection.index : undefined;
   const step = selected === undefined ? undefined : steps[selected];
   const table = useRef<HTMLTableElement>(null);
   const hasDefinitions = !!definitions;
@@ -184,7 +190,7 @@ export default function OptimalReplyDetails({
                   data-selected={index === selected || undefined}
                   onClick={() =>
                     setSelection(
-                      index === selected ? undefined : { line, index },
+                      index === selected ? undefined : { line: actorLine, index },
                     )
                   }
                 >

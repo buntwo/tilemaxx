@@ -13,6 +13,14 @@ export interface EndgameLine {
   points: Record<Player, number>;
 }
 
+export function reverseEndgamePerspective(line: EndgameLine): EndgameLine {
+  return {
+    line: line.line,
+    spread: -line.spread || 0,
+    points: { you: line.points.opponent, opponent: line.points.you },
+  };
+}
+
 type SearchResult =
   | (Pick<EndgameLine, "spread" | "line"> & { bound: "exact" })
   | { spread: number; bound: "upper" | "lower" };

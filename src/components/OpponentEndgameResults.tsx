@@ -27,6 +27,7 @@ export default function OpponentEndgameResults({
   result,
   timing,
   firstPlayer,
+  recorded = false,
   phoneLayout,
   onClose,
   onPreview,
@@ -38,13 +39,15 @@ export default function OpponentEndgameResults({
   result: OpponentEndgameResult;
   timing: OpponentEndgameTiming;
   firstPlayer: Player;
+  recorded?: boolean;
   phoneLayout: boolean;
   onClose: () => void;
   onPreview: (move: Move | null) => void;
   onPlay?: (move: Move) => void;
   onContinueSearch: () => void;
 }) {
-  const [selected, setSelected] = useState<EndgameLine>();
+  const [selection, setSelected] = useState<EndgameLine>();
+  const selected = recorded ? result.lines[0] : selection;
   const pointer = useRef("mouse");
   const detailId = useId();
   const definitionPosition = useMemo(() => ({ result, selected }), [result, selected]);
@@ -74,7 +77,7 @@ export default function OpponentEndgameResults({
   const totals = scoreTotalsAtPosition(game);
   const complete = result.checked === result.total;
   const yourTurn = firstPlayer === "you";
-  const title = yourTurn ? "Your endgame" : "Opponent endgame";
+  const title = recorded ? "Recorded endgame line" : yourTurn ? "Your endgame" : "Opponent endgame";
   const sortDirection = yourTurn ? "descending" : "ascending";
   return (
     <section
@@ -86,14 +89,14 @@ export default function OpponentEndgameResults({
         <div className="heading-with-icon">
           <CalculationIndicator active={false} idleIcon={<Swords />} />
           <h2>{title}</h2>
-          {!!result.lines.length && (
+          {!recorded && !!result.lines.length && (
             <span className="count-badge">{result.lines.length}</span>
           )}
         </div>
         <button
           className="icon-button results-close opponent-endgame-close"
           type="button"
-          aria-label={yourTurn ? "Close your endgame" : "Close opponent endgame"}
+          aria-label={recorded ? "Close recorded endgame line" : yourTurn ? "Close your endgame" : "Close opponent endgame"}
           onClick={onClose}
         >
           <X size={16} aria-hidden="true" />
@@ -103,15 +106,16 @@ export default function OpponentEndgameResults({
       {!complete && (
         <div className="endgame-search-limit">
           <p className="opponent-endgame-note" role="status">
-            Search limit reached. Checked {result.checked.toLocaleString()} of{" "}
-            {result.total.toLocaleString()} options.
+            {recorded ? "Search limit reached before the line was solved." : (
+              <>Search limit reached. Checked {result.checked.toLocaleString()} of {result.total.toLocaleString()} options.</>
+            )}
           </p>
           <button type="button" className="button secondary" onClick={onContinueSearch}>
             Continue search
           </button>
         </div>
       )}
-      {result.lines.length > 0 ? (
+      {!recorded && (result.lines.length > 0 ? (
         <>
           <div className="result-columns" aria-hidden="true">
             <span className="result-word-heading">WORD</span>
@@ -221,9 +225,9 @@ export default function OpponentEndgameResults({
         <div className="results-empty">
           <h3>No complete lines found</h3>
         </div>
-      )}
+      ))}
       <footer className="results-foot">
-        {result.lines.length > 0 && (onPlay ? (
+        {!recorded && result.lines.length > 0 && (onPlay ? (
           <>
             <span className="hover-hint">Hover to preview · right-click to pin/unpin · click to play</span>
             <span className="tap-hint">
@@ -274,16 +278,18 @@ export function OpponentEndgamePending({
   progress,
   onCancel,
   firstPlayer,
+  recorded = false,
 }: {
   progress?: OpponentEndgameProgress;
   onCancel: () => void;
   firstPlayer: Player;
+  recorded?: boolean;
 }) {
   return (
     <div className="results-empty">
       <LoaderCircle className="spin" size={30} aria-hidden="true" />
-      <h3 role="status">{firstPlayer === "you" ? "Solving your endgame…" : "Solving opponent endgame…"}</h3>
-      {progress && (
+      <h3 role="status">{recorded ? "Solving the recorded move…" : firstPlayer === "you" ? "Solving your endgame…" : "Solving opponent endgame…"}</h3>
+      {progress && !recorded && (
         <p>
           {progress.checked.toLocaleString()} /{" "}
           {progress.total.toLocaleString()} options checked

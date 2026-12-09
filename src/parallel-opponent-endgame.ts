@@ -9,6 +9,7 @@ import { createCandidatePool } from "./candidate-analysis-pool";
 import type { EndgameBatchTiming } from "./move-timing";
 
 const RESULT_COUNT = 5;
+const RETAINED_ENDGAME_LINES = 20;
 const SEARCH_MS = 25_000;
 const TIMING_BATCH_SIZE = 500;
 
@@ -20,16 +21,23 @@ export type OpponentEndgameProgress = { checked: number; total: number };
 
 export type OpponentEndgameResult = OpponentEndgameProgress & {
   lines: EndgameLine[];
+  extraLines?: EndgameLine[];
   batches: EndgameBatchTiming[];
 };
 
-export type OpponentEndgameRequest = OpponentEndgamePosition & {
+type EndgameSearchOptions = {
+  cachedLines?: EndgameLine[];
+  opening?: { move: Move | null };
+  retainExtraLines?: boolean;
+};
+
+export type OpponentEndgameRequest = OpponentEndgamePosition & EndgameSearchOptions & {
   kind: "solve-opponent-endgame";
   dictionaryId: string;
   workerLimit: number;
 };
 
-type ExactEndgameSearch = ExactEndgamePosition & { cachedLines?: EndgameLine[] };
+export type ExactEndgameSearch = ExactEndgamePosition & EndgameSearchOptions;
 
 export type ExactEndgameRequest = OpponentEndgameRequest | (ExactEndgameSearch & {
   kind: "solve-own-endgame";
@@ -56,7 +64,7 @@ export type OpponentEndgameMessage =
 
 export function createExactEndgameSearch(
   lexicon: Lexicon,
-  { cachedLines, ...position }: ExactEndgameSearch,
+  { cachedLines, opening, retainExtraLines, ...position }: ExactEndgameSearch,
   workerLimit: number,
   createWorker?: () => Worker,
   checkpoint?: ExactEndgameCheckpoint,
@@ -68,10 +76,17 @@ export function createExactEndgameSearch(
   const yourRack = rackLetters(rack);
   const goOutBonus = endgameStreaks[template.rules]
     ? 2 * rackPoints(yourTurn ? opponentRack : yourRack, template.rules) : 0;
-  const moves = solve(lexicon, board, yourTurn ? yourRack : opponentRack, template);
-  const priority = (move: Move) => move.score + (move.leave ? 0 : goOutBonus);
-  moves.sort((a, b) => priority(b) - priority(a));
-  const roots = [...moves.slice(0, 4), null, ...moves.slice(4)];
+  const recorded = opening?.move;
+  if (recorded && [recorded.word, ...recorded.crosses].some((word) => !lexicon.has(word)))
+    throw new Error("The recorded play is unavailable in the current word list.");
+  function candidateOpenings() {
+    if (opening) return [opening.move];
+    const moves = solve(lexicon, board, yourTurn ? yourRack : opponentRack, template);
+    const priority = (move: Move) => move.score + (move.leave ? 0 : goOutBonus);
+    moves.sort((a, b) => priority(b) - priority(a));
+    return [...moves.slice(0, 4), null, ...moves.slice(4)];
+  }
+  const roots = candidateOpenings();
   const unfinished = new Map(roots.map((move, order) => [move ? order : roots.length, move]));
   const best = checkpoint?.best.slice() ?? [];
   const batches = checkpoint?.batches.slice() ?? [];
@@ -89,10 +104,10 @@ export function createExactEndgameSearch(
     if (!line) return;
     best.push({ index, line });
     best.sort((a, b) => perspective * (b.line.spread - a.line.spread) || a.index - b.index);
-    if (best.length > RESULT_COUNT) best.pop();
+    if (best.length > (retainExtraLines ? RETAINED_ENDGAME_LINES : RESULT_COUNT)) best.pop();
   }
 
-  if (!checkpoint && yourTurn && cachedLines?.length) {
+  if (!checkpoint && cachedLines?.length) {
     const cached = new Map(cachedLines.map((line) => [line.line[0]?.id, line] as const));
     for (const [index, move] of unfinished) {
       if (!move) continue;
@@ -168,7 +183,12 @@ export function createExactEndgameSearch(
         const retry = limited.filter((job) => minimumSpread(job) > (job.minimumSpread ?? -Infinity));
         if (retry.length && performance.now() < deadline) await pool.run(retry, receive, prepare);
         if (checked() > batchChecked) finishBatch();
-        return { checked: checked(), total: roots.length, lines: best.map(({ line }) => line), batches: [...batches] };
+        return {
+          checked: checked(), total: roots.length,
+          lines: best.slice(0, RESULT_COUNT).map(({ line }) => line),
+          ...(best.length > RESULT_COUNT && { extraLines: best.slice(RESULT_COUNT).map(({ line }) => line) }),
+          batches: [...batches],
+        };
       } finally {
         pool.close();
       }

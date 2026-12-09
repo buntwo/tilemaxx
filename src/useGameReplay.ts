@@ -67,21 +67,21 @@ export function useGameReplay(
     return replayGamePosition(current.source, frame, before?.scores ?? { you: 0, opponent: 0 }, index, previousTurns);
   }, [historical, frame, timeline, index, current?.source]);
   const position = setup?.game;
+  const streak = position && endgameStreaks[position.template.rules];
+  let scorelessTurns = 0;
+  if (timeline && streak) {
+    for (let previous = index - 1; previous > timeline.scoreStart; previous--) {
+      const move = timeline.frames[previous].move;
+      if (!move || (streak.passesOnly ? move.action?.kind !== "pass" : move.score > 0)) break;
+      if (scorelessTurns === streak.limit - 1) break;
+      scorelessTurns++;
+    }
+  }
   const legacyPlacement = historical && frame?.move && !frame.move.action && !frame.move.styleExplanation;
   const reanalysisPosition = useMemo((): ReplayStylePosition | undefined => {
     if (!legacyPlacement || trial || !setup || !frame?.position?.tiles.length || !frame.move ||
       !frame.bag || frame.bag.invalid || setup.rackLayout.incomplete || !current?.source || !timeline) return;
     const { board, rack, template, dictionaryId, solo, excludedRackSlots, requiredRackSlots, scoring } = setup.game;
-    const streak = endgameStreaks[template.rules];
-    let scorelessTurns = 0;
-    if (streak) {
-      for (let previous = index - 1; previous > timeline.scoreStart; previous--) {
-        const move = timeline.frames[previous].move;
-        if (!move || (streak.passesOnly ? move.action?.kind !== "pass" : move.score > 0)) break;
-        if (scorelessTurns === streak.limit - 1) break;
-        scorelessTurns++;
-      }
-    }
     return {
       board, rack, template, dictionaryId, solo, excludedRackSlots, requiredRackSlots, scorelessTurns,
       opponentHasFinalTurn: crossplayTurnsRemaining(setup.game) !== 1,
@@ -90,7 +90,7 @@ export function useGameReplay(
       recorded: { word: frame.move.word, score: frame.move.score,
         tiles: frame.position.tiles, direction: frame.position.direction },
     };
-  }, [legacyPlacement, trial, setup, frame, current?.source, timeline, index]);
+  }, [legacyPlacement, trial, setup, frame, current?.source, timeline, scorelessTurns]);
   const reanalysis = useReplayStyleAnalysis(reanalysisPosition);
 
   useEffect(() => {
@@ -249,6 +249,7 @@ export function useGameReplay(
       last,
       recordedCount,
       historical,
+      scorelessTurns,
       playing,
       showRecorded: current.showRecorded && !trial,
       alternativePreview: canPreviewAlternative && current.showAlternative ? alternative : undefined,

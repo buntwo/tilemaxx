@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChartNoAxesCombined, X } from "lucide-react";
 import {
   endgameStreaks,
+  reverseEndgamePerspective,
   type EndgameLine,
   type EndgameSettings,
 } from "../../shared/endgame";
@@ -54,10 +55,12 @@ export default function MoveAnalysis({
   candidates,
   onRemove,
   endgameSettings,
+  opponentOpening = false,
 }: {
   game: Game;
   candidates: Move[];
   onRemove: (move: Move) => void;
+  opponentOpening?: boolean;
   endgameSettings: EndgameSettings & {
     bagSize: number;
     trackedFinalReply?: boolean;
@@ -107,7 +110,7 @@ export default function MoveAnalysis({
     bagSize === endgameSettings.bagSize &&
     scoreless === endgameSettings.scorelessTurns &&
     opponentHasFinalTurn === endgameSettings.opponentHasFinalTurn;
-  const result =
+  const actorResult =
     useCachedLines && analysisResult?.bagSize === 0
       ? {
           ...analysisResult,
@@ -121,9 +124,17 @@ export default function MoveAnalysis({
           }),
         }
       : analysisResult;
-  const totals = result?.forecasts.some(({ endgame }) => endgame)
+  const result = actorResult && opponentOpening ? {
+    ...actorResult,
+    forecasts: actorResult.forecasts.map((forecast) => forecast.endgame
+      ? { ...forecast, endgame: reverseEndgamePerspective(forecast.endgame) }
+      : forecast),
+  } : actorResult;
+  const actorTotals = result?.forecasts.some(({ endgame }) => endgame)
     ? scoreTotalsAtPosition(game)
     : undefined;
+  const totals = opponentOpening && actorTotals
+    ? { you: actorTotals.opponent, opponent: actorTotals.you } : actorTotals;
   const endgameBudget = endgame ? Number(endgameBudgetText) : 1;
   const budgetValid = isEndgameBudgetMultiplier(endgameBudget);
   const { positionLimit, timeLimitMs } = endgameAnalysisLimits(
@@ -249,7 +260,7 @@ export default function MoveAnalysis({
           />
         </label>
         <label>
-          Opponent model
+          {opponentOpening ? "Reply model" : "Opponent model"}
           <select
             value={model}
             onChange={(event) => setModel(event.target.value as OpponentModel)}
@@ -327,7 +338,7 @@ export default function MoveAnalysis({
                 disabled={endgameSettings.trackedFinalReply !== undefined}
                 onChange={(event) => setFinalReply(event.target.checked)}
               />
-              Opponent has a final turn
+              {opponentOpening ? "You have a final turn" : "Opponent has a final turn"}
             </label>
           )}
           <label>
@@ -396,6 +407,7 @@ export default function MoveAnalysis({
             position={position}
             totals={totals}
             rules={game.template}
+            opponentOpening={opponentOpening}
           />
           <div className="analysis-cards">
             {result.forecasts.map((forecast) => {
@@ -449,31 +461,19 @@ export default function MoveAnalysis({
                             </tr>
                           </thead>
                           <tbody>
-                            {forecast.endgame.line.map((step, turn) => (
-                              <tr key={turn}>
-                                <th scope="row">
-                                  {turn % 2 ? "Opponent" : "You"}
-                                </th>
-                                <td>
-                                  {step ? (
-                                    <MoveWord
-                                      move={step}
-                                      rules={game.template}
-                                    />
-                                  ) : (
-                                    "Pass"
-                                  )}
-                                </td>
-                                <td>{step ? position(step) : "—"}</td>
-                                <td
-                                  className={scoreTone(
-                                    (turn % 2 ? -1 : 1) * (step?.score ?? 0),
-                                  )}
-                                >
-                                  {step?.score ?? 0}
-                                </td>
-                              </tr>
-                            ))}
+                            {forecast.endgame.line.map((step, turn) => {
+                              const yourTurn = (turn % 2 === 0) !== opponentOpening;
+                              return (
+                                <tr key={turn}>
+                                  <th scope="row">{yourTurn ? "You" : "Opponent"}</th>
+                                  <td>{step ? <MoveWord move={step} rules={game.template} /> : "Pass"}</td>
+                                  <td>{step ? position(step) : "—"}</td>
+                                  <td className={scoreTone((yourTurn ? 1 : -1) * (step?.score ?? 0))}>
+                                    {step?.score ?? 0}
+                                  </td>
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -487,7 +487,7 @@ export default function MoveAnalysis({
                         Preview{" "}
                         {reply.example ? "modeled reply" : "available threat"}{" "}
                         <MoveWord move={exampleReply} rules={game.template} /> ·{" "}
-                        <span className={scoreTone(-exampleReply.score)}>
+                        <span className={scoreTone(opponentOpening ? exampleReply.score : -exampleReply.score)}>
                           {exampleReply.score} pts
                         </span>
                       </button>
@@ -530,7 +530,7 @@ export default function MoveAnalysis({
           }
           subtitle={
             <>
-              Example opponent reply after{" "}
+              {opponentOpening ? "Example reply after" : "Example opponent reply after"}{" "}
               <MoveWord move={example.move} rules={game.template} /> at{" "}
               {position(example.move)}.
             </>
@@ -542,7 +542,7 @@ export default function MoveAnalysis({
             template={game.template}
             board={placeTiles(game.board, example.move)}
             preview={example.reply}
-            previewPlayer="opponent"
+            previewPlayer={opponentOpening ? "you" : "opponent"}
           />
         </Modal>
       )}
@@ -556,13 +556,16 @@ function Comparison({
   position,
   totals,
   rules,
+  opponentOpening,
 }: {
   result: AnalysisResult;
   model: OpponentModel;
   position: (move: Move) => string;
   totals: ReturnType<typeof scoreTotalsAtPosition>;
   rules: Game["template"];
+  opponentOpening: boolean;
 }) {
+  const perspective = opponentOpening ? -1 : 1;
   const rows: {
     label: string;
     display: (forecast: MoveForecast, index: number) => ReactNode;
@@ -573,7 +576,7 @@ function Comparison({
       display: (f) => `${f.move.leave || "—"} · ${f.drawSize}`,
     },
     {
-      label: "Bingo after your play",
+      label: opponentOpening ? "Bingo after the opponent’s play" : "Bingo after your play",
       display: (f) => (
         <>
           {percent(f.bingo)} {f.exact && <small>exact</small>}
@@ -582,7 +585,7 @@ function Comparison({
       rating: compare((f) => f.bingo, percent),
     },
     {
-      label: "Bingo after opponent reply",
+      label: opponentOpening ? "Bingo after your reply" : "Bingo after opponent reply",
       display: (f) => percent(f.models[model].nextBingo),
       rating: compare((f) => f.models[model].nextBingo, percent),
     },
@@ -592,7 +595,7 @@ function Comparison({
       rating: compare((f) => f.bigAvailable, percent, -1),
     },
     {
-      label: "Opponent bingo available",
+      label: opponentOpening ? "Your bingo available" : "Opponent bingo available",
       display: (f) => percent(f.bingoAvailable),
       rating: compare((f) => f.bingoAvailable, percent, -1),
     },
@@ -612,14 +615,14 @@ function Comparison({
       rating: compare((f) => f.models[model].replyScore, points, -1),
     },
     {
-      label: "Your next score",
+      label: opponentOpening ? "Opponent’s next score" : "Your next score",
       display: (f) => points(f.models[model].nextScore),
       rating: compare((f) => f.models[model].nextScore, points),
     },
     {
       label: "Expected point swing",
-      display: (f) => points(f.models[model].swing),
-      rating: (f) => Number(points(f.models[model].swing)),
+      display: (f) => points(perspective * f.models[model].swing),
+      rating: (f) => Number(points(perspective * f.models[model].swing)),
     },
   ];
   if (result.forecasts.length > 1)
@@ -627,12 +630,12 @@ function Comparison({
       {
         label: "40+ threat removed",
         display: (f, i) => (i ? percent(f.bigThreatRemoved) : "—"),
-        rating: (f) => Math.round(f.bigThreatRemoved * 100),
+        rating: (f) => perspective * Math.round(f.bigThreatRemoved * 100),
       },
       {
         label: "40+ threat opened",
         display: (f, i) => (i ? percent(f.bigThreatOpened) : "—"),
-        rating: (f) => -Math.round(f.bigThreatOpened * 100),
+        rating: (f) => -perspective * Math.round(f.bigThreatOpened * 100),
       },
     );
   if (result.forecasts.some((f) => f.endgame !== undefined))
@@ -658,7 +661,7 @@ function Comparison({
       const value = read(forecast);
       return format(value) === format(reference)
         ? 0
-        : direction * (value - reference);
+        : perspective * direction * (value - reference);
     };
   }
 
