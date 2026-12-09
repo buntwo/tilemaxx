@@ -1695,6 +1695,9 @@ label + label {
   align-items: baseline;
   column-gap: 2px;
 }
+.score-history-move :is(.score-move-play, .score-history-details) {
+  margin-inline-start: 1px;
+}
 .score-move-play {
   grid-area: 1 / 2;
   display: flex;
