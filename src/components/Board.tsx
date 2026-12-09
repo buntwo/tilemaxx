@@ -206,7 +206,9 @@ export default function Board({
           aria-hidden="true"
           data-direction={direction}
           style={entryGridArea(first, last)}
-        />
+        >
+          <span /><span /><span /><span />
+        </span>
       ))}
       {/* As grid siblings, the chevrons can stack above the outlines. */}
       {Array.from(entryChevrons ?? [], ([index, direction]) => (
