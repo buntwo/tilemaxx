@@ -1,6 +1,7 @@
 import { alphabetFor } from "./alphabet";
 import { endgameStreaks, nextEndgameStreak, rackPoints } from "./endgame";
 import { minimumExchangeBag } from "./exchange";
+import { learnedLeave } from "./leave-table";
 import type { Lexicon } from "./lexicon";
 import type { Board, BoardTemplate, Move, Position } from "./model";
 import { placeTiles, randomGenerator, sampleTiles } from "./move-analysis";
@@ -227,12 +228,21 @@ export function screenPlayerExchange(
   if (!maxDraw) return {};
 
   const { held } = splitRack(position);
-  const grade = rackQuality(
-    unseen,
-    rack.length,
-    Math.min(bagSize, rack.length),
-    template.rules,
-  );
+  const table = learnedLeave(template);
+  let heuristic: ReturnType<typeof rackQuality> | undefined;
+  let neutral = 0;
+  function grade(keep: string, draw: number) {
+    const learned = keep.length + draw === rack.length ? table?.(keep) : undefined;
+    if (learned !== undefined) return learned;
+    if (!heuristic) {
+      const refill = Math.min(table ? unseen.total : bagSize, rack.length);
+      heuristic = rackQuality(unseen, rack.length, refill, template.rules);
+      // Learned values use a random refill as zero, which also anchors any
+      // heuristic values compared against them.
+      if (table) neutral = heuristic("", refill);
+    }
+    return heuristic(keep, draw) - neutral;
+  }
   const seen = new Set<string>();
   const choices: Swap[] = [];
   for (const marked of subsets(slots, maxDraw)) {

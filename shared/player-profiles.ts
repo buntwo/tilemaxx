@@ -457,7 +457,7 @@ export function createPlayerProfiles(
           if (emptyBag) {
             estimate = -preset.endRack * rackPoints(move.leave, template.rules);
           } else {
-            const quality = profileLeaveValue(move.leave, template.rules);
+            const quality = profileLeaveValue(move.leave, template);
             estimate = preset.leave * (quality + learnerLeaveBoost * (0.75 * quality));
           }
           leaveScores.set(move.leave, estimate);

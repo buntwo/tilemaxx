@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { rackPoints } from "../shared/endgame";
+import { installLeaveTable } from "../shared/leave-table";
 import { Lexicon } from "../shared/lexicon";
 import { emptyBoard, type Move, type Premium } from "../shared/model";
 import { moveLocation } from "../shared/notation";
@@ -405,6 +406,29 @@ test("Learner gives the whole leave more weight, fading the boost as the bag emp
     check(leaveAt("learner", 0), -0.65 * rackPoints(move.leave, template.rules));
     check(leaveAt("casual", 50), leaveAt("learner", 50));
     check(leaveAt("strong", 50), 0.85 * quality);
+  }
+});
+
+test("all three profiles weight the leave from the game's selected table", () => {
+  for (const [variant, id, quality] of [
+    ["en-US", "NWL23", 17.42603874206543],
+    ["en-GB", "CSW24", 18.203235626220703],
+  ] as const) {
+    installLeaveTable(id, readFileSync(`public/leave-values/${id}.klv2`));
+    const template = { ...PRESETS[0], englishVariant: variant };
+    const board = emptyBoard(template.size);
+    const rack = "ACERST";
+    const lexicon = new Lexicon(["CAT"]);
+    const [move] = solve(lexicon, board, rack, template);
+    const choose = createPlayerProfiles(lexicon, template, new Map([["CAT", 5]]));
+    assert.equal(move.leave, "ERS");
+    for (const profile of PLAYER_PROFILES) {
+      const position = { board, rack, bagSize: 50, seed: 0, playerSeed: 0 };
+      const result = choose([move], profile, position, { all: true });
+      const weight = profile === "strong" ? 0.85 : 0.98;
+      assert.ok(Math.abs(result.considered![0].utility.leave - weight * quality) < 1e-8);
+    }
+    assert.equal(profileLeaveValue("AEINRST", template), profileLeaveValue("AEINRST", template.rules));
   }
 });
 

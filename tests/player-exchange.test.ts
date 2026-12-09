@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { installLeaveTable } from "../shared/leave-table";
 import { Lexicon } from "../shared/lexicon";
 import { emptyBoard } from "../shared/model";
 import {
@@ -52,6 +54,26 @@ test("Casual and Learner screen the same duplicate-heavy exchanges", () => {
     assert.equal(casual.learnerSwap?.keep, learner.learnerSwap?.keep);
     assert.equal(casual.learnerSwap?.returned, learner.learnerSwap?.returned);
     assert.ok(position.excludedRackSlots?.every((slot) => !casual.advice!.slots.includes(slot)) ?? true);
+  }
+});
+
+test("profile exchange candidates use the game's selected leave table", () => {
+  const rack = "DNOPQYZ";
+  for (const [variant, id, expectedKeep] of [
+    ["en-US", "NWL23", "DOYZ"],
+    ["en-GB", "CSW24", "OYZ"],
+  ] as const) {
+    installLeaveTable(id, readFileSync(`public/leave-values/${id}.klv2`));
+    for (const profile of ["casual", "learner", "strong"] as const) {
+      const result = screenPlayerExchange({
+        ...fixture(rack),
+        move: undefined,
+        template: { ...template, englishVariant: variant },
+        profile,
+      });
+      assert.ok(result.advice);
+      assert.equal([...rack].filter((_, slot) => !result.advice!.slots.includes(slot)).join(""), expectedKeep);
+    }
   }
 });
 

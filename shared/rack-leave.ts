@@ -40,9 +40,12 @@ export function moveLeaveValue(move: Pick<Move, "leave" | "leaveEquity">) {
   return move.leaveEquity ?? leaveValue(move.leave);
 }
 
-/** Static rack management for human styles. A blank can cover either side of
- * the vowel balance, and Q and U together have more uses than either alone. */
-export function profileLeaveValue(leave: string, rules?: string) {
+/** Use learned values for playing styles, with their rack-management
+ * heuristic as the fallback for leaves outside the table. */
+export function profileLeaveValue(leave: string, context?: string | LeaveContext) {
+  const rules = typeof context === "string" ? context : context?.rules;
+  const learned = typeof context === "object" ? learnedLeave(context)?.(leave) : undefined;
+  if (learned !== undefined) return learned;
   const alphabet = rules ? alphabetFor(rules) : undefined;
   let value = 0;
   let vowels = 0;
