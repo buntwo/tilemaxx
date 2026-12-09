@@ -1,3 +1,4 @@
+import { analysisTemplate } from "../shared/leave-table";
 import { dictionaryMatchesRules } from "../shared/dictionaries";
 import type { Rules } from "../shared/model";
 import { json, Router, type Request, type Response } from "express";
@@ -52,7 +53,7 @@ export function createProgrammaticRouter(
     const list = store.dictionaries().find((dictionary) => dictionary.id === id);
     if (rules && list && !dictionaryMatchesRules(list, rules))
       throw new ApiError(422, "This word list is for a different ruleset.");
-    return { file, rules: list?.rules };
+    return { file, rules: list?.rules, name: list?.name };
   };
   async function run(res: Response, input: Computation) {
     const controller = new AbortController();
@@ -159,7 +160,6 @@ export function createProgrammaticRouter(
         "policy-timeline",
       ].includes(operation.kind);
       const {
-        template,
         board,
         rack,
         excludedRackSlots,
@@ -167,10 +167,12 @@ export function createProgrammaticRouter(
         dictionaryId,
         solo,
       } = game;
+      const dictionary = dictionaryFile(dictionaryId);
+      const template = analysisTemplate(game, dictionary.name);
       await run(res, {
         kind: "analysis",
         // Saved games keep their dictionary even if its library language changes.
-        dictionary: dictionaryFile(dictionaryId),
+        dictionary,
         root,
         operation,
         position: {
@@ -182,15 +184,16 @@ export function createProgrammaticRouter(
           dictionaryId,
           solo,
         },
-        game: review ? game : undefined,
+        game: review ? { ...game, template } : undefined,
         savedScoreSpread: scores ? scores.you - scores.opponent : undefined,
         savedCrossplayFinalReply: crossplayTurnsRemaining(game) !== 1,
       });
     } else {
+      const dictionary = dictionaryFile(position.dictionaryId, position.template.rules);
       await run(res, {
         kind: "analysis",
-        dictionary: dictionaryFile(position.dictionaryId, position.template.rules),
-        position,
+        dictionary,
+        position: { ...position, template: analysisTemplate(position, dictionary.name) },
         operation,
         root,
       });

@@ -57,6 +57,8 @@ export interface BoardTemplate {
   rules: Rules;
   tileCounts?: Record<string, number>;
   builtin?: boolean;
+  // Set on analysis requests from the game’s English variant.
+  englishVariant?: EnglishVariant;
 }
 // Lowercase letters are assigned blanks (zero points); empty cells are ''.
 export type Board = string[];
@@ -361,6 +363,7 @@ export interface Move {
   score: number;
   tiles: Placement[];
   leave: string;
+  leaveEquity?: number;
   blanks: number;
   crosses: string[];
 }

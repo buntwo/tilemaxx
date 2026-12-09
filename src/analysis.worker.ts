@@ -1,3 +1,4 @@
+import { loadLeaveTable } from "./load-leave-table";
 import { loadWordList } from "./word-list-cache";
 import { Lexicon, parseWords } from "../shared/lexicon";
 import { analyzeMoves, type AnalysisRequest } from "../shared/move-analysis";
@@ -134,6 +135,7 @@ self.onmessage = async (
     return;
   }
   try {
+    await loadLeaveTable(request.template);
     const dictionary = await loadDictionary(request.dictionaryId, request.template.rules);
     const { lexicon } = dictionary;
     const [frequencies, vocabulary] = await loadProfileVocabulary(request.template.rules, dictionary);

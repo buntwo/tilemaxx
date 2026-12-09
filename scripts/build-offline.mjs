@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 const assets = [
   "/index.html",
   "/favicon.svg",
+  "/leave-values/NWL23.klv2",
+  "/leave-values/CSW24.klv2",
   ...["en", "fr", "it"].map((language) => `/dictionaries/wordfreq-${language}-3.1.1.msgpack.gz`),
   ...(await readdir("dist/assets")).sort().map((name) => `/assets/${name}`),
 ];

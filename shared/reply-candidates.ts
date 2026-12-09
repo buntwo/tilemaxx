@@ -1,4 +1,4 @@
-import { leaveValue } from "./move-analysis";
+import { moveLeaveValue } from "./rack-leave";
 import type { BoardTemplate, Move, Position } from "./model";
 import type { DefenseResults, MoveDefense } from "./premium-defense";
 import { REPLY_LIMIT } from "./reply-analysis";
@@ -72,7 +72,7 @@ export function extraReplyCandidates(
 
   const top = moves[0];
   const topDefense = defenseValue(top).value;
-  const topLeave = leaveValue(top.leave);
+  const topLeave = moveLeaveValue(top);
   const seenLeaves = new Set(moves.slice(0, REPLY_LIMIT).map(({ leave }) => leave));
   const byLeave = new Map<string, { move: Move; value: number }>();
   const bySquare = new Map<number, { move: Move; value: number }>();
@@ -83,7 +83,7 @@ export function extraReplyCandidates(
     // A screen can keep a candidate whose gain covers part of its cost.
     const penalty = cost * 0.65;
     if (!seenLeaves.has(move.leave)) {
-      const gain = leaveValue(move.leave) - topLeave;
+      const gain = moveLeaveValue(move) - topLeave;
       if (gain >= 2 && gain > penalty)
         byLeave.set(move.leave, { move, value: gain - penalty });
       seenLeaves.add(move.leave);

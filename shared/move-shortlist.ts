@@ -1,6 +1,6 @@
 import type { BoardOddsResult, RackOdds } from "./bingo-odds";
 import type { Move } from "./model";
-import { leaveValue } from "./move-analysis";
+import { moveLeaveValue } from "./rack-leave";
 import type { DefenseResults } from "./premium-defense";
 import type { ReplyResult } from "./reply-analysis";
 
@@ -73,10 +73,10 @@ export function shortlistMoves(
   }
 
   if (!endgame) {
-    const topLeave = leaveValue(top.leave);
+    const topLeave = moveLeaveValue(top);
     add("Better leave", (move) => {
       if (!move.leave || move.leave === top.leave) return;
-      const gain = leaveValue(move.leave) - topLeave;
+      const gain = moveLeaveValue(move) - topLeave;
       const cost = top.score - move.score;
       if (gain < 2 || gain <= cost * 0.65) return;
       return { rank: gain - 0.65 * cost, detail: `Keeps ${move.leave}` };

@@ -1,3 +1,4 @@
+import { gameAnalysisTemplate } from "./game-analysis-template";
 import { useEffect, useRef, useState } from "react";
 import { minimumExchangeBag } from "../shared/exchange";
 import type { Game } from "../shared/model";
@@ -74,7 +75,6 @@ export function useStyleExchange(
         rack,
         excludedRackSlots,
         requiredRackSlots,
-        template,
         dictionaryId,
       } = game;
       worker.postMessage({
@@ -85,7 +85,7 @@ export function useStyleExchange(
           rack,
           excludedRackSlots,
           requiredRackSlots,
-          template,
+          template: gameAnalysisTemplate(game),
           profile,
           move: choice?.move,
           bagSize,

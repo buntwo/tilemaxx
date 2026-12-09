@@ -1,3 +1,4 @@
+import { gameAnalysisTemplate } from "./game-analysis-template";
 import { isSimulatedStyle, type SimulatedStyle } from "../shared/simulated-styles";
 import type { HunterProgress } from "./parallel-bingo-hunter";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -377,7 +378,8 @@ export function useSolver(positionKey: string, game: Game | undefined, prepareWo
       const active = startWorker();
       solving.current = id;
       freshStyleSearch.current = id;
-      const { dictionaryId, board, rack, excludedRackSlots, requiredRackSlots, template } = game;
+      const { dictionaryId, board, rack, excludedRackSlots, requiredRackSlots } = game;
+      const template = gameAnalysisTemplate(game);
       active.postMessage({
         id,
         kind: "solve",
@@ -453,7 +455,8 @@ export function useSolver(positionKey: string, game: Game | undefined, prepareWo
         if (oddsWorker.current !== active) return;
         finish(undefined, "The board check stopped unexpectedly. Try again.");
       };
-      const { dictionaryId, board, rack, template } = game;
+      const { dictionaryId, board, rack } = game;
+      const template = gameAnalysisTemplate(game);
       active.postMessage({
         id,
         kind: "board-odds",
@@ -552,7 +555,8 @@ export function useSolver(positionKey: string, game: Game | undefined, prepareWo
   }, [query]);
   const rankEndgame = useCallback<RankEndgame>(
     async (searchId, game, settings, signal) => {
-      const { dictionaryId, board, rack, template } = game;
+      const { dictionaryId, board, rack } = game;
+      const template = gameAnalysisTemplate(game);
       const result = await query(
         {
           kind: "endgame",

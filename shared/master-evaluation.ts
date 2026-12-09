@@ -57,8 +57,12 @@ export function createMasterEvaluator(
       let available = rack;
       for (const tile of held) available = available.replace(tile, "");
       const moves = solver.solve(available, limits, { unsorted: true });
-      if (held)
-        for (const move of moves) move.leave = rackComposition(move.leave + held);
+      if (held) {
+        for (const move of moves) {
+          move.leave = rackComposition(move.leave + held);
+          if (move.leaveEquity !== undefined) move.leaveEquity = solver.evaluateLeave(move.leave);
+        }
+      }
       return selectFollowUp(
         moves,
         next,
@@ -131,10 +135,10 @@ export function createMasterEvaluator(
 
     result.ownLeave =
       remaining > (follow?.tiles.length ?? 0)
-        ? leaveValue(ownLeave)
+        ? leaveValue(ownLeave, template)
         : -points(ownLeave);
     result.opposingLeave =
-      bagAfter > 0 ? leaveValue(opposingLeave) : -points(opposingLeave);
+      bagAfter > 0 ? leaveValue(opposingLeave, template) : -points(opposingLeave);
     return result;
   };
 }
@@ -157,7 +161,7 @@ export function summarizeMaster(
     adjustments = 0,
     bingos = 0;
   const leavePrior = position.bagSize
-    ? policy.leavePrior * leaveValue(action.leave)
+    ? policy.leavePrior * leaveValue(action.leave, position.template)
     : 0;
   for (const [i, outcome] of outcomes.entries()) {
     const count = deals[i].weight ?? 1;

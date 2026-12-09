@@ -1,3 +1,4 @@
+import { loadLeaveTable } from "./load-leave-table";
 import {
   samplePlayerExchange,
   screenPlayerExchange,
@@ -115,6 +116,8 @@ self.onmessage = async ({ data }: MessageEvent<PracticeRequest>) => {
   const progress = (completed: number, total: number) =>
     self.postMessage({ progress: { completed, total } });
   try {
+    if ("exchange" in data) await loadLeaveTable(data.exchange.template);
+    if ("input" in data) await loadLeaveTable(data.input.template);
     if (data.kind === "optimal-exchange") {
       const { rules } = data.exchange.template;
       const words = await loadWords(data.dictionaryId, rules);

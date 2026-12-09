@@ -1,3 +1,4 @@
+import { gameAnalysisTemplate } from "./game-analysis-template";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   REPLY_LIMIT,
@@ -193,16 +194,17 @@ export function useReplyAnalysis(
     !solo && bagSize === 0 && pool && !invalid
       ? pool.tiles.map(({ symbol, count }) => symbol.repeat(count)).join("")
       : "";
+  const leaveVariant = game && gameAnalysisTemplate(game).englishVariant;
   const position = useMemo<ReplyPosition | undefined>(
     () => game && {
       board: game.board,
       rack: game.rack,
-      template: game.template,
+      template: gameAnalysisTemplate(game),
       bagSize,
       scorelessTurns,
       opponentHasFinalTurn,
     },
-    [game?.board, game?.rack, game?.template, bagSize, scorelessTurns, opponentHasFinalTurn],
+    [game?.board, game?.rack, game?.template, leaveVariant, bagSize, scorelessTurns, opponentHasFinalTurn],
   );
   const dictionaryId = game?.dictionaryId;
   const endgameMoves = estimateRun ? moveList : undefined;

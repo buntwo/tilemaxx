@@ -1,3 +1,4 @@
+import { gameAnalysisTemplate } from "../game-analysis-template";
 import { moveLocation } from "../../shared/notation";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChartNoAxesCombined, X } from "lucide-react";
@@ -209,7 +210,7 @@ export default function MoveAnalysis({
       dictionaryId: game.dictionaryId,
       board: game.board,
       rack: game.rack,
-      template: game.template,
+      template: gameAnalysisTemplate(game),
       candidates,
       bagSize,
       seed: seed.current,

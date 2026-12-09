@@ -9,7 +9,7 @@ import {
   type Position,
 } from "./model";
 import { rackLetters } from "./rack-entry";
-import { leaveValue } from "./rack-leave";
+import { leaveValue, moveLeaveValue } from "./rack-leave";
 import { createPlayerProfiles, PLAYER_PROFILES, type PlayerProfile } from "./player-profiles";
 import { SEARCH_LIMITS, SearchLimitError, createSolverFactory } from "./solver";
 import { unseenTiles } from "./tile-pool";
@@ -123,7 +123,7 @@ export function bestStrongReply(moves: Move[], bagSize: number): Move | null {
   let best: Move | null = null,
     bestValue = -Infinity;
   for (const move of moves) {
-    const value = move.score + (bagSize ? leaveValue(move.leave) : 0);
+    const value = move.score + (bagSize ? moveLeaveValue(move) : 0);
     if (value > bestValue) {
       best = move;
       bestValue = value;
@@ -303,11 +303,11 @@ export function analyzeMoves(
         .join("");
       const cached = weights.get(leave);
       if (cached !== undefined) return cached;
-      const observed = recorded.score + leaveValue(leave);
+      const observed = recorded.score + leaveValue(leave, template);
       const { solver, limits } = prepare(previous, deadline);
       const reply = solver.bestReply(leave + played, true, limits);
       const best = reply
-        ? Math.max(observed, reply.score + leaveValue(reply.leave))
+        ? Math.max(observed, reply.score + leaveValue(reply.leave, template))
         : observed;
       const weight = Math.exp(-(best - observed) / 12);
       weights.set(leave, weight);

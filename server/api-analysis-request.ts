@@ -1,3 +1,4 @@
+import { englishVariants } from "../shared/model";
 import { boardTile, rackTile } from "../shared/alphabet";
 import { z } from "zod";
 import { id, revision, square } from "./api-games";
@@ -14,6 +15,7 @@ const player = z.enum(["you", "opponent"]);
 export const boardPosition = z
   .strictObject({
     template: templateSchema,
+    englishVariant: z.enum(englishVariants).optional(),
     board: z.array(cell).max(625),
     rack,
     excludedRackSlots: rackSlots,
@@ -186,6 +188,7 @@ export const wordCheck = z.strictObject({
 export const inferPremiumsRequest = z
   .strictObject({
     template: templateSchema,
+    englishVariant: z.enum(englishVariants).optional(),
     board: z.array(cell).max(625),
     squares: z
       .array(z.enum(["", "DL", "TL", "QL", "DW", "TW", "QW"]).nullable())

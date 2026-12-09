@@ -90,6 +90,29 @@ test("programmatic access is disabled until configured", async (t) => {
   assert.equal((await fetch(url + "/api/state/index")).status, 200);
 });
 
+test("analysis uses the selected English word list’s leave table", async (t) => {
+  const { store, endpoint } = await fixture(t);
+  const template = PRESETS.find(({ id }) => id === "scrabble")!;
+  const board = emptyBoard(template.size);
+  const cases = [
+    { name: "WOW24.txt", englishVariant: "en-GB", value: 17.42603874206543 },
+    { name: "CSW24.txt", englishVariant: "en-US", value: 18.203235626220703 },
+    { name: "Practice words", englishVariant: "en-GB", value: 18.203235626220703 },
+  ];
+  for (const { name, englishVariant, value } of cases) {
+    const { id: dictionaryId } = store.importDictionary(name, "CAT\n");
+    const response = await endpoint("/analysis", {
+      position: { board, template, dictionaryId, englishVariant, rack: "ACERST" },
+      operation: { kind: "moves", sort: "equity" },
+    });
+    assert.equal(response.status, 200, await response.clone().text());
+    const { rows } = await response.json();
+    assert.ok(rows.length);
+    assert.ok(rows.every(({ leave, leaveEquity }: { leave: string; leaveEquity: number }) =>
+      leave === "ERS" && leaveEquity === value));
+  }
+});
+
 test("server candidate workers run directly from source", { timeout: 5000 }, async (t) => {
   const worker = new CandidateWorker();
   t.after(() => worker.terminate());

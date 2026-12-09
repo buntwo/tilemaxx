@@ -2,7 +2,7 @@ import { isSimulatedStyle, type SimulatedStyle } from "./simulated-styles";
 import type { BoardOddsResult, RackOdds } from "./bingo-odds";
 import type { EndgameEstimate } from "./endgame-estimate";
 import { isBingo, type BingoRules, type Board, type Move } from "./model";
-import { leaveValue } from "./move-analysis";
+import { moveLeaveValue } from "./rack-leave";
 import { shortlistMoves } from "./move-shortlist";
 import { usesLearnerPolicy, type PlayerProfile, type ProfileUtility, type RankedProfileMove } from "./player-profiles";
 import type { MasterUtility } from "./master-evaluation";
@@ -220,7 +220,7 @@ export function moveComparator(
   const equity = (move: Move) => {
     let score = values.get(move.leave);
     if (score === undefined) {
-      score = leaveValue(move.leave);
+      score = moveLeaveValue(move);
       values.set(move.leave, score);
     }
     return move.score + score;

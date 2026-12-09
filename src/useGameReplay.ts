@@ -1,3 +1,4 @@
+import { gameAnalysisTemplate } from "./game-analysis-template";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { gameReplayTimeline, hasRecordedMoves, replayGamePosition } from "../shared/game-replay";
 import type { Game } from "../shared/model";
@@ -81,7 +82,8 @@ export function useGameReplay(
   const reanalysisPosition = useMemo((): ReplayStylePosition | undefined => {
     if (!legacyPlacement || trial || !setup || !frame?.position?.tiles.length || !frame.move ||
       !frame.bag || frame.bag.invalid || setup.rackLayout.incomplete || !current?.source || !timeline) return;
-    const { board, rack, template, dictionaryId, solo, excludedRackSlots, requiredRackSlots, scoring } = setup.game;
+    const { board, rack, dictionaryId, solo, excludedRackSlots, requiredRackSlots, scoring } = setup.game;
+    const template = gameAnalysisTemplate(setup.game);
     return {
       board, rack, template, dictionaryId, solo, excludedRackSlots, requiredRackSlots, scorelessTurns,
       opponentHasFinalTurn: crossplayTurnsRemaining(setup.game) !== 1,

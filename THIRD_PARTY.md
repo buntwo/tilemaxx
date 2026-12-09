@@ -22,6 +22,12 @@ The bundled public-domain Moby Words II frequency list by Grady Ward (`freq.txt`
 
 Bundled `public/dictionaries/enable.txt` is ENABLE1 from https://github.com/dolph/dictionary/blob/master/enable1.txt, downloaded 2026-11-12. ENABLE (Enhanced North American Benchmark Lexicon), originally compiled by M. Cooper and A. Beale, is a public-domain word list. It is not an official current WWF or tournament dictionary.
 
+## Woogles rack leave values
+
+The bundled statistics are Woogles’ 2026 KLV2 leave tables for [NWL23](https://woogles.io/wasm/2026/NWL23.klv2) (`c9526d6e2e4bd7735e9542dc257a337064ee776048c81773625c4bbfb18cb02a` SHA-256) and [CSW24](https://woogles.io/wasm/2026/CSW24.klv2) (`9f3266615444d35bc9fe65f0b456fbbcff96c9dd6018f6361b9d860aaef8290d` SHA-256). Each table associates combinations of one to six rack tiles with estimated point values. See [Woogles’ training methodology and data credits](https://blog.woogles.io/posts/2025-06-02-new-leaves/).
+
+Tilemaxx selects NWL23 for US English and CSW24 for UK English from the selected word list when its name identifies the family. Other English lists use the game’s English variant, with US as the default for older saves. The tables cover English board presets. Longer leaves and other languages use Tilemaxx’s heuristic.
+
 ## Private dictionaries
 
 User-provided word lists are stored in `data/dictionaries`, excluded from Git and Docker build context. They retain their original terms. No WOW, CSW, or NWL list is bundled with the source or image.

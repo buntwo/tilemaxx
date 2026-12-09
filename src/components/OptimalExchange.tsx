@@ -1,3 +1,4 @@
+import { gameAnalysisTemplate } from "../game-analysis-template";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, Play } from "lucide-react";
 import { minimumExchangeBag } from "../../shared/exchange";
@@ -49,7 +50,7 @@ export default function OptimalExchange({
   const [request] = useState<PracticeRequest>(() => ({
     kind: "optimal-exchange",
     dictionaryId,
-    exchange: { rack, board, template, excludedRackSlots, bag, scorelessTurns },
+    exchange: { rack, board, template: gameAnalysisTemplate(game), excludedRackSlots, bag, scorelessTurns },
   }));
   const heading = useRef<HTMLHeadingElement>(null);
   const {

@@ -13,7 +13,7 @@ import {
 import { randomGenerator, sampleTiles } from "./move-analysis";
 import { profileWordHash } from "./player-profiles";
 import { rackLetters } from "./rack-entry";
-import { leaveValue } from "./rack-leave";
+import { moveLeaveValue } from "./rack-leave";
 import type { SoloSimulatedStyle } from "./simulated-styles";
 import { createSolverFactory, SearchLimitError } from "./solver";
 import { unseenTiles } from "./tile-pool";
@@ -26,7 +26,7 @@ const TRIPLE_THREAT_BINGO_VALUE = 80;
 const CHECK_MS = 120;
 const sortTiles = (letters: string) => [...letters].sort().join("");
 const byScore = (a: Move, b: Move) =>
-  b.score - a.score || leaveValue(b.leave) - leaveValue(a.leave) || a.id.localeCompare(b.id);
+  b.score - a.score || moveLeaveValue(b) - moveLeaveValue(a) || a.id.localeCompare(b.id);
 
 type SampledUtility = { total: number; score: number; samples: number; exact: boolean };
 type BingoForecast = { bingoNow: boolean; bingoChance: number };
@@ -77,7 +77,7 @@ function pointsCandidates(moves: readonly Move[], bagSize: number) {
     if (!byLeave.has(move.leave)) byLeave.set(move.leave, move);
   }
   const leavePicks = [...byLeave.values()].sort((a, b) =>
-    b.score + leaveValue(b.leave) - (a.score + leaveValue(a.leave)) || byScore(a, b));
+    b.score + moveLeaveValue(b) - (a.score + moveLeaveValue(a)) || byScore(a, b));
   return [...new Set([...ordered.slice(0, 12), ...leavePicks.slice(0, 12)])];
 }
 

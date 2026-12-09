@@ -1,3 +1,4 @@
+import { gameAnalysisTemplate } from "./game-analysis-template";
 import { isSimulatedStyle } from "../shared/simulated-styles";
 import { explainStyleExchange, type StyleExplanation } from "../shared/style-explanation";
 import { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -211,6 +212,7 @@ function positionSignature(game: Game) {
   return JSON.stringify([
     game.id,
     game.dictionaryId,
+    gameAnalysisTemplate(game).englishVariant,
     rackComposition(available),
     rackComposition(held),
     rackComposition(required),

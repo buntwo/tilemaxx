@@ -324,9 +324,12 @@ export function samplePlayerExchange(
     let available = rack;
     for (const letter of holds) available = available.replace(letter, "");
     const moves = solver.solve(available, { maxMs });
-    if (holds)
-      for (const move of moves)
+    if (holds) {
+      for (const move of moves) {
         move.leave = rackComposition(move.leave + holds);
+        if (move.leaveEquity !== undefined) move.leaveEquity = solver.evaluateLeave(move.leave);
+      }
+    }
     return choose(
       moves,
       "strong",

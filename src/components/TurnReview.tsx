@@ -1,3 +1,4 @@
+import { gameAnalysisTemplate } from "../game-analysis-template";
 import { moveLocation, trackedTurnLabel } from "../../shared/notation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { scorePlacement } from "../../shared/game-scoring";
@@ -76,9 +77,10 @@ export default function TurnReview({
     !move.action && position?.rack && move.player === "you" ? [{ position, move, index }] : [],
   );
   const policyTurns = game.solo ? noPolicyTurns : turns;
+  const policyTemplate = useMemo(() => gameAnalysisTemplate(game), [game.template, game.englishVariant]);
   const timelines = {
-    you: usePolicyTimeline(game.template, policyTurns, "you"),
-    opponent: usePolicyTimeline(game.template, policyTurns, "opponent"),
+    you: usePolicyTimeline(policyTemplate, policyTurns, "you"),
+    opponent: usePolicyTimeline(policyTemplate, policyTurns, "opponent"),
   };
   const timeline = timelines[turn?.move.player ?? policyPlayer];
   const policyTurn = timeline.turns.find(({ index }) => index === selected);

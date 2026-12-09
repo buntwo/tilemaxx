@@ -1,4 +1,6 @@
+import type { Move } from "./model";
 import { alphabetFor, KNOWN_TILE_LETTERS } from "./alphabet";
+import { learnedLeave, type LeaveContext } from "./leave-table";
 /** Base contribution before duplicate and vowel balance penalties. */
 export function leaveTileValue(letter: string) {
   if (letter === "?") return 12;
@@ -10,7 +12,10 @@ export function leaveTileValue(letter: string) {
 }
 
 /** Approximate point value of a leave, for ranking moves before simulation. */
-export function leaveValue(leave: string, rules?: string): number {
+export function leaveValue(leave: string, context?: string | LeaveContext): number {
+  const rules = typeof context === "string" ? context : context?.rules;
+  const learned = typeof context === "object" ? learnedLeave(context)?.(leave) : undefined;
+  if (learned !== undefined) return learned;
   const alphabet = rules ? alphabetFor(rules) : undefined;
   let value = 0;
   let vowels = 0;
@@ -29,6 +34,10 @@ export function leaveValue(leave: string, rules?: string): number {
     value += leaveTileValue(letter);
   }
   return value - 1.4 * Math.max(0, Math.abs(vowels - consonants) - 1);
+}
+
+export function moveLeaveValue(move: Pick<Move, "leave" | "leaveEquity">) {
+  return move.leaveEquity ?? leaveValue(move.leave);
 }
 
 /** Static rack management for human styles. A blank can cover either side of

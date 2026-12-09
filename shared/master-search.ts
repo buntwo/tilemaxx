@@ -66,7 +66,7 @@ export function planMaster(
       return move.score + (move.leave ? 4 * move.tiles.length : outBonus);
     let value = leaves.get(move.leave);
     if (value === undefined) {
-      value = 1.4 * leaveValue(move.leave);
+      value = 1.4 * leaveValue(move.leave, template);
       leaves.set(move.leave, value);
     }
     return move.score + value;

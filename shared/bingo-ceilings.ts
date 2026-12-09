@@ -240,7 +240,7 @@ export function prepareCeilingReplies(
     let bestValue = -Infinity;
     let laneBingo = false;
     for (const play of plays) {
-      const value = play.score + (bagAfter > 0 ? leaveValue(play.leave) : 0);
+      const value = play.score + (bagAfter > 0 ? leaveValue(play.leave, position.template) : 0);
       if (value > bestValue) {
         bestValue = value;
         best = play;

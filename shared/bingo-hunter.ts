@@ -206,7 +206,7 @@ export function hunterScreen(
     const chance = odds?.byLeave[move.leave];
     return (
       (isBingo(template, move.tiles.length) ? move.score : 0) +
-      (chance === undefined ? 2 * leaveValue(move.leave) : 75 * chance)
+      (chance === undefined ? 2 * leaveValue(move.leave, template) : 75 * chance)
     );
   };
   const byLeave = [...groups.values()].sort(

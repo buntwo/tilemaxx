@@ -138,6 +138,12 @@ export type CandidateResult =
     }
   | { kind: "error"; message: string };
 
+export function candidateTemplate(job: CandidateJob) {
+  if ("position" in job) return job.position.template;
+  if ("input" in job) return job.input.template;
+  return job.template;
+}
+
 export type CandidateRequest = {
   job: CandidateJob;
   dictionary?: Parameters<typeof Lexicon.fromIndex>[0];

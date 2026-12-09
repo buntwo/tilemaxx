@@ -1,3 +1,4 @@
+import { loadLeaveTable } from "./load-leave-table";
 import { alphabetFor } from "../shared/alphabet";
 import { unseenTiles } from "../shared/tile-pool";
 import { SIMULATED_STYLE_LABELS, isSimulatedStyle, isSoloSimulatedStyle, supportsSimulatedStyle, type SimulatedStyle } from "../shared/simulated-styles";
@@ -494,12 +495,12 @@ self.onmessage = async (event: MessageEvent<SolverRequest>) => {
     activeEndgame = { id, abort };
   }
   try {
-    const { index, elapsed: dictionaryElapsed } = await prepareDictionary(
+    const [{ index, elapsed: dictionaryElapsed }] = await Promise.all([prepareDictionary(
       dictionaryId, template.rules, false,
       request.kind === "solve" ? (status) => {
         if (!abort?.signal.aborted) post({ id, kind: "solve-status", status });
       } : undefined,
-    );
+    ), loadLeaveTable(template)]);
     if (!index || abort?.signal.aborted) return;
     const { lexicon, bingo } = index;
     if (request.kind === "replay-style") {

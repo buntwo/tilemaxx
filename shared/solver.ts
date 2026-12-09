@@ -15,6 +15,7 @@ import {
   wordBonuses,
 } from "./model";
 import { splitRack } from "./rack-entry";
+import { learnedLeave } from "./leave-table";
 import { leaveTileValue, leaveValue } from "./rack-leave";
 import { searchBingoDrawLanes } from "./bingo-draw-lanes";
 
@@ -275,6 +276,7 @@ function prepareLayout(template: BoardTemplate) {
   const alphabet = alphabetFor(rules);
   return {
     alphabet,
+    template,
     size,
     rackSize,
     rules,
@@ -394,6 +396,7 @@ function prepareBoardSolver(
     letterPoints,
     indexPrefixes,
     alphabet,
+    template,
   } = layout;
   const { count: letterCount, code, all: allLetters, placementLetters } = alphabet;
   if (lexicon.alphabet.letters !== alphabet.letters)
@@ -403,6 +406,7 @@ function prepareBoardSolver(
   const { letters, codes, points, anchors, directions } =
     geometry ?? buildGeometry(board, layout, crossMask);
   const { first, mask: children, terminal, maxTail } = lexicon;
+  const table = learnedLeave(template);
   const boundStride = rackSize + 1;
   const scoreBounds: ReturnType<typeof prepareScoreBounds>[] = [];
   let bonusBounds: Uint16Array | undefined;
@@ -530,7 +534,7 @@ function prepareBoardSolver(
     // The product of the radices is at most 2 to the power of the rack size.
     const weights = replyOnly && options.rankLeave ? new Uint16Array(letterCount) : undefined;
     const leaveCeilings =
-      weights && pruneScore ? new Uint8Array(letterCount) : undefined;
+      weights && pruneScore && !table ? new Uint8Array(letterCount) : undefined;
     let radix = 1;
     let leaveKey = 0;
     let leaveCeiling = 0;
@@ -546,11 +550,18 @@ function prepareBoardSolver(
         }
       }
       leaveKey += blankCount * radix;
-      leaveCeiling += blankCount * leaveTileValue("?");
+      if (!table) leaveCeiling += blankCount * leaveTileValue("?");
     }
-    const blankLeave = leaveTileValue("?");
-    const leaveCache =
-      weights && new Float64Array(radix * (blankCount + 1)).fill(NaN);
+    const blankLeave = table ? 0 : leaveTileValue("?");
+    const leaveCache = table && mode === "moves" ? new Map<string, number>() : undefined;
+    function evaluateLeave(leave: string) {
+      let value = leaveCache?.get(leave);
+      if (value === undefined) {
+        value = leaveValue(leave, template);
+        leaveCache?.set(leave, value);
+      }
+      return value;
+    }
     function remainingLeave(available: number, blanks: number) {
       let leave = "";
       for (let bits = available; bits; bits &= bits - 1) {
@@ -559,6 +570,33 @@ function prepareBoardSolver(
       }
       return leave + "?".repeat(blanks);
     }
+    const replyLeaveCache = weights && new Float64Array(radix * (blankCount + 1)).fill(NaN);
+    // A learned leave can have positive interactions, so per-tile sums no
+    // longer bound its value. Bound each remaining rack by its best subrack.
+    const learnedCeilings = table && weights && pruneScore && replyLeaveCache
+      ? new Float64Array(replyLeaveCache.length) : undefined;
+    if (learnedCeilings && weights && replyLeaveCache) {
+      const rackLetters: { letter: string; step: number; copies: number }[] = [];
+      for (let bits = rackMask; bits; bits &= bits - 1) {
+        const code = 31 - Math.clz32(bits & -bits);
+        rackLetters.push({ letter: placementLetters[code], step: weights[code], copies: counts[code] });
+      }
+      rackLetters.push({ letter: "?", step: radix, copies: blankCount });
+      function fill(index: number, key: number, leave: string) {
+        if (index === rackLetters.length) {
+          learnedCeilings![key] = replyLeaveCache![key] = evaluateLeave(leave);
+          return;
+        }
+        const { letter, step, copies } = rackLetters[index];
+        for (let n = 0; n <= copies; n++) fill(index + 1, key + n * step, leave + letter.repeat(n));
+      }
+      fill(0, 0, "");
+      for (const { step, copies } of rackLetters)
+        for (let key = step; key < learnedCeilings.length; key++)
+          if (Math.floor(key / step) % (copies + 1))
+            learnedCeilings[key] = Math.max(learnedCeilings[key], learnedCeilings[key - step]);
+    }
+
 
     // Required tiles describe physical rack copies. Compare what remains so
     // a board letter or a blank assigned to the same letter cannot satisfy it.
@@ -735,11 +773,11 @@ function prepareBoardSolver(
         let leave: string | undefined;
         let replyValue = score;
         if (replyOnly) {
-          if (leaveCache) {
-            let cached = leaveCache[leaveKey];
+          if (replyLeaveCache) {
+            let cached = replyLeaveCache[leaveKey];
             if (Number.isNaN(cached)) {
               leave = remainingLeave(available, blanks);
-              cached = leaveCache[leaveKey] = leaveValue(leave, rules);
+              cached = replyLeaveCache[leaveKey] = evaluateLeave(leave);
             }
             replyValue += cached;
           }
@@ -761,6 +799,7 @@ function prepareBoardSolver(
         }
         let word = "";
         for (let k = 0; k < length; k++) word += placementLetters[wordCodes[k]];
+        leave ??= remainingLeave(available, blanks);
         const move: Move = {
           id: keys.sort().join(","),
           word,
@@ -769,7 +808,8 @@ function prepareBoardSolver(
           direction,
           score,
           tiles,
-          leave: leave ?? remainingLeave(available, blanks),
+          leave,
+          ...(table && { leaveEquity: evaluateLeave(leave) }),
           blanks: blankCount - blanks,
           crosses,
         };
@@ -824,7 +864,7 @@ function prepareBoardSolver(
         if (
           upperBound &&
           upperBound(cell, position, node, used, sum, multiplier, crossTotal) +
-            leaveCeiling <=
+            (learnedCeilings?.[leaveKey] ?? leaveCeiling) <=
             scoreToBeat
         )
           return false;
@@ -1133,6 +1173,7 @@ function prepareBoardSolver(
   }
 
   return {
+    evaluateLeave: (leave: string) => leaveValue(leave, template),
     solve: (rack: string, limits: Limits = {}, options: Options = {}) =>
       run(rack, limits, options, "moves").moves,
     bestReply: (rack: string, rankLeave: boolean, limits: Limits = {}) =>
@@ -1237,6 +1278,7 @@ function solveAvailableTiles(
   if (held) {
     for (const move of moves) {
       move.leave = (move.leave + held).split("").sort().join("");
+      if (move.leaveEquity !== undefined) move.leaveEquity = solver.evaluateLeave(move.leave);
     }
   }
   return moves;

@@ -1,3 +1,4 @@
+import { loadLeaveTable } from "./load-leave-table";
 import { dictionaryText } from "./word-list-cache";
 import { Lexicon, parseWords } from "../shared/lexicon";
 import {
@@ -61,7 +62,10 @@ async function run() {
       else detail = undefined;
       const { id, kind, reference } = request;
       try {
-        const lexicon = await getDictionary(request.dictionaryId, request.template.rules);
+        const [lexicon] = await Promise.all([
+          getDictionary(request.dictionaryId, request.template.rules),
+          loadLeaveTable(request.template),
+        ]);
         if (kind === "reply-summary") {
           if (request.bagSize) {
             await runHistograms(lexicon, request);
@@ -187,7 +191,10 @@ async function runDetail(
 ) {
   const { id, kind, candidate, reference } = request;
   try {
-    const lexicon = await getDictionary(request.dictionaryId, request.template.rules);
+    const [lexicon] = await Promise.all([
+      getDictionary(request.dictionaryId, request.template.rules),
+      loadLeaveTable(request.template),
+    ]);
     if (kind === "reply-line") {
       const line: EndgameLine = replyEndgameLine(
         lexicon,

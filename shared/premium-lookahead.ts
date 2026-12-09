@@ -7,7 +7,7 @@ import { randomGenerator, sampleTiles } from "./move-analysis";
 import { createPremiumSetupScorer } from "./premium-lookahead-lanes";
 import { profileWordHash } from "./player-profiles";
 import { rackComposition } from "./rack-entry";
-import { leaveValue } from "./rack-leave";
+import { moveLeaveValue } from "./rack-leave";
 import { createSolverFactory, SearchLimitError } from "./solver";
 
 export type PremiumLookaheadPosition = HunterPosition & { solo?: boolean };
@@ -63,7 +63,7 @@ type Outcome = { own: number[]; opponent: number; peak: number; highest: number 
 
 const byScore = (a: Move, b: Move) => b.score - a.score || a.id.localeCompare(b.id);
 const byLeave = (a: Move, b: Move) =>
-  b.score + leaveValue(b.leave) - (a.score + leaveValue(a.leave)) || byScore(a, b);
+  b.score + moveLeaveValue(b) - (a.score + moveLeaveValue(a)) || byScore(a, b);
 
 function* shortlist(position: PremiumLookaheadPosition, moves: readonly Move[], settings: PremiumLookaheadSettings) {
   const scores = [...moves].sort(byScore).slice(0, settings.scores);
@@ -83,7 +83,7 @@ function* shortlist(position: PremiumLookaheadPosition, moves: readonly Move[], 
       if (candidates.has(move)) continue;
       const value = setup(move);
       if (value <= 0) continue;
-      const prior = move.score + leaveValue(move.leave) + 2 * value;
+      const prior = move.score + moveLeaveValue(move) + 2 * value;
       if (ranked.length === settings.setups && prior < ranked.at(-1)!.value) continue;
       ranked.push({ move, value: prior });
       ranked.sort((a, b) => b.value - a.value || byScore(a.move, b.move));

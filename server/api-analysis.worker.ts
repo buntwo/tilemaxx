@@ -1,6 +1,7 @@
 import { normalizeWord } from "../shared/alphabet";
 import { limitedCandidateWorker } from "./api-worker-adapter";
 import { parentPort, workerData } from "node:worker_threads";
+import { loadLeaveTable } from "./load-leave-table";
 import { Lexicon } from "../shared/lexicon";
 import {
   inferWordfeudPremiums,
@@ -48,6 +49,7 @@ async function compute(input: ComputationWorkerInput) {
   globalThis.Worker = limitedCandidateWorker(workerLimit) as unknown as typeof Worker;
   let words: string[] | undefined;
   const { rules } = input.position.template;
+  loadLeaveTable(input.root, input.position.template);
   const graph = input.indexes?.dictionary ??
     (builtIndexes.dictionary = buildDictionaryIndex(words = loadDictionaryWords(input.dictionary, rules), rules));
   const lexicon = Lexicon.fromIndex(graph);
