@@ -1690,7 +1690,7 @@ label + label {
 }
 .score-history-move {
   display: grid;
-  grid-template-columns: minmax(1em, max-content) minmax(0, 1fr) minmax(3ch, max-content);
+  grid-template-columns: max-content minmax(0, 1fr) minmax(var(--score-history-points-width, 3ch), max-content);
   grid-template-rows: minmax(22px, auto) minmax(18px, auto);
   align-items: baseline;
   column-gap: 2px;
@@ -1747,6 +1747,10 @@ label + label {
   color: var(--muted);
   font-size: 11px;
 }
+.score-history-section :is(.score-move-index, .score-edit-move) {
+  min-inline-size: 2ch;
+  text-align: end;
+}
 .score-history-section p { margin: 8px 0 0; }
 .score-history-section :is(.score-history-points, .score-move-crosses, .score-edit-move, .score-strength-trigger) {
   padding: 0;
@@ -1758,7 +1762,6 @@ label + label {
 }
 .score-history-section .score-edit-move {
   color: var(--primary);
-  text-align: start;
   min-height: 22px;
 }
 .score-move-crosses { font: inherit; min-height: 18px; }
@@ -1786,15 +1789,13 @@ label + label {
 @container score-history (max-width: 370px) {
   .score-history-section :is(th, td) { padding-inline: 3px; }
   .score-history-move {
-    grid-template-columns: minmax(1em, max-content) minmax(0, 1fr) minmax(2.8ch, max-content);
+    --score-history-points-width: 2.8ch;
     column-gap: 1px;
   }
 }
 @container score-history (max-width: 290px) {
   .score-history-section :is(th, td) { padding-inline: 2px; }
-  .score-history-move {
-    grid-template-columns: minmax(1.2ch, max-content) minmax(0, 1fr) minmax(2.65ch, max-content);
-  }
+  .score-history-move { --score-history-points-width: 2.65ch; }
   .score-move-play .score-history-word { font-size: 11.5px; }
 }
 .phone-layout .score-history-section :is(.score-history-points, .score-edit-move) { min-height: 26px; }
