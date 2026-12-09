@@ -5249,6 +5249,18 @@ label + label {
 .square[data-entry-preview="solid"] {
   --entry-preview: #8ec098;
 }
+:is(.board-grid, .board-tiles):has(> .entry-direction-outline) {
+  position: relative;
+}
+.entry-direction-outline {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: 2px solid #fff;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px #212925, inset 0 0 0 1px #212925;
+  pointer-events: none;
+}
 .square:is([data-entry-preview="invalid"], [data-entry-preview="ghost-invalid"]) {
   --entry-preview: light-dark(#c65e53, #df786c);
   --preview-edge: #8e342c;

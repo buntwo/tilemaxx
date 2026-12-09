@@ -20,7 +20,7 @@ type Draft = {
   choice?: Direction;
   previousPreview?: {
     direction?: Direction;
-    emphasizedDirection?: Direction;
+    emphasizedDirections: readonly Direction[];
     tiles: ReadonlyMap<number, AutoEntryTile>;
   };
 };
@@ -30,6 +30,7 @@ export type AutoEntryTile = Placement & {
   invalidWords: string[];
   missingRackTile?: string;
 };
+export type EntryOutline = { direction: Direction; first: number; last: number };
 
 const directions: Direction[] = ["across", "down"];
 
@@ -42,6 +43,7 @@ export function useAutoEntry(
 ) {
   const [draft, setDraft] = useState<Draft>();
   const [attempted, setAttempted] = useState(false);
+  const [directionRequested, setDirectionRequested] = useState<Draft>();
   const worker = useRef<{ source: string; rules: string; instance: Worker }>(
     null,
   );
@@ -219,19 +221,18 @@ export function useAutoEntry(
     ? chosen ?? evaluated.find((path) => path.direction === previousPreview?.direction)
     : selected;
   // An unfinished path can own a shared square's warnings without being emphasized.
-  const emphasizedDirection = chosen?.direction ??
-    (checking ? previousPreview?.emphasizedDirection : inferred?.direction);
-  const sharedEdits = !checking && !unavailable && !chosen && equivalent
-    ? ready[0].edits.map(({ index }) => index)
-    : [];
+  const emphasizedDirections = chosen ? [chosen.direction]
+    : checking ? previousPreview?.emphasizedDirections ?? []
+    : unavailable ? [] : ready.map(({ direction }) => direction);
   const selectedCells = new Set(previewPath?.edits.map(({ index }) => index));
   const marks = new Map<number, AutoEntryTile>();
   for (const path of evaluated) {
     for (const { index, letter } of path.edits) {
       const previous = marks.get(index);
       const selectedCell = selectedCells.has(index);
-      const emphasized = (selectedCell && previewPath?.direction === emphasizedDirection) ||
-        sharedEdits.includes(index);
+      const emphasized = emphasizedDirections.includes(
+        selectedCell && previewPath ? previewPath.direction : path.direction,
+      );
       const errors: string[] = [];
       // A shared square reflects the selected path when the directions disagree.
       if (path === previewPath || !selectedCell) {
@@ -265,7 +266,29 @@ export function useAutoEntry(
       });
     }
   }
-  const preview = { direction: previewPath?.direction, emphasizedDirection, tiles: marks };
+  const preview = { direction: previewPath?.direction, emphasizedDirections, tiles: marks };
+  const needsDirection = !!active && directionRequested === active && !chosen &&
+    !checking && !unavailable && ready.length > 1 && !equivalent;
+  const directionOutlines: EntryOutline[] = [];
+  let anchorChoice: Direction | undefined;
+  if (needsDirection) {
+    for (const { direction, edits } of ready) {
+      const step = direction === "across" ? 1 : template.size;
+      const indices = edits.map(({ index }) => index)
+        .filter(index => index !== active.anchor && marks.get(index)?.directions.length === 1)
+        .sort((a, b) => a - b);
+      // When a path only adds the shared tile, the other path has its own targets.
+      if (!indices.length) {
+        anchorChoice = direction;
+        indices.push(active.anchor);
+      }
+      for (const index of indices) {
+        const run = directionOutlines.at(-1);
+        if (run?.direction === direction && run.last + step === index) run.last = index;
+        else directionOutlines.push({ direction, first: index, last: index });
+      }
+    }
+  }
   const blocked = chosen?.blocked ? [chosen] : failed ? evaluated : [];
   const crossings = blocked.flatMap((path) =>
     path.invalidCrossings.map(({ word }) => word),
@@ -367,6 +390,7 @@ export function useAutoEntry(
   function clear() {
     setDraft(undefined);
     setAttempted(false);
+    setDirectionRequested(undefined);
   }
 
   function commit() {
@@ -387,6 +411,9 @@ export function useAutoEntry(
     target: checking && !chosen ? undefined : target,
     selected,
     single,
+    needsDirection,
+    directionOutlines,
+    anchorChoice,
     checking,
     unavailable,
     error: issue ?? selectionError,
@@ -397,6 +424,7 @@ export function useAutoEntry(
     type,
     erase,
     clear,
+    requestDirectionChoice: () => setDirectionRequested(active),
     commit,
   };
 }

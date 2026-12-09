@@ -24,7 +24,7 @@ import { canHoverWithMouse } from "../move-preview";
 import { BoardZoomPreview } from "./LayoutThumbnail";
 import TileFace from "./TileFace";
 import type { BoardZoom } from "./useBoardZoom";
-import type { AutoEntryTile, EntryChevron } from "../useAutoEntry";
+import type { AutoEntryTile, EntryChevron, EntryOutline } from "../useAutoEntry";
 
 const TILE_HOLD_MS = 450;
 const premiumNames: Record<Exclude<Premium, "">, string> = {
@@ -74,6 +74,8 @@ export default function Board({
   compact = false,
   entryChevrons,
   entryTiles,
+  entryOutlines,
+  entryAnchorChoice,
   showAutoEntryStar = false,
   blankPreviews,
   keepInputFocus = false,
@@ -109,6 +111,8 @@ export default function Board({
   compact?: boolean;
   entryChevrons?: ReadonlyMap<number, EntryChevron>;
   entryTiles?: ReadonlyMap<number, AutoEntryTile>;
+  entryOutlines?: readonly EntryOutline[];
+  entryAnchorChoice?: Move["direction"];
   showAutoEntryStar?: boolean;
   blankPreviews?: ReadonlyMap<number, readonly Move["direction"][]>;
   keepInputFocus?: boolean;
@@ -182,6 +186,22 @@ export default function Board({
   const rows = Array.from({ length: n }, (_, row) => (
     <span className="axis board-row-label" key={row}><span>{row + 1}</span></span>
   ));
+  // The non-zoom grid has a coordinate header row and column.
+  const tileGridStart = zoomLayout ? 1 : 2;
+  const outlines = entryOutlines?.map(({ direction, first, last }) => (
+    <span
+      key={`${direction}-${first}`}
+      className="entry-direction-outline"
+      aria-hidden="true"
+      data-direction={direction}
+      style={{
+        gridRowStart: Math.floor(first / n) + tileGridStart,
+        gridRowEnd: Math.floor(last / n) + tileGridStart + 1,
+        gridColumnStart: first % n + tileGridStart,
+        gridColumnEnd: last % n + tileGridStart + 1,
+      }}
+    />
+  ));
 
   function renderSquare(i: number) {
     const entryTile = entryTiles?.get(i);
@@ -210,6 +230,7 @@ export default function Board({
         data-cell={i}
         data-entry-indicator={entryDirection}
         data-entry-preview={entryTile?.tone}
+        aria-description={i === selected && entryAnchorChoice ? `Choose ${entryAnchorChoice}` : undefined}
         data-draft-tile={draft || undefined}
         data-missing-rack={!!missing || undefined}
         data-defined-word={definedWordCells?.has(i) || undefined}
@@ -437,6 +458,7 @@ export default function Board({
               <div className="board-tiles">
                 {Array.from({ length: n * n }, (_, index) => renderSquare(index))}
                 {gridOverlay}
+                {outlines}
               </div>
               {activeZoom?.showPreview && (
                 <BoardZoomPreview template={template} board={board} preview={previewTiles} />
@@ -455,6 +477,7 @@ export default function Board({
           </>
         )}
         {!zoomLayout && gridOverlay}
+        {!zoomLayout && outlines}
         {overlay}
       </div>
       {coordinateSelection && (

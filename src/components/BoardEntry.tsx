@@ -239,6 +239,7 @@ export default function BoardEntry({
   }
 
   function submitEntry(direct = false) {
+    if (typingAuto && !autoEntry.target) autoEntry.requestDirectionChoice();
     if (ownPlay) {
       if (typingAuto && !autoEntry.target) takeAutoEntry("submit");
       else if (placement) {
@@ -664,6 +665,9 @@ export function BoardInput({
     if (ownPlay?.status) return <>{start} · {mode} · {ownPlay.status}</>;
     if (autoEntry?.single && !label) return `${start} · Single tile`;
     if (label) return `${start} · ${mode}`;
+    if (autoEntry?.needsDirection) return phoneLayout
+      ? "Choose a direction · Tap an outlined tile"
+      : "Choose a direction · Tap a tile or press → / ↓";
     return `${start} · ${phoneLayout ? "Tap a preview tile" : "Tap a tile or press → / ↓"}`;
   }
 
@@ -765,6 +769,8 @@ export function BoardInput({
     const candidate = !locating && autoEntry?.marks.get(i);
     if (autoDraft && candidate && i !== autoDraft.anchor && candidate.directions.length === 1) {
       autoEntry?.choose(candidate.directions[0]);
+    } else if (autoDraft?.anchor === i && candidate && autoEntry?.anchorChoice) {
+      autoEntry.choose(autoEntry.anchorChoice);
     } else if (autoEntry) {
       if (locating || i !== autoDraft?.anchor) {
         autoEntry.begin(i, !locating && selectionBeforeTap !== null ? autoDraft?.mode : undefined);
@@ -1007,6 +1013,8 @@ export function BoardInput({
         }}
         entryChevrons={entryChevrons}
         entryTiles={showingAutoEntry ? entryTiles : undefined}
+        entryOutlines={showingAutoEntry ? autoEntry?.directionOutlines : undefined}
+        entryAnchorChoice={showingAutoEntry ? autoEntry?.anchorChoice : undefined}
         showAutoEntryStar={autoDraft?.mode === "auto" && !autoDraft.letters.length}
         blankPreviews={autoBlankPreviews ?? (pendingBlank && boardSelection !== null
           ? new Map([[boardSelection, [direction]]])

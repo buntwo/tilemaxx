@@ -2877,7 +2877,7 @@ function opponentEntryWorker(
   });
 }
 
-test("a phone tap chooses a path in Auto and keeps the opening in preview until Enter", async () => {
+test("an ambiguous Auto opening highlights both paths and outlines the choices after Enter", async () => {
   remote.games[0] = { ...game(), firstPlayer: "opponent", revision: 1 };
   opponentEntryWorker();
   const user = await start(390);
@@ -2903,11 +2903,19 @@ test("a phone tap chooses a path in Auto and keeps the opening in preview until 
     expect(strokes("right")).toEqual(direction === "down" ? [] : ["5.2", "2.7"]);
     expect(strokes("down")).toEqual(direction === "across" ? [] : ["5.2", "2.7"]);
   }
-  await user.keyboard("CAT{Enter}");
-  await waitFor(() => expect(square(113).dataset.entryPreview).toBe("ghost"));
-  expect(square(127).dataset.entryPreview).toBe("ghost");
+  const outlines = () => [...document.querySelectorAll<HTMLElement>(".entry-direction-outline")];
+  await user.keyboard("CAT");
+  await waitFor(() => expect(square(113).dataset.entryPreview).toBe("solid"));
+  expect(square(127).dataset.entryPreview).toBe("solid");
+  expect(outlines()).toHaveLength(0);
+  await user.keyboard("{Enter}");
+  expect(screen.getByText("Choose a direction · Tap an outlined tile")).toBeTruthy();
+  expect(outlines().map(outline => outline.dataset.direction)).toEqual(["across", "down"]);
+  expect(square(113).dataset.entryPreview).toBe("solid");
+  expect(square(127).dataset.entryPreview).toBe("solid");
   expect(current().board.every(tile => !tile)).toBe(true);
   tap(127);
+  expect(outlines()).toHaveLength(0);
   expect(document.activeElement).toBe(entry());
   expect(square(113).dataset.entryPreview).toBe("ghost");
   expect(square(127).dataset.entryPreview).toBe("solid");
@@ -2922,6 +2930,60 @@ test("a phone tap chooses a path in Auto and keeps the opening in preview until 
   expect(current().trackedMoves?.at(-1)).toMatchObject({ player: "opponent", word: "CAT", score: 10 });
   await user.click(cell("Undo"));
   expect(current().board.every(tile => !tile)).toBe(true);
+});
+
+test("Auto only outlines a pending direction choice for the draft submitted with Enter", async () => {
+  remote.games[0] = { ...game(), rack: "CAT", firstPlayer: "opponent", revision: 1 };
+  const replies: (() => void)[] = [];
+  opponentEntryWorker(reply => replies.push(reply));
+  const user = await start();
+  await waitFor(() => expect(current().firstPlayer).toBe("opponent"));
+  const outline = () => document.querySelector(".entry-direction-outline");
+  await user.click(cell("H8: DW, start"));
+  await user.keyboard("CAT");
+  await act(async () => replies.at(-1)!());
+  expect(cell("I8: A, across preview").dataset.entryPreview).toBe("solid");
+  expect(cell("H9: A, down preview").dataset.entryPreview).toBe("solid");
+  await user.click(cell("Find moves"));
+  expect(outline()).toBeNull();
+  await user.keyboard("ER{Enter}");
+  expect(outline()).toBeNull();
+  expect(cell("I8: A, across preview").dataset.entryPreview).toBe("solid");
+  expect(cell("H9: A, down preview").dataset.entryPreview).toBe("solid");
+  await act(async () => replies.at(-1)!());
+  expect(outline()).toBeTruthy();
+  expect(current().board.every(tile => !tile)).toBe(true);
+  await user.keyboard("{Backspace}{Backspace}");
+  await act(async () => replies.at(-1)!());
+  expect(outline()).toBeNull();
+  expect(cell("I8: A, across preview").dataset.entryPreview).toBe("solid");
+  expect(cell("H9: A, down preview").dataset.entryPreview).toBe("solid");
+  await user.keyboard("{Enter}{ArrowRight}");
+  expect(outline()).toBeNull();
+  expect(cell("H9: A, down preview").dataset.entryPreview).toBe("ghost");
+  await user.keyboard("{Enter}");
+  expect(current().board.slice(112, 115)).toEqual([..."CAT"]);
+});
+
+test("Auto makes the shared tile tappable for a direction with no other candidate tiles", async () => {
+  localStorage.setItem("tilemaxx:workspace-preferences", JSON.stringify({ skipPlayedTiles: false }));
+  const initial = { ...game(), revision: 1 };
+  initial.board.splice(113, 2, ..."AT");
+  remote.games[0] = recordBoardlessTurn(initial, "you", { kind: "pass" });
+  opponentEntryWorker();
+  const user = await start(390);
+  await screen.findByRole("button", { name: /^I8: A/ });
+  await user.click(cell("H8: DW, start"));
+  await user.keyboard("CAT{Enter}");
+  const anchor = cell("H8: C, start, across or down preview");
+  await waitFor(() => expect(anchor.getAttribute("aria-description")).toBe("Choose across"));
+  expect(cell("H9: A, down preview").dataset.entryPreview).toBe("solid");
+  await user.click(anchor);
+  expect(anchor.hasAttribute("aria-description")).toBe(false);
+  expect(cell("H9: A, down preview").dataset.entryPreview).toBe("ghost");
+  await user.keyboard("{Enter}");
+  expect(current().board.slice(112, 115)).toEqual([..."CAT"]);
+  expect(current().board[127]).toBe("");
 });
 
 test("Shift+Enter cycles all opponent entry modes on the selected square", async () => {
@@ -3196,8 +3258,8 @@ test("Escape clears the Auto preview before deselecting the starting square", as
   fireEvent.keyDown(entry(), { key: "Escape", repeat: true });
   expect(selectedCell()).toBe("112");
   await user.keyboard("CAT");
-  expect(cell("I8: A, across preview").dataset.entryPreview).toBe("ghost");
-  expect(cell("H9: A, down preview").dataset.entryPreview).toBe("ghost");
+  await waitFor(() => expect(cell("I8: A, across preview").dataset.entryPreview).toBe("solid"));
+  expect(cell("H9: A, down preview").dataset.entryPreview).toBe("solid");
   await user.keyboard("{Escape}{Escape}");
   expect(selectedCell()).toBeUndefined();
   expect(document.querySelector("[data-entry-preview]")).toBeNull();
@@ -3238,7 +3300,7 @@ test("Auto checks a new word before Enter and leaves a viable prefix pending whi
   expect(square(113).dataset.entryPreview).toBe("ghost-invalid");
   expect(square(127).dataset.entryPreview).toBe("ghost-invalid");
   await user.keyboard("T");
-  await waitFor(() => expect(square(113).dataset.entryPreview).toBe("ghost"));
+  await waitFor(() => expect(square(113).dataset.entryPreview).toBe("solid"));
   await user.keyboard("X");
   await waitFor(() => expect(square(115).dataset.entryPreview).toBe("ghost-invalid"));
   expect(square(157).dataset.entryPreview).toBe("ghost-invalid");
@@ -4052,8 +4114,8 @@ test.each([false, true])("Auto records your play with a rack blank (solo=%s)", a
   await user.keyboard("CAT");
   const across = cell("I8: A, across preview");
   const down = cell("H9: A, down preview");
-  expect(across.dataset.entryPreview).toBe("ghost");
-  expect(down.dataset.entryPreview).toBe("ghost");
+  await waitFor(() => expect(across.dataset.entryPreview).toBe("solid"));
+  expect(down.dataset.entryPreview).toBe("solid");
   expect(current().board.every(tile => !tile)).toBe(true);
 
   if (solo) {
