@@ -378,7 +378,7 @@ export async function analyzePosition(
         styleSummary = { checked: ranked.length, incomplete: !done, limited };
       } else {
         const odds =
-          style === "bingo-hunter" || style === "tactician"
+          style === "bingo-hunter"
             ? rackBingoIndex().calculate(
                 lexicon,
                 position,

@@ -1,6 +1,5 @@
 import { sampleBingoDeals } from "../shared/bingo-replies";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   chooseHunterCandidates,
@@ -10,7 +9,6 @@ import {
   hunterScreen,
   hunterUtility,
 } from "../shared/bingo-hunter";
-import { installLeaveTable } from "../shared/leave-table";
 import { Lexicon } from "../shared/lexicon";
 import { emptyBoard, isBingo, type Move } from "../shared/model";
 import { randomGenerator } from "../shared/move-analysis";
@@ -264,23 +262,6 @@ function setup(index: number, score: number, leave = "AGIINN"): Move {
     crosses: [],
   };
 }
-
-test("the shared bingo screen uses learned leave with bingo odds while the bag is open", () => {
-  const template = { ...PRESETS[0], englishVariant: "en-US" as const };
-  const position = { template, board: emptyBoard(template.size) };
-  const keepQ = setup(1, 10, "Q");
-  const keepBlank = setup(2, 9, "?");
-  const moves = [keepQ, keepBlank];
-  const odds = { byLeave: { Q: 0.3, "?": 0.25 }, exact: true, bagSize: 40 };
-  installLeaveTable("NWL23", readFileSync("public/leave-values/NWL23.klv2"));
-
-  assert.deepEqual(hunterScreen(moves, position, odds).base, moves);
-  assert.deepEqual(hunterScreen(moves, position, odds, odds.bagSize).base, [keepBlank, keepQ]);
-  assert.deepEqual(hunterScreen(moves, position, { ...odds, bagSize: 2 }, 2).base, moves);
-  assert.deepEqual(hunterScreen(moves, position, {
-    ...odds, byLeave: { Q: 0.7, "?": 0.25 },
-  }, odds.bagSize).base, moves);
-});
 
 test("a lower-scoring setup survives by leaving a two-triple bingo lane", () => {
   const template = PRESETS[0];

@@ -350,7 +350,7 @@ async function analyzeReplayStyle(
   if (isSimulatedStyle(style)) {
     if (!supportsSimulatedStyle(style, !!request.solo))
       throw new Error("This playing style is unavailable for this game.");
-    if (style === "bingo-hunter" || style === "tactician")
+    if (style === "bingo-hunter")
       Object.assign(position, { odds: bingo.calculate(lexicon, request, template, moves, bagSize) });
     const { ranked, summary } = await prepareHunter(position, style, request).run(
       new AbortController().signal, () => {}, BINGO_HUNTER_SLICE_MS,

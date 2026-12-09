@@ -115,7 +115,6 @@ export function createBingoHunterSession(
           moves,
           position,
           odds?.bagSize === bagSize ? odds : undefined,
-          bagSize,
         )
       : { screen: moves, base: moves, laneOrder: [], limited: false };
   const boardScores: Scores = new Map(),

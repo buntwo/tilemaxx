@@ -14,7 +14,6 @@ import {
   type Position,
 } from "./model";
 import { createBingoReplySearch, type BingoDeal } from "./bingo-replies";
-import { learnedLeave } from "./leave-table";
 import { leaveValue } from "./rack-leave";
 import { createSolverFactory, SearchLimitError } from "./solver";
 import { createBingoLaneScorer } from "./tactician-lanes";
@@ -31,7 +30,6 @@ export const HUNTER_SCORE_LEADERS = 6;
 export const TACTICIAN_FINALISTS = 5;
 export const ORDINARY_FOLLOW_UP_WEIGHT = 0.75;
 const ORDINARY_PLAY_WEIGHT = 0.75;
-const SCREEN_LEAVE_WEIGHT = 0.25;
 
 export type HunterPosition = Position &
   EndgameSettings & { template: BoardTemplate; bagSize: number };
@@ -179,11 +177,8 @@ export function hunterScreen(
   moves: readonly Move[],
   position: Pick<HunterPosition, "board" | "template">,
   odds?: RackOdds,
-  bagSize = 0,
 ) {
   const { template } = position;
-  const table = bagSize > 2 ? learnedLeave(template) : undefined;
-  const leaveWeight = SCREEN_LEAVE_WEIGHT * Math.min(1, bagSize / template.rackSize);
   const lanes = hunterLanes(position);
   const groups = new Map<
     string,
@@ -207,19 +202,12 @@ export function hunterScreen(
       if (lane > group.lane) Object.assign(group, { laneMove: move, lane });
     }
   }
-  const leavePriors = new Map<string, number>();
-  const prior = ({ leave, score, tiles }: Move) => {
-    let estimate = leavePriors.get(leave);
-    if (estimate === undefined) {
-      const chance = odds?.byLeave[leave];
-      // The bingo odds carry most of the weight. A small leave credit helps
-      // reserve simulation work for racks with other playable continuations.
-      estimate = chance === undefined
-        ? 2 * leaveValue(leave, template)
-        : 75 * chance + leaveWeight * (table?.(leave) ?? 0);
-      leavePriors.set(leave, estimate);
-    }
-    return (isBingo(template, tiles.length) ? score : 0) + estimate;
+  const prior = (move: Move) => {
+    const chance = odds?.byLeave[move.leave];
+    return (
+      (isBingo(template, move.tiles.length) ? move.score : 0) +
+      (chance === undefined ? 2 * leaveValue(move.leave, template) : 75 * chance)
+    );
   };
   const byLeave = [...groups.values()].sort(
     (a, b) => prior(b.first) - prior(a.first),
