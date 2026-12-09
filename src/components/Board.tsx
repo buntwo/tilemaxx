@@ -36,9 +36,9 @@ const premiumNames: Record<Exclude<Premium, "">, string> = {
   QW: "quadruple word",
 };
 
-function EntryChevrons({ direction }: { direction: EntryChevron }) {
+function EntryChevrons({ direction, style }: { direction: EntryChevron; style?: CSSProperties }) {
   return (
-    <span className="entry-chevrons" aria-hidden="true">
+    <span className="entry-chevrons" aria-hidden="true" style={style}>
       {direction !== "down" && (
         <>
           <ChevronRight className="entry-chevron-outline" strokeWidth={5.2} />
@@ -188,20 +188,32 @@ export default function Board({
   ));
   // The non-zoom grid has a coordinate header row and column.
   const tileGridStart = zoomLayout ? 1 : 2;
-  const outlines = entryOutlines?.map(({ direction, first, last }) => (
-    <span
-      key={`${direction}-${first}`}
-      className="entry-direction-outline"
-      aria-hidden="true"
-      data-direction={direction}
-      style={{
-        gridRowStart: Math.floor(first / n) + tileGridStart,
-        gridRowEnd: Math.floor(last / n) + tileGridStart + 1,
-        gridColumnStart: first % n + tileGridStart,
-        gridColumnEnd: last % n + tileGridStart + 1,
-      }}
-    />
-  ));
+  function entryGridArea(first: number, last = first): CSSProperties {
+    return {
+      gridRowStart: Math.floor(first / n) + tileGridStart,
+      gridRowEnd: Math.floor(last / n) + tileGridStart + 1,
+      gridColumnStart: first % n + tileGridStart,
+      gridColumnEnd: last % n + tileGridStart + 1,
+    };
+  }
+  const hasEntryOutlines = !!entryOutlines?.length;
+  const entryOverlays = hasEntryOutlines && (
+    <>
+      {entryOutlines.map(({ direction, first, last }) => (
+        <span
+          key={`${direction}-${first}`}
+          className="entry-direction-outline"
+          aria-hidden="true"
+          data-direction={direction}
+          style={entryGridArea(first, last)}
+        />
+      ))}
+      {/* As grid siblings, the chevrons can stack above the outlines. */}
+      {Array.from(entryChevrons ?? [], ([index, direction]) => (
+        <EntryChevrons key={index} direction={direction} style={entryGridArea(index)} />
+      ))}
+    </>
+  );
 
   function renderSquare(i: number) {
     const entryTile = entryTiles?.get(i);
@@ -380,7 +392,7 @@ export default function Board({
               {word.score}
             </span>
           ))}
-        {entryDirection && (
+        {entryDirection && !hasEntryOutlines && (
           <EntryChevrons direction={entryDirection} />
         )}
       </button>
@@ -458,7 +470,7 @@ export default function Board({
               <div className="board-tiles">
                 {Array.from({ length: n * n }, (_, index) => renderSquare(index))}
                 {gridOverlay}
-                {outlines}
+                {entryOverlays}
               </div>
               {activeZoom?.showPreview && (
                 <BoardZoomPreview template={template} board={board} preview={previewTiles} />
@@ -477,7 +489,7 @@ export default function Board({
           </>
         )}
         {!zoomLayout && gridOverlay}
-        {!zoomLayout && outlines}
+        {!zoomLayout && entryOverlays}
         {overlay}
       </div>
       {coordinateSelection && (

@@ -5261,6 +5261,15 @@ label + label {
   box-shadow: 0 0 0 1px #212925, inset 0 0 0 1px #212925;
   pointer-events: none;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .entry-direction-outline {
+    animation: entry-direction-outline-pulse 2s ease-in-out infinite;
+  }
+}
+@keyframes entry-direction-outline-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
 .square:is([data-entry-preview="invalid"], [data-entry-preview="ghost-invalid"]) {
   --entry-preview: light-dark(#c65e53, #df786c);
   --preview-edge: #8e342c;

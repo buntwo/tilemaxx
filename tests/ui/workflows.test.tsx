@@ -2911,11 +2911,15 @@ test("an ambiguous Auto opening highlights both paths and outlines the choices a
   await user.keyboard("{Enter}");
   expect(screen.getByText("Choose a direction · Tap an outlined tile")).toBeTruthy();
   expect(outlines().map(outline => outline.dataset.direction)).toEqual(["across", "down"]);
+  const overlayLayer = outlines()[0].parentElement!;
+  expect(overlayLayer.querySelectorAll(":scope > .entry-chevrons")).toHaveLength(2);
+  expect(overlayLayer.querySelectorAll(".square > .entry-chevrons")).toHaveLength(0);
   expect(square(113).dataset.entryPreview).toBe("solid");
   expect(square(127).dataset.entryPreview).toBe("solid");
   expect(current().board.every(tile => !tile)).toBe(true);
   tap(127);
   expect(outlines()).toHaveLength(0);
+  expect(square(142).querySelector(".entry-chevrons")).toBeTruthy();
   expect(document.activeElement).toBe(entry());
   expect(square(113).dataset.entryPreview).toBe("ghost");
   expect(square(127).dataset.entryPreview).toBe("solid");
