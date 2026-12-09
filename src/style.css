@@ -1696,7 +1696,7 @@ label + label {
   column-gap: 2px;
 }
 .score-history-move :is(.score-move-play, .score-history-details) {
-  margin-inline-start: 1px;
+  margin-inline-start: 2px;
 }
 .score-move-play {
   grid-area: 1 / 2;
