@@ -354,6 +354,7 @@ export function reviewTurns(game: Game) {
     const pastIndex = game.past.findIndex(
       (entry, i) =>
         !used.has(i) &&
+        !entry.restoredFromReplay &&
         entry.at === move.at &&
         entry.player === move.player &&
         entry.label === move.word &&

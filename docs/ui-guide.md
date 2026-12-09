@@ -21,6 +21,8 @@ Use your browser’s Back and Forward buttons to return to a page or game. If yo
 
 Opening a game from **Archived games** starts at its saved final position. Board and rack edits stay in the current visit, including when you use **Undo**, **Redo**, **Clear board and rack**, or **Restore game**.
 
+Choose **Move to Active games** in **Game options** to use **Undo** and **Redo** on recorded turns with a saved board. Each step restores the rack letters and marks available for that turn.
+
 | Name | Where to find it |
 | --- | --- |
 | **Sidebar** | The profile picker, game navigation, settings, UI guide, and keyboard shortcuts. Use the three-line **Open sidebar** button beside the page title or **Collapse sidebar** beside the Tilemaxx logo. |

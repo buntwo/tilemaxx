@@ -4,7 +4,7 @@ import { z } from "zod";
 import { validateCrop } from "../shared/screenshot";
 import { countOtherGameTags, gameTagKey, MAX_GAME_TAG_LENGTH, MAX_GAME_TAGS } from "../shared/game-tags";
 import { MAX_TILE_COUNT } from "../shared/tile-pool";
-import { englishVariants, gameWordLanguage, MAX_GAME_NOTES, RULE_NAMES } from "../shared/model";
+import { englishVariants, gameWordLanguage, MAX_GAME_NOTES, MAX_UNDO_HISTORY, RULE_NAMES } from "../shared/model";
 import { PLAYER_PROFILES } from "../shared/player-profiles";
 import { SIMULATED_STYLES } from "../shared/simulated-styles";
 import { sameStylePlacement, STYLE_FACTORS } from "../shared/style-explanation";
@@ -266,6 +266,7 @@ const historySchema = z.object({
   action: boardlessTurn,
   player: z.enum(["you", "opponent"]).optional(),
   recordedOnSearch: z.literal(true).optional(),
+  restoredFromReplay: z.literal(true).optional(),
   trackScores: z.boolean().optional(),
   scoring: scoringSchema.optional(),
   trackedMoves,
@@ -292,8 +293,8 @@ const gameProgress = z.object({
   rack,
   excludedRackSlots: rackSlots,
   requiredRackSlots: rackSlots,
-  past: z.array(historySchema).max(100),
-  future: z.array(historySchema).max(100),
+  past: z.array(historySchema).max(MAX_UNDO_HISTORY),
+  future: z.array(historySchema).max(MAX_UNDO_HISTORY),
   savedBoardWordScores,
 });
 const replayRecovery = z.array(z.object({

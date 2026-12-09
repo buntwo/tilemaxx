@@ -14,7 +14,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { archiveForReview } from "../../shared/archive-history";
+import { archiveForReview, moveToActiveGames } from "../../shared/archive-history";
 import { countOtherGameTags, CUSTOM_PREMIUMS_TAG, gameTagKey, MAX_GAME_TAGS, updateGameTag } from "../../shared/game-tags";
 import {
   emptyBoard,
@@ -118,17 +118,7 @@ export default function GameOptions({
   }
 
   function toggleArchive() {
-    onUpdate(
-      game.archived
-        ? {
-            ...archivedPosition,
-            archived: false,
-            archivedBoard: undefined,
-            archivedState: undefined,
-            replayRecovery: archivedPosition.archivedState?.replayRecovery ?? archivedPosition.replayRecovery,
-          }
-        : archiveForReview(game),
-    );
+    onUpdate(game.archived ? moveToActiveGames(game) : archiveForReview(game));
     if (!game.archived) onArchived();
     onClose();
     notify(game.archived ? "Game moved to Active games." : "Game archived.");

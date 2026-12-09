@@ -11,11 +11,13 @@ import {
 import {
   emptyBoard,
   isBingo,
+  MAX_UNDO_HISTORY,
   restoreArchivedGame,
   trackedMoveHistory,
   type Board,
   type BoardTemplate,
   type Game,
+  type HistoryEntry,
   type Move,
   type Player,
   type PlayerScore,
@@ -378,7 +380,11 @@ function recoverReplay(
       frame.afterRack = rackComposition(ownRacks[index]!);
     }
     frame.remaining = remainingAfterTurn(frame, solo);
-    const recoveredPosition = position && !savedPosition(move.review, !!action) ? position : undefined;
+    // Compaction can also copy a recovered position onto the move. Retain its
+    // recovery record when the same move is archived again.
+    const recoveredPosition = position &&
+      (!savedPosition(move.review, !!action) || savedPosition(savedTurn?.position, !!action))
+      ? position : undefined;
     const observerRack = move.player === "opponent" && position?.observerRack === undefined
       ? ownRacks[index] : undefined;
     const draw = frame.draw?.tiles ? frame.draw : undefined;
@@ -402,15 +408,65 @@ export function captureArchiveReplay(game: Game, useFinal = true) {
   if (recovery.some((turn) => turn !== null)) return recovery;
 }
 
-export function gameReplayTimeline(game: Game): { frames: ReplayFrame[]; scoreStart: number } {
+function replayTimeline(game: Game) {
   const source = replaySource(game);
   const snapshot = game.archivedBoard && game.archivedState;
-  const { frames, scoreStart } = recoverReplay(
+  return recoverReplay(
     source,
     !source.archived || !!snapshot,
     snapshot?.replayRecovery ?? source.replayRecovery,
   );
+}
+
+export function gameReplayTimeline(game: Game): { frames: ReplayFrame[]; scoreStart: number } {
+  const { frames, scoreStart } = replayTimeline(game);
   return { frames, scoreStart };
+}
+
+export function replayUndoHistory(game: Game): HistoryEntry[] {
+  const source = replaySource(game);
+  const { frames, scoreStart, recovery } = replayTimeline(game);
+  const moves = trackedMoveHistory(source);
+  const past: HistoryEntry[] = [];
+  const scoring = source.scoring;
+  for (let i = moves.length - 1; i >= 0 && past.length < MAX_UNDO_HISTORY; i--) {
+    const { position, template } = frames[i + 1];
+    // Undo removes the last logged turn. A score-only entry with no board
+    // checkpoint cannot safely be skipped or undone as a boardless turn.
+    if (!position) break;
+    const move = moves[i];
+    const rack = move.player === "you"
+      ? position.rack
+      : position.observerRack ?? recovery[i]?.observerRack;
+    const previous = frames[i];
+    const previousRack = previous.position && !recovery[i - 1]?.correctionAfter &&
+      matchesBoardAfter(previous.position, position.board) ? previous.afterRack : undefined;
+    past.push({
+      board: position.board,
+      premiums: template.premiums,
+      rack: rack ?? previousRack ?? "",
+      excludedRackSlots: position.excludedRackSlots,
+      requiredRackSlots: position.requiredRackSlots,
+      label: move.word,
+      player: move.player,
+      score: move.score,
+      bingo: move.bingo,
+      action: move.action,
+      review: move.review,
+      styleExplanation: move.styleExplanation,
+      at: move.at,
+      serverVersion: move.serverVersion,
+      restoredFromReplay: true,
+      scoring: scoring && {
+        ...scoring,
+        ...(i === scoreStart ? emptyScoring(scoring.imported) : previous.stats),
+        historyStart: i >= scoreStart ? scoreStart : 0,
+        pendingBase: undefined,
+        end: undefined,
+      },
+    });
+  }
+  return past.reverse();
 }
 
 export type ReplayRackLayout = {

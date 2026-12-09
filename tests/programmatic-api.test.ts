@@ -207,6 +207,15 @@ test("profile analysis explanations persist through play, undo, redo and archive
   assert.equal(archived.archivedState?.replayRecovery?.[0]?.correctionAfter, true);
   const unarchived = await apply(archived, { action: "unarchive" });
   assert.equal(unarchived.replayRecovery?.[0]?.correctionAfter, true);
+  assert.equal(unarchived.past[0]?.rack, game.rack);
+  const restored = await apply(unarchived, { action: "undo" });
+  assert.deepEqual(restored.board, game.board);
+  assert.equal(restored.rack, game.rack);
+  assert.deepEqual(restored.trackedMoves, []);
+  const replayed = await apply(restored, { action: "redo" });
+  const rearchived = await apply(replayed, { action: "archive" });
+  assert.deepEqual(rearchived.archivedBoard, archived.archivedBoard);
+  assert.deepEqual(rearchived.archivedState, archived.archivedState);
 });
 
 test("game tag commands update live and archived summaries with revision checking", async (t) => {

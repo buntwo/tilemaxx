@@ -4073,6 +4073,30 @@ test("archiving drops undo history, keeps replay and endgame racks, and allows l
   expect(remote.games[0].board).toEqual(saved.board);
 });
 
+test("moving an archive to Active games restores turn undo and redo", async () => {
+  const saved = replayFixture();
+  const archived = archiveForReview(saved);
+  remote.games[0] = archived;
+  const user = await start();
+  await user.click(navLink("Archived games"));
+  await user.click(await screen.findByRole("button", { name: /^First game/ }));
+  await user.click((await openGameOptions(user)).getByRole("button", { name: "Move to Active games" }));
+  await user.click(cell("Undo"));
+  expect(current().rack).toBe(saved.trackedMoves![1].review!.observerRack);
+  expect(current().trackedMoves?.map(({ word }) => word)).toEqual(["CAT"]);
+  await user.click(cell("Undo"));
+  expect(current().rack).toBe("CATEINS");
+  expect(current().board).toEqual(emptyBoard(15));
+  await user.click(cell("Redo"));
+  await user.click(cell("Redo"));
+  expect(current().board).toEqual(saved.board);
+  expect(current().rack).toBe(saved.rack);
+  await user.click((await openGameOptions(user)).getByRole("button", { name: "Archive game" }));
+  await act(() => store.flush());
+  expect(remote.games[0].archivedState).toEqual(archived.archivedState);
+  expect(remote.games[0].past).toEqual([]);
+});
+
 test("typing Across on your turn drafts and records a blank without searching", async () => {
   remote.games[0] = {
     ...game(), firstPlayer: "you", rack: "CA?E", excludedRackSlots: [0], requiredRackSlots: [3], revision: 1,

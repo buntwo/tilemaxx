@@ -6,7 +6,7 @@ import {
   isImportedPosition,
   reviewTurns,
 } from "./game-scoring";
-import { captureArchiveReplay } from "./game-replay";
+import { captureArchiveReplay, replayUndoHistory } from "./game-replay";
 import {
   archiveGame,
   remember,
@@ -109,6 +109,20 @@ export function archiveForReview(game: Game): Game {
   return compactArchivedHistory(saveArchiveReplay(archiveGame(game)));
 }
 
+export function moveToActiveGames(game: Game): Game {
+  if (!game.archived) return game;
+  const archive = compactArchivedHistory(saveArchiveReplay(game));
+  const saved = restoreArchivedGame(archive);
+  return {
+    ...saved,
+    past: replayUndoHistory(archive),
+    archived: false,
+    archivedBoard: undefined,
+    archivedState: undefined,
+    replayRecovery: archive.archivedState?.replayRecovery ?? archive.replayRecovery,
+  };
+}
+
 export function isFinishedArchivePosition(game: Game): boolean {
   if (!game.archived) return false;
   const { archivedBoard, archivedState } = game;
@@ -124,15 +138,11 @@ export function isFinishedArchivePosition(game: Game): boolean {
 export function resumeFinishedGame(game: Game): Game {
   const saved = restoreArchivedGame(game);
   if (!saved.scoring?.end) return game;
-  const position = game.archived ? removeUndoHistory(saved) : saved;
+  const position = game.archived ? moveToActiveGames(game) : saved;
   return {
     ...position,
     ...(!game.archived && remember(position, "Resumed game")),
     scoring: { ...(position.scoring ?? saved.scoring), end: undefined },
-    archived: false,
-    archivedBoard: undefined,
-    archivedState: undefined,
-    replayRecovery: game.archivedState?.replayRecovery ?? game.replayRecovery,
   };
 }
 

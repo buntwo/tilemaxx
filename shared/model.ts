@@ -147,6 +147,8 @@ export interface HistoryEntry extends Position {
   action?: BoardlessTurn;
   player?: Player;
   recordedOnSearch?: true;
+  // Rebuilt from archive replay, so this step is not new evidence about a move.
+  restoredFromReplay?: true;
   trackScores?: boolean;
   scoring?: GameScoring;
   // Only score-log edits need to snapshot the whole log for undo and redo.
@@ -218,12 +220,13 @@ export function archiveGame(game: Game): Game {
     scoring,
     trackScores,
     trackedMoves,
-    past,
     future,
     savedBoardWordScores,
   } = game;
+  const past = game.past.filter((entry) => !entry.restoredFromReplay);
   return {
     ...game,
+    past,
     archived: true,
     archivedBoard: game.board,
     archivedState: {
@@ -470,6 +473,7 @@ export function localDate(date = new Date()) {
 export const coordinate = (index: number, size: number) =>
   `${String.fromCharCode(65 + (index % size))}${Math.floor(index / size) + 1}`;
 export const emptyBoard = (size: number): Board => Array(size * size).fill("");
+export const MAX_UNDO_HISTORY = 100;
 
 function trackedMove(
   entry: HistoryEntry,
@@ -481,7 +485,7 @@ function trackedMove(
   const afterScore = entry.player && after?.[entry.player];
   const bingo =
     entry.bingo ??
-    (beforeScore &&
+    (!entry.restoredFromReplay && beforeScore &&
     afterScore &&
     afterScore.moves === beforeScore.moves + 1 &&
     afterScore.points === beforeScore.points + (entry.score ?? 0)
@@ -556,7 +560,7 @@ export function remember(
   const move = trackedMove(entry);
   const moves = trackedMoveHistory(game);
   return {
-    past: [...game.past, entry].slice(-100),
+    past: [...game.past, entry].slice(-MAX_UNDO_HISTORY),
     future: [],
     trackedMoves: move ? [...moves, move] : moves,
   };
@@ -637,6 +641,7 @@ export function undo(game: Game): Game {
         score: step.score,
         player: step.player,
         recordedOnSearch: step.recordedOnSearch,
+        ...(step.restoredFromReplay && { restoredFromReplay: true }),
         trackScores:
           step.trackScores === undefined
             ? undefined
@@ -683,6 +688,7 @@ export function redo(game: Game): Game {
         score: step.score,
         player: step.player,
         recordedOnSearch: step.recordedOnSearch,
+        ...(step.restoredFromReplay && { restoredFromReplay: true }),
         trackScores:
           step.trackScores === undefined
             ? undefined

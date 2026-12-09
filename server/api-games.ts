@@ -3,6 +3,7 @@ import { dictionaryMatchesRules } from "../shared/dictionaries";
 import { Router } from "express";
 import { z } from "zod";
 import { BoardEditHistory } from "../shared/board-entry";
+import { moveToActiveGames } from "../shared/archive-history";
 import { countOtherGameTags, MAX_GAME_TAGS, updateGameTag } from "../shared/game-tags";
 import {
   correctSuperLexulousCenter,
@@ -408,15 +409,7 @@ function applyAction(game: Game, command: z.infer<typeof action>): Game {
     case "archive":
       return game.archived ? game : archiveGame(game);
     case "unarchive":
-      return game.archived
-        ? {
-            ...game,
-            archived: false,
-            archivedBoard: undefined,
-            archivedState: undefined,
-            replayRecovery: game.archivedState?.replayRecovery ?? game.replayRecovery,
-          }
-        : game;
+      return moveToActiveGames(game);
     case "restore-archived-position":
       return restoreArchivedGame(game);
     case "undo":

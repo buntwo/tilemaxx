@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   archiveForReview,
   compactArchivedHistory,
+  moveToActiveGames,
   resumeFinishedGame,
 } from "../shared/archive-history";
 import { summarizeGame } from "../shared/game-index";
@@ -20,8 +21,11 @@ import {
 import {
   archiveGame,
   emptyBoard,
+  MAX_UNDO_HISTORY,
+  redo,
   restoreArchivedGame,
   trackedMoveHistory,
+  undo,
   type Game,
   type TrackedMove,
 } from "../shared/model";
@@ -66,6 +70,67 @@ test("replay keeps pass boards and exchange tiles and draws after archiving", ()
   assert.deepEqual(frames[3].move?.action, { kind: "exchange" });
   assert.equal(frames[3].move?.score, 0);
   assert.ok(summarizeGame(archived).fullMoveHistory);
+});
+
+test("moving an archive to Active games rebuilds turn undo and preserves the archive on repeated round trips", () => {
+  const initial = {
+    ...gameWithMoves([]), rack: "CAT.EIN", excludedRackSlots: [4], requiredRackSlots: [0],
+  };
+  const [cat] = solvePosition(new Lexicon(["CAT"]), initial, initial.template);
+  const opening = playTrackedMove(initial, cat);
+  const withRefill = { ...opening, rack: "EINROUS" };
+  const pass = recordBoardlessTurn(withRefill, "opponent", { kind: "pass" });
+  const exchange = recordBoardlessTurn(pass, "you", { kind: "exchange", slots: [1, 5] });
+  const final = { ...exchange, rack: "ENROSAE" };
+  const persisted = (game: Game) => gameSchema.parse(JSON.parse(JSON.stringify(game)));
+  const archived = persisted(archiveForReview(final));
+  const active = persisted(moveToActiveGames(archived));
+  assert.deepEqual(active.board, final.board);
+  assert.equal(active.rack, final.rack);
+  assert.deepEqual(active.past.map(({ label }) => label), ["CAT", "PASS", "EXCHANGE"]);
+  assert.deepEqual(active.future, []);
+  assert.deepEqual(trackedMoveHistory(active), persisted(final).trackedMoves);
+
+  const beforeExchange = persisted(undo(active));
+  assert.equal(beforeExchange.rack, withRefill.rack);
+  assert.deepEqual(beforeExchange.scoring?.opponent, pass.scoring?.opponent);
+  const beforePass = undo(beforeExchange);
+  assert.deepEqual(beforePass.board, opening.board);
+  assert.equal(beforePass.rack, withRefill.rack);
+  assert.equal(beforePass.scoring?.opponent.moves, 0);
+  const beforePlay = undo(beforePass);
+  assert.deepEqual(beforePlay.board, initial.board);
+  assert.equal(beforePlay.rack, initial.rack);
+  assert.deepEqual(beforePlay.excludedRackSlots, [4]);
+  assert.deepEqual(beforePlay.requiredRackSlots, [0]);
+  assert.deepEqual(trackedMoveHistory(beforePlay), []);
+  const redone = redo(redo(redo(beforePlay)));
+  assert.deepEqual(persisted(redone), active);
+
+  let roundTrip = redone;
+  for (let i = 0; i < 3; i++) {
+    const rearchived = persisted(archiveForReview(roundTrip));
+    assert.deepEqual(rearchived, archived);
+    roundTrip = persisted(moveToActiveGames(rearchived));
+    assert.deepEqual(roundTrip, active);
+  }
+});
+
+test("old archives restore only the latest known checkpoints within the undo history limit", () => {
+  const game = gameWithMoves([]);
+  const recorded = recordBoardlessTurn(game, "opponent", { kind: "pass" }).trackedMoves![0];
+  const missing: TrackedMove = { player: "you", word: "CAT", score: 10, at: "old" };
+  function reopen(count: number) {
+    const moves = [recorded, missing, ...Array.from({ length: count }, (_, i) => ({ ...recorded, at: `turn ${i}` }))];
+    return moveToActiveGames({ ...game, archived: true, trackedMoves: moves });
+  }
+  const active = reopen(2);
+  assert.deepEqual(active.past.map(({ at }) => at), ["turn 0", "turn 1"]);
+  assert.deepEqual(trackedMoveHistory(undo(undo(active))).map(({ at }) => at), [recorded.at, missing.at]);
+  const capped = reopen(MAX_UNDO_HISTORY + 5);
+  assert.equal(capped.past.length, MAX_UNDO_HISTORY);
+  assert.equal(capped.past[0].at, "turn 5");
+  assert.equal(gameSchema.safeParse(capped).success, true);
 });
 
 test("style decisions are replayable for a play with scoring paused and a suggested exchange", () => {
@@ -345,6 +410,9 @@ test("a short final refill uses the recovered observer rack in old and new archi
   assert.deepEqual(recovery?.[0]?.draw, { tiles: "O", count: 1 });
   assert.equal(recovery?.[0]?.afterRack, "AAEENO");
   assert.equal(recovery?.[1]?.observerRack, nextRack);
+  const active = moveToActiveGames(serialized);
+  assert.equal(undo(undo(active)).rack, nextRack);
+  assert.deepEqual(JSON.parse(JSON.stringify(archiveForReview(active))), serialized);
   assert.equal(compactArchivedHistory(archived), archived);
 
   const savedOnly = structuredClone(serialized);
@@ -586,6 +654,12 @@ test("archiving keeps legacy moves, the original rack, blanks, and historical pr
   assert.equal(compactArchivedHistory(archived), archived);
   assert.equal(compactArchivedHistory(game), game);
   assert.equal(game.past.length, 2);
+  const active = moveToActiveGames(archived);
+  const undone = undo(active);
+  assert.deepEqual(undone.template.premiums, premiums);
+  assert.equal(undone.rack, "CA?ERS");
+  assert.deepEqual(redo(undone).template.premiums, game.template.premiums);
+  assert.deepEqual(JSON.parse(JSON.stringify(archiveForReview(active))), JSON.parse(JSON.stringify(archived)));
 });
 
 test("an edited archive keeps both move logs and their separate rack contexts", () => {
