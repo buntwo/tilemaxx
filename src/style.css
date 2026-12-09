@@ -7084,9 +7084,19 @@ label + label {
   box-shadow: none;
   border: 1px dashed var(--missing-rack-color);
 }
+.square[data-missing-rack]:is([data-entry-preview="solid"], [data-entry-preview="invalid"]) {
+  --missing-rack-color: light-dark(#925117, #ffc46a);
+  --missing-rack-fill: light-dark(#ffd383, #79501d);
+  --missing-rack-ink: light-dark(#59330c, #fff0cb);
+}
+.square[data-missing-rack]:is([data-entry-preview="ghost"], [data-entry-preview="ghost-invalid"]) {
+  --missing-rack-color: light-dark(#a1703d, #c6a773);
+  --missing-rack-fill: light-dark(#f6ead5, #41392e);
+  --missing-rack-ink: light-dark(#674723, #f3dbb4);
+}
 .square[data-missing-rack]:not([data-entry-preview="invalid"], [data-entry-preview="ghost-invalid"]) {
-  background: light-dark(#fff1d8, #4b371c);
-  color: var(--missing-rack-color);
+  background: var(--missing-rack-fill, light-dark(#fff1d8, #4b371c));
+  color: var(--missing-rack-ink, var(--missing-rack-color));
 }
 .own-play-buttons {
   display: flex;
