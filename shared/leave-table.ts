@@ -1,4 +1,5 @@
 import { defaultEnglishVariant, gameWordLanguage, type BoardTemplate, type Game } from "./model";
+import { leaveTableLayout } from "./leave-table-format";
 import { getTileCounts } from "./tile-pool";
 
 const englishAlphabet = "?ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -102,15 +103,8 @@ export function hasLeaveTable(id: LeaveTableId) {
 // KLV2 stores a little-endian word graph and then a float32 per accepting
 // path, in graph order. Here the paths are sorted multisets of rack tiles.
 export function decodeLeaveTable(bytes: Uint8Array, alphabet = englishAlphabet) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const { view, size, values, count } = leaveTableLayout(bytes);
   const tiles = new Map([...alphabet].map((letter, index) => [letter, index]));
-  if (bytes.byteLength < 16) throw new Error("Invalid leave table.");
-  const size = view.getUint32(0, true);
-  const values = 8 + 4 * size;
-  if (size < 2 || values > bytes.byteLength) throw new Error("Invalid leave table.");
-  const count = view.getUint32(values - 4, true);
-  if (!count || values + 4 * count !== bytes.byteLength)
-    throw new Error("Invalid leave table.");
   const arc = (node: number) => node & 0x3fffff;
   const nodeAt = (index: number) => view.getUint32(4 + 4 * index, true);
   const accepts = (node: number) => (node >>> 23) & 1;

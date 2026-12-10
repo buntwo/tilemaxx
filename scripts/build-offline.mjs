@@ -1,13 +1,25 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
+import { tsImport } from "tsx/esm/api";
+
+const { compressedLeaveTableSuffix, reorderLeaveTableValues } = await tsImport(
+  "../shared/leave-table-format.ts", import.meta.url,
+);
+const leaveTables = [];
+for (const name of (await readdir("dist/leave-values")).sort()) {
+  if (!name.endsWith(".klv2")) continue;
+  const path = `/leave-values/${name}`;
+  const compressedPath = path + compressedLeaveTableSuffix;
+  const bytes = await readFile(`dist${path}`);
+  await writeFile(`dist${compressedPath}`, gzipSync(reorderLeaveTableValues(bytes, "shuffle")));
+  leaveTables.push(compressedPath);
+}
 
 const assets = [
   "/index.html",
   "/favicon.svg",
-  ...(await readdir("dist/leave-values"))
-    .filter((name) => name.endsWith(".klv2"))
-    .sort()
-    .map((name) => `/leave-values/${name}`),
+  ...leaveTables,
   ...["en", "fr", "it"].map((language) => `/dictionaries/wordfreq-${language}-3.1.1.msgpack.gz`),
   ...(await readdir("dist/assets")).sort().map((name) => `/assets/${name}`),
 ];

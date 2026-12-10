@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { analysisTemplate, decodeLeaveTable, installLeaveTable, learnedLeave, leaveTableId } from "../shared/leave-table";
+import { leaveTableLayout, reorderLeaveTableValues } from "../shared/leave-table-format";
 import { Lexicon } from "../shared/lexicon";
 import { emptyBoard } from "../shared/model";
 import { MoveResultIndex } from "../shared/move-results";
@@ -14,6 +15,18 @@ const us = analysisTemplate({ template: base, englishVariant: "en-US" });
 const uk = analysisTemplate({ template: base, englishVariant: "en-GB" });
 const bytes = (id: string) => readFileSync(`public/leave-values/${id}.klv2`);
 for (const id of ["NWL23", "CSW24"] as const) installLeaveTable(id, bytes(id));
+
+test("shuffles score bytes without changing the graph and restores the full table", () => {
+  const raw = bytes("NWL23");
+  const { values, count } = leaveTableLayout(raw);
+  const shuffled = reorderLeaveTableValues(raw, "shuffle");
+  assert.deepEqual(shuffled.subarray(0, values), new Uint8Array(raw.subarray(0, values)));
+  for (let byte = 0; byte < 4; byte++) {
+    assert.equal(shuffled[values + byte * count + 1], raw[values + 4 + byte]);
+  }
+  assert.ok(raw.equals(reorderLeaveTableValues(shuffled, "restore")));
+  assert.throws(() => reorderLeaveTableValues(shuffled.subarray(0, -1), "restore"), /Invalid leave table/);
+});
 
 test("selects each game’s English leave table, including legacy US games", () => {
   assert.equal(leaveTableId(us), "NWL23");
