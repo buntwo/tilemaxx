@@ -35,7 +35,7 @@ type Options = {
   rankLeave?: boolean;
   replyCount?: number;
 };
-type SearchMode = "moves" | "score" | "score-and-bingo" | "reply";
+type SearchMode = "moves" | "score" | "score-and-bingo" | "reply" | "score-and-equity";
 export const BIG_REPLY_SCORE = 40;
 
 export interface PremiumReply {
@@ -443,7 +443,8 @@ function prepareBoardSolver(
     bigReplies?: PremiumReply[],
   ) {
     const replyOnly = mode === "reply";
-    const summaryOnly = mode === "score" || mode === "score-and-bingo";
+    const trackEquity = mode === "score-and-equity";
+    const summaryOnly = mode === "score" || mode === "score-and-bingo" || trackEquity;
     const trackBingo = mode === "score-and-bingo";
     const budget = { ...SEARCH_LIMITS, ...limits };
     for (const key of Object.keys(
@@ -477,10 +478,10 @@ function prepareBoardSolver(
     const replyCount = options.replyCount ?? 1;
     const replyValues = replyCount > 1 ? [] as number[] : undefined;
     let bestScore = 0,
-      scoreToBeat = replyOnly ? -Infinity : 0,
+      scoreToBeat = replyOnly || trackEquity ? -Infinity : 0,
       hasBingo = false;
     if (!rackLength || (options.bingoOnly && rackLength < bingoTiles))
-      return { moves, bestScore, hasBingo };
+      return { moves, bestScore, hasBingo, bestEquity: scoreToBeat };
     if (performance.now() >= deadline) throw new SearchLimitError("time");
 
     const counts = premiumSearch ? new Uint16Array(letterCount) : new Uint8Array(letterCount);
@@ -497,10 +498,10 @@ function prepareBoardSolver(
     const bingoOnly = options.bingoOnly === true;
     if (bingoOnly && bingoLanes === undefined) bingoLanes = prepareBingoLanes();
     if (bingoOnly && bingoLanes && !bingoLanes.some(({ possible }) => possible))
-      return { moves, bestScore, hasBingo };
-    const pruneScore = (mode === "score" || replyOnly) && blankCount > 0;
+      return { moves, bestScore, hasBingo, bestEquity: scoreToBeat };
+    const pruneScore = (mode === "score" || replyOnly || trackEquity) && blankCount > 0;
     // Keep the traversal order for tied example plays in a heatmap.
-    const prioritizeStarts = pruneScore && !bigReplies && !replyOnly;
+    const prioritizeStarts = pruneScore && !bigReplies && !replyOnly && !trackEquity;
     if (prioritizeStarts && startOrders?.rackLength !== rackLength) {
       startOrders = {
         rackLength,
@@ -532,7 +533,8 @@ function prepareBoardSolver(
 
     // Each remaining subrack has one key, including repeated natural tiles.
     // The product of the radices is at most 2 to the power of the rack size.
-    const weights = replyOnly && options.rankLeave ? new Uint16Array(letterCount) : undefined;
+    const weights = options.rankLeave && (replyOnly || trackEquity)
+      ? new Uint16Array(letterCount) : undefined;
     const leaveCeilings =
       weights && pruneScore && !table ? new Uint8Array(letterCount) : undefined;
     let radix = 1;
@@ -571,6 +573,13 @@ function prepareBoardSolver(
       return leave + "?".repeat(blanks);
     }
     const replyLeaveCache = weights && new Float64Array(radix * (blankCount + 1)).fill(NaN);
+    function replyLeave(available: number, blanks: number) {
+      if (!replyLeaveCache) return 0;
+      const cached = replyLeaveCache[leaveKey];
+      return Number.isNaN(cached)
+        ? (replyLeaveCache[leaveKey] = evaluateLeave(remainingLeave(available, blanks)))
+        : cached;
+    }
     // A learned leave can have positive interactions, so per-tile sums no
     // longer bound its value. Bound each remaining rack by its best subrack.
     const learnedCeilings = table && weights && pruneScore && replyLeaveCache
@@ -612,7 +621,7 @@ function prepareBoardSolver(
         }
       }
       if (maxBlanks < 0 || [...maxRemaining.values()].some((n) => !(n >= 0)))
-        return { moves, bestScore, hasBingo };
+        return { moves, bestScore, hasBingo, bestEquity: scoreToBeat };
     }
 
     let nodes = 0,
@@ -747,6 +756,12 @@ function prepareBoardSolver(
         }
         if (moveCount >= budget.maxMoves) throw new SearchLimitError("moves");
         moveCount++;
+        if (trackEquity) {
+          if (score > bestScore) bestScore = score;
+          const equity = score + replyLeave(available, blanks);
+          if (equity > scoreToBeat) scoreToBeat = equity;
+          return;
+        }
         if (summaryOnly) {
           if (score > bestScore) {
             bestScore = score;
@@ -861,13 +876,12 @@ function prepareBoardSolver(
           return false;
         if (!connected && (atEdge || toAnchor[cell] > rackLength - used))
           return false;
-        if (
-          upperBound &&
-          upperBound(cell, position, node, used, sum, multiplier, crossTotal) +
-            (learnedCeilings?.[leaveKey] ?? leaveCeiling) <=
-            scoreToBeat
-        )
-          return false;
+        if (upperBound) {
+          const scoreCeiling = upperBound(cell, position, node, used, sum, multiplier, crossTotal);
+          if ((!trackEquity || scoreCeiling <= bestScore) &&
+              scoreCeiling + (learnedCeilings?.[leaveKey] ?? leaveCeiling) <= scoreToBeat)
+            return false;
+        }
         if (
           terminal[node] &&
           length >= 2 &&
@@ -1001,7 +1015,7 @@ function prepareBoardSolver(
             if (lane && lane[cell] < bingoTiles) continue;
             startPosition = position;
             if (walk(cell, 0, 0, 0, rackMask, blankCount, 0, 1, 0, false))
-              return { moves, bestScore, hasBingo };
+              return { moves, bestScore, hasBingo, bestEquity: scoreToBeat };
             continue;
           }
           // Assign each play to its first newly covered anchor. The rack-only
@@ -1109,7 +1123,7 @@ function prepareBoardSolver(
             return false;
           }
           if (leftPart(0, 0, rackMask, blankCount))
-            return { moves, bestScore, hasBingo };
+            return { moves, bestScore, hasBingo, bestEquity: scoreToBeat };
         }
         continue;
       }
@@ -1156,7 +1170,7 @@ function prepareBoardSolver(
         startLine = start.line;
         startPosition = start.position;
         if (walk(start.cell, 0, 0, 0, rackMask, blankCount, 0, 1, 0, false)) {
-          return { moves, bestScore, hasBingo };
+          return { moves, bestScore, hasBingo, bestEquity: scoreToBeat };
         }
       }
     }
@@ -1169,7 +1183,7 @@ function prepareBoardSolver(
           a.id.localeCompare(b.id),
       );
     }
-    return { moves, bestScore, hasBingo };
+    return { moves, bestScore, hasBingo, bestEquity: scoreToBeat };
   }
 
   return {
@@ -1186,6 +1200,10 @@ function prepareBoardSolver(
       run(rack, limits, { bingoOnly: true }, "reply").moves[0] ?? null,
     bingoDrawLanes: (leave: string, pool: readonly string[], drawSize: number, deadline: number) =>
       searchBingoDrawLanes(lexicon, { letters, points, anchors, directions }, layout, leave, pool, drawSize, deadline),
+    bestScoreAndEquity: (rack: string, limits: Limits = {}) => {
+      const { bestScore, bestEquity } = run(rack, limits, { rankLeave: true }, "score-and-equity");
+      return { score: bestScore, equity: bestEquity === -Infinity ? 0 : bestEquity };
+    },
     bestScore: (rack: string, limits: Limits = {}) =>
       run(rack, limits, {}, "score").bestScore,
     summarize: (rack: string, limits: Limits = {}) => {

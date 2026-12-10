@@ -80,6 +80,10 @@ test("equity pages and blank-rack reply search use the selected game table", () 
     const expected = Math.max(...moves.map(({ score, leave }) => score + leaveValue(leave, template)));
     const reply = solver.bestReply("AEIRST?", true)!;
     assert.equal(reply.score + reply.leaveEquity!, expected);
+    assert.deepEqual(solver.bestScoreAndEquity("AEIRST?"), {
+      score: Math.max(...moves.map(({ score }) => score)),
+      equity: expected,
+    });
     assert.equal(page.rows[0].score + page.rows[0].leaveEquity!, expected);
     assert.ok(moves.every((move) => move.leaveEquity === leaveValue(move.leave, template)));
     const held = solvePosition(lexicon, { board, rack: "AEIRST?", excludedRackSlots: [6] }, template);

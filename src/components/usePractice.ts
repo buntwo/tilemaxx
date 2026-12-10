@@ -70,6 +70,7 @@ export function usePractice<Result, Update = never>(
         active.postMessage(
           workerLimit !== undefined &&
             (request.kind === "optimal-exchange" ||
+              request.kind === "review-draw-batch" ||
               request.kind === "opponent-policy-timeline")
             ? { ...request, workerLimit }
             : request,

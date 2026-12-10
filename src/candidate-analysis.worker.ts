@@ -13,7 +13,8 @@ self.onmessage = async ({
   if (dictionary)
     analyze = createCandidateAnalyzer(Lexicon.fromIndex(dictionary));
   try {
-    await loadLeaveTable(candidateTemplate(job));
+    if (job.kind !== "review-draw" || job.input.refill?.size)
+      await loadLeaveTable(candidateTemplate(job));
     self.postMessage(analyze(job));
   } catch (error) {
     self.postMessage({ kind: "error", message: error instanceof Error ? error.message : "Could not analyze the move." });

@@ -6528,6 +6528,19 @@ label + label {
 .score-breakdown-content li small, .practice-results small { display: block; color: var(--muted); }
 .practice-body { display: grid; justify-items: start; gap: 9px; }
 .practice-body p { margin: 0; }
+.review-luck { width: 100%; }
+.review-luck-overview, .review-luck-turns, .review-luck-turns li { width: 100%; }
+.review-luck-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+  gap: 6px 12px;
+  width: 100%;
+  margin: 0;
+}
+.review-luck-values dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.review-luck-overview p { margin-top: 6px; }
+.review-luck-turns { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.review-luck-turns li { display: grid; justify-items: start; gap: 4px; }
 .practice-results li + li { margin-top: 6px; }
 .policy-fit { width: 100%; border-top: 1px solid var(--line); padding-top: 12px; }
 .policy-fit h3, .policy-fit-values, .policy-fit-values dd { margin: 0; }

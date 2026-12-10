@@ -17,6 +17,7 @@ import Modal from "./Modal";
 import MoveWord from "./MoveWord";
 import PolicyReview from "./PolicyReview";
 import PolicyTimeline from "./PolicyTimeline";
+import ReviewLuck from "./ReviewLuck";
 import { usePolicyTimeline } from "./usePolicyTimeline";
 import ScoreBreakdown from "./ScoreBreakdown";
 import { usePractice } from "./usePractice";
@@ -141,7 +142,7 @@ export default function TurnReview({
       onClose={onClose}
     >
       <div className="practice-body" ref={reviewBody}>
-        {turn ? (
+        {turn && (
           <>
             <button
               className="button secondary"
@@ -155,6 +156,11 @@ export default function TurnReview({
               {turn.move.score} recorded pts
               {turnBingo(turn, template) ? " · Bingo" : ""}
             </p>
+          </>
+        )}
+        <ReviewLuck game={game} selected={selected} turnCount={turns.length} onSelect={choose} />
+        {turn ? (
+          <>
             {!game.solo && policyTurn && (
               <PolicyReview
                 key={policyTurn.key}

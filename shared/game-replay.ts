@@ -40,6 +40,7 @@ export type ReplayFrame = {
   afterRack?: string;
   draw?: ReplayDraw;
   opponentPlayedTiles?: string;
+  correctionAfter?: boolean;
   unseen?: ReturnType<typeof unseenTiles>;
   unseenRackUnknown?: boolean;
   bag?: { count: number; estimated: boolean; invalid: boolean };
@@ -361,6 +362,7 @@ function recoverReplay(
       template: frameTemplate,
       move: { ...move, bingo },
       position,
+      ...(correctionAfter[index] && { correctionAfter: true }),
       ...(move.player === "opponent" && { observerRack: ownRacks[index] }),
       ...(position && replayPlacement(move.player, position, frameTemplate, solo, ownRacks[index])),
       scores: gameScoreTotals(stats),

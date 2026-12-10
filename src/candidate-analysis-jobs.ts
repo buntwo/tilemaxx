@@ -30,9 +30,12 @@ import {
   type sampleReplyRacks,
 } from "../shared/reply-analysis";
 import { createSolverFactory, prepareSolver, SearchLimitError } from "../shared/solver";
+import type { ReviewDraw } from "../shared/review-draws";
+import { analyzeReviewDraw, type ReviewSearchResult } from "../shared/review-luck";
 
 type CandidateMove = { position: ReplyPosition; move: Move };
 export type CandidateJob =
+  | { kind: "review-draw"; input: ReviewDraw; cached: ReviewSearchResult }
   | (CandidateMove & {
       kind: "histogram";
       samples: ReturnType<typeof sampleReplyRacks>;
@@ -118,6 +121,7 @@ export type CandidateJob =
     };
 
 export type CandidateResult =
+  | { kind: "review-draw"; review: ReviewSearchResult }
   | { kind: "histogram"; board: ReturnType<typeof summarizeReplyBoard> }
   | { kind: "bingo-hunter"; outcomes: HunterOutcome[]; blocked?: boolean }
   | { kind: "learner-lines"; outcomes: MasterOutcome[] }
@@ -171,6 +175,8 @@ export function createCandidateAnalyzer(
     const started = performance.now();
     try {
       switch (job.kind) {
+        case "review-draw":
+          return { kind: job.kind, review: analyzeReviewDraw(lexicon, job.input, job.cached) };
         case "learner-lines": {
           const deadline = job.deadline - performance.timeOrigin;
           const outcomes: MasterOutcome[] = [];

@@ -854,11 +854,28 @@ test("direct replies preserve score-and-leave choices and ties on every preset",
           );
         }
         const value = (move: (typeof all)[number]) => move.score + leaveValue(move.leave);
+        assert.deepEqual(solver.bestScoreAndEquity(rack), {
+          score: solver.bestScore(rack),
+          equity: all.length ? Math.max(...all.map(value)) : 0,
+        }, `${template.id} ${rack}`);
         const expected = [...all].sort((a, b) => value(b) - value(a)).slice(0, 5);
         assert.deepEqual(solver.bestReplies(rack, 5), expected, `${template.id} ${rack}`);
       }
     }
   }
+});
+
+test("the joint summary keeps raw and equity winners from different plays", () => {
+  const template = PRESETS[0];
+  const solver = prepareSolver(lex("AT CAT CATS RATE RATES"), emptyBoard(template.size), template);
+  const rack = "ACERST?";
+  const raw = solver.bestReply(rack, false)!;
+  const equity = solver.bestReply(rack, true)!;
+  assert.ok(raw.score > equity.score);
+  assert.deepEqual(solver.bestScoreAndEquity(rack), {
+    score: raw.score,
+    equity: equity.score + solver.evaluateLeave(equity.leave),
+  });
 });
 
 test("bingo lanes stop at impossible crossings and can contain many fixed letters", () => {

@@ -36,6 +36,7 @@ import { runCandidateJobs } from "./candidate-analysis-pool";
 import { computeWorkerLimit } from "./compute-workers";
 import { parallelOptimalExchange } from "./parallel-exchange";
 import { analyzeMoveStrength, type MoveStrengthResult, type MoveStrengthTurn } from "../shared/move-strength";
+import { reviewDrawBatch, type ReviewDrawBatchRequest, type ReviewDrawUpdate } from "./review-draw-batch";
 
 type PolicyReviewJob = {
   key: string;
@@ -58,6 +59,7 @@ const POLICY_BATCH_BUDGET_MS = 45_000;
 const POLICY_RETRY_BUDGET_MS = 15_000;
 
 export type PracticeRequest =
+  | ReviewDrawBatchRequest
   | { kind: "exchange"; dictionaryId: string; exchange: ExchangeRequest }
   | {
       kind: "optimal-exchange";
@@ -116,6 +118,11 @@ self.onmessage = async ({ data }: MessageEvent<PracticeRequest>) => {
   const progress = (completed: number, total: number) =>
     self.postMessage({ progress: { completed, total } });
   try {
+    if (data.kind === "review-draw-batch") {
+      await reviewDrawBatch(data, (update: ReviewDrawUpdate, progress) => self.postMessage({ update, progress }));
+      self.postMessage({ result: true });
+      return;
+    }
     if ("exchange" in data) await loadLeaveTable(data.exchange.template);
     if ("input" in data) await loadLeaveTable(data.input.template);
     if (data.kind === "optimal-exchange") {
