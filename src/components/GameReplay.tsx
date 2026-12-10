@@ -394,9 +394,10 @@ export function ReplayScores({
         onInspectMove={setInspectedMove}
       />
       <TrackedMoveHistory
+        key={sourceGame.id}
+        game={sourceGame}
         moves={moves}
         template={frames[0].template}
-        dictionaryId={sourceGame.dictionaryId}
         solo={solo}
         replayIndex={index}
         highlightedMove={finalBoard ? inspectedMove : index}

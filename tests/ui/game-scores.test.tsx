@@ -772,7 +772,7 @@ test("the score chart starts over after a scoring reset and keeps the saved move
   expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toBe(
     "Move 2. Opponent 70 points, STEALER for 70 points, bingo. You 0 points",
   );
-  expect(screen.getByText("Tracked move history").parentElement?.textContent).toContain("(2)");
+  expect(screen.getByText("Move history").parentElement?.textContent).toContain("(2)");
   fireEvent.focus(screen.getByRole("slider"));
   expect(screen.getByRole("table", { name: "Tracked moves" }).querySelector("[data-score-highlighted]")).toBeTruthy();
   const scoring = { ...emptyScoring(), historyStart: 2 };

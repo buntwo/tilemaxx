@@ -1,20 +1,58 @@
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Play, Plus } from "lucide-react";
 import type { scoreHistoryMoves } from "../../shared/game-scoring";
-import type { BoardTemplate } from "../../shared/model";
+import type { BoardTemplate, Game } from "../../shared/model";
 import { trackedTurnLabel } from "../../shared/notation";
 import type { MoveStrengthResult } from "../../shared/move-strength";
+import type { ReviewMetrics } from "../../shared/review-luck";
 import type { PracticeRequest } from "../practice.worker";
+import { signedPoints } from "../score-tone";
 import { DefinitionWord } from "./MoveDefinitions";
 import { BingoBadge } from "./MoveWord";
 import { ScoreBreakdownContent } from "./ScoreBreakdown";
 import { usePractice } from "./usePractice";
+import { useReviewLuck } from "./useReviewLuck";
 import { useScoreTooltip } from "./useScoreTooltip";
 
 type HistoryMove = ReturnType<typeof scoreHistoryMoves>[number];
 type StrengthRequest = Extract<PracticeRequest, { kind: "move-strength" }>;
 const playerNames = { you: "You", opponent: "Opponent" } as const;
 const strengthSegmentStarts = [0, 20, 40, 60, 80];
+
+function replyImpact(denied: number | undefined) {
+  return denied === undefined ? undefined : -denied;
+}
+
+function HistoryValue({ label, short, value, decimals = 0 }: {
+  label: string;
+  short: string;
+  value: number | undefined;
+  decimals?: number;
+}) {
+  return (
+    <span title={label}>
+      <span className="visually-hidden">{label} </span>
+      <span aria-hidden="true">{short} </span>
+      {value === undefined
+        ? <><span aria-hidden="true">—</span><span className="visually-hidden">unavailable</span></>
+        : <strong>{value === 0 ? "0" : signedPoints(value, decimals)}</strong>}
+    </span>
+  );
+}
+
+function HistoryBar({ value, scale, band }: {
+  value: number | undefined;
+  scale: number;
+  band?: "expected" | "actual";
+}) {
+  if (!value) return null;
+  return (
+    <span className="score-history-bar" data-band={band}
+      data-direction={value > 0 ? "positive" : "negative"}
+      style={{ "--score-history-bar-width": `${50 * Math.min(1, Math.abs(value) / scale)}%` } as CSSProperties}
+    />
+  );
+}
 
 function historyRows(moves: readonly HistoryMove[], solo: boolean) {
   const opener = moves[0]?.player ?? "you";
@@ -74,9 +112,9 @@ function MoveCell({
 }
 
 export default function TrackedMoveHistory({
+  game,
   moves,
   template,
-  dictionaryId,
   solo,
   replayIndex,
   highlightedMove,
@@ -85,9 +123,9 @@ export default function TrackedMoveHistory({
   onAdd,
   onStartReplay,
 }: {
+  game: Game;
   moves: readonly HistoryMove[];
   template: BoardTemplate;
-  dictionaryId: string;
   solo?: true;
   replayIndex?: number;
   highlightedMove?: number;
@@ -96,10 +134,36 @@ export default function TrackedMoveHistory({
   onAdd?: () => void;
   onStartReplay?: (returnFocus: HTMLButtonElement) => void;
 }) {
+  const { dictionaryId } = game;
   const opener = moves[0]?.player ?? "you";
   const reply = opener === "you" ? "opponent" : "you";
   const players: HistoryMove["player"][] = solo ? ["you"] : [opener, reply];
   const { rows, leadScale } = useMemo(() => historyRows(moves, !!solo), [moves, solo]);
+  const [showLuck, setShowLuck] = useState(false);
+  const luck = useReviewLuck(showLuck ? game : undefined);
+  const analyzeHistory = useEffectEvent(() => {
+    const priority = replayIndex ?? highlightedMove;
+    luck.analyze(priority === undefined ? null : priority - 1);
+  });
+  useEffect(() => {
+    if (showLuck) analyzeHistory();
+  }, [showLuck, luck.timelineKey]);
+  const { metricsByMove, impactScale, failedTurns } = useMemo(() => {
+    const metricsByMove = new Map<number, ReviewMetrics>();
+    let impactScale = 25;
+    let failedTurns = 0;
+    for (const { key, input } of luck.turns) {
+      const metrics = luck.updates[key];
+      if (!metrics) continue;
+      metricsByMove.set(input.index + 1, metrics);
+      if (metrics.error) failedTurns++;
+      if (input.replyIndex !== undefined) {
+        metricsByMove.set(input.replyIndex + 1, metrics);
+        impactScale = Math.max(impactScale, Math.abs(metrics.expectedDenied ?? 0), Math.abs(metrics.actualDenied ?? 0));
+      }
+    }
+    return { metricsByMove, impactScale, failedTurns };
+  }, [luck.turns, luck.updates]);
   // Board and rack edits can recreate the history without changing any of the comparisons.
   const requestKey = useMemo(() => JSON.stringify({
     kind: "move-strength",
@@ -165,8 +229,24 @@ export default function TrackedMoveHistory({
     );
     const mainPoints = move.breakdown?.words[0].score;
     const crosses = move.breakdown ? move.breakdown.words.length - 1 : move.action ? 0 : undefined;
+    const metrics = metricsByMove.get(move.number);
+    const expected = replyImpact(metrics?.expectedDenied);
+    const actual = replyImpact(metrics?.actualDenied);
+    const own = move.player === "you";
     return (
       <td key={column} className="score-history-entry" data-player={move.player}>
+        {showLuck && (
+          <div className="score-history-bar-layer" aria-hidden="true">
+            {own ? (
+              <HistoryBar value={metrics?.luckRating} scale={100} />
+            ) : (
+              <>
+                <HistoryBar value={expected} scale={impactScale} band="expected" />
+                <HistoryBar value={actual} scale={impactScale} band="actual" />
+              </>
+            )}
+          </div>
+        )}
         <div className="score-history-move">
           {onEdit && !move.action ? (
             <button
@@ -191,24 +271,48 @@ export default function TrackedMoveHistory({
             {mainPoints !== undefined && <small>({mainPoints})</small>}
             <span>{move.score}</span>
           </button>
-          <div className="score-history-details">
-            <button
-              className="score-move-crosses"
-              {...scoreTooltip.triggerProps("crosses", `crosses-${move.number}`, crosses === undefined ? "Crosses unavailable" : `Xs ${crosses} for move ${move.number}`)}
-            >
-              Xs {crosses ?? "—"}
-            </button>
-          </div>
-          <span className="score-move-total" aria-label={`Running total ${move.total}`}>{move.total}</span>
+          {showLuck ? (
+            <div className="score-history-details score-history-values">
+              {own ? (
+                <>
+                  <HistoryValue label="Luck rating" short="Luck" value={metrics?.luckRating} />
+                  <HistoryValue label="Luck equity" short="Equity" value={metrics?.luckEquity} decimals={1} />
+                </>
+              ) : (
+                <>
+                  <HistoryValue label="Expected reply impact" short="Exp" value={expected} decimals={1} />
+                  <HistoryValue label="Actual reply impact" short="Actual" value={actual} />
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="score-history-details">
+                <button
+                  className="score-move-crosses"
+                  {...scoreTooltip.triggerProps("crosses", `crosses-${move.number}`, crosses === undefined ? "Crosses unavailable" : `Xs ${crosses} for move ${move.number}`)}
+                >
+                  Xs {crosses ?? "—"}
+                </button>
+              </div>
+              <span className="score-move-total" aria-label={`Running total ${move.total}`}>{move.total}</span>
+            </>
+          )}
         </div>
       </td>
     );
   }
 
   return (
-    <div className="score-history-section">
+    <div className="score-history-section" data-luck-defense={showLuck || undefined}>
       <div className="score-history-header">
-        <h3><span>Tracked move history</span> <small>({moves.length})</small></h3>
+        <div className="score-history-heading">
+          <h3><span>Move history</span> <small>({moves.length})</small></h3>
+          <label className="score-history-toggle">
+            <input type="checkbox" checked={showLuck} onChange={event => setShowLuck(event.currentTarget.checked)} />
+            Show luck/defense
+          </label>
+        </div>
         {onStartReplay && (
           <button
             type="button"
@@ -219,20 +323,32 @@ export default function TrackedMoveHistory({
           </button>
         )}
       </div>
+      {showLuck && (luck.error ? (
+        <p className="error" role="alert">{luck.error}</p>
+      ) : luck.progress ? (
+        <p role="status">{luck.progress.total
+          ? `Luck and defense · ${luck.progress.completed} of ${luck.progress.total} turns checked`
+          : "Calculating luck and defense…"}</p>
+      ) : !luck.turns.length ? (
+        <p role="status">Luck and defense are unavailable for this history.</p>
+      ) : !!failedTurns && (
+        <p role="status">Luck and defense analysis was incomplete for {failedTurns} {failedTurns === 1 ? "turn" : "turns"}.</p>
+      ))}
       {moves.length ? (
-        <table aria-label="Tracked moves" aria-busy={calculating || undefined}>
+        <table aria-label="Tracked moves" aria-busy={calculating || !!luck.progress || undefined}>
           <thead>
             <tr>
               {players.map((player) => (
                 <th key={player} scope="col" aria-label={playerNames[player]}>
-                  <span>{playerNames[player]}</span> <small>Pts / total</small>
+                  <span>{playerNames[player]}</span>{" "}
+                  <small>{showLuck ? (player === "you" ? "Pts / luck" : "Pts / reply impact") : "Pts / total"}</small>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {rows.map(({ number, slots, lead }) => {
-              const leader = lead > 0 ? "you" : lead < 0 ? "opponent" : undefined;
+              const leader = showLuck ? undefined : lead > 0 ? "you" : lead < 0 ? "opponent" : undefined;
               const magnitude = Math.abs(lead);
               return (
                 <tr

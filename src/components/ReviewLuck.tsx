@@ -1,11 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Game } from "../../shared/model";
-import { reviewDraws } from "../../shared/review-draws";
-import { refillKey, type ReviewMetrics } from "../../shared/review-luck";
-import { gameAnalysisTemplate } from "../game-analysis-template";
-import type { ReviewDrawUpdate } from "../review-draw-batch";
+import type { ReviewMetrics } from "../../shared/review-luck";
 import { scoreTone, signedPoints } from "../score-tone";
-import { usePractice } from "./usePractice";
+import { useReviewLuck } from "./useReviewLuck";
 
 function Metrics({ metrics }: { metrics: ReviewMetrics }) {
   const values = [
@@ -50,45 +46,19 @@ export default function ReviewLuck({
   turnCount: number;
   onSelect: (index: number | null) => void;
 }) {
-  const variant = gameAnalysisTemplate(game).englishVariant;
-  const turns = useMemo(
-    () =>
-      reviewDraws(game, variant).map((input) => ({
-        input,
-        key: JSON.stringify([
-          game.dictionaryId,
-          input.index,
-          input.replyIndex,
-          input.template.englishVariant,
-          refillKey(input),
-          input.rack,
-        ]),
-      })),
-    [game, variant],
-  );
-  const timelineKey = JSON.stringify(turns.map(({ key }) => key));
-  const [updates, setUpdates] = useState<Record<string, ReviewMetrics>>({});
-  const [overview, setOverview] = useState<{
-    key: string;
-    luck: ReviewDrawUpdate["gameLuck"];
-  }>();
-  const update = useCallback(
-    ({ key, metrics, gameLuck }: ReviewDrawUpdate) => {
-      setUpdates((previous) => ({ ...previous, [key]: metrics }));
-      setOverview({ key: timelineKey, luck: gameLuck });
-    },
-    [timelineKey],
-  );
-  const { run, reset, progress, error, result } = usePractice<
-    true,
-    ReviewDrawUpdate
-  >(update);
-  useEffect(reset, [reset, timelineKey]);
-  const priority = turns.find(
-    ({ input }) => input.index === selected || input.replyIndex === selected,
-  );
+  const {
+    turns,
+    turnAt,
+    updates,
+    gameLuck,
+    progress,
+    error,
+    result,
+    reset,
+    analyze,
+  } = useReviewLuck(game);
+  const priority = turnAt(selected);
   const metrics = priority && updates[priority.key];
-  const gameLuck = overview?.key === timelineKey ? overview.luck : undefined;
   const completed = turns.filter(({ key }) => updates[key]);
   const eligible = turns.filter(
     ({ input }) => input.refill?.size && input.rack !== undefined,
@@ -105,17 +75,7 @@ export default function ReviewLuck({
       aria-label="Luck and defense"
     >
       {!progress && !finished && (
-        <button
-          className="button primary"
-          onClick={() =>
-            run({
-              kind: "review-draw-batch",
-              dictionaryId: game.dictionaryId,
-              turns,
-              priority: priority?.key,
-            })
-          }
-        >
+        <button className="button primary" onClick={() => analyze(selected)}>
           Calculate luck and defense
         </button>
       )}

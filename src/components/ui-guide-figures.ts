@@ -238,7 +238,7 @@ export const guideFigures: GuideFigure[] = [
   },
   {
     tab: "Game scores",
-    title: "Game scores and tracked move history",
+    title: "Game scores and move history",
     src: scores,
     width: 654,
     height: 630,
@@ -253,7 +253,7 @@ export const guideFigures: GuideFigure[] = [
       {
         x: 205,
         y: 231,
-        name: "Tracked move history",
+        name: "Move history",
         hint: "Open a list of scored turns for both players.",
       },
       {

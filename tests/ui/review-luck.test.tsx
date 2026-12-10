@@ -1,10 +1,16 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
+import { archiveForReview } from "../../shared/archive-history";
+import { gameReplayTimeline } from "../../shared/game-replay";
 import { emptyBoard, type Game } from "../../shared/model";
 import { PRESETS } from "../../shared/presets";
+import type { ReviewMetrics } from "../../shared/review-luck";
 import { ComputeWorkerLimit } from "../../src/components/ComputeWorkerLimit";
+import { ReplayScores } from "../../src/components/GameReplay";
+import GameScores from "../../src/components/GameScores";
 import TurnReview from "../../src/components/TurnReview";
+import type { PracticeRequest } from "../../src/practice.worker";
 import type {
   ReviewDrawBatchRequest,
   ReviewDrawUpdate,
@@ -13,15 +19,20 @@ import type {
 class ReviewWorker {
   static instances: ReviewWorker[] = [];
   onmessage?: (message: { data: unknown }) => void;
-  postMessage = vi.fn<(job: ReviewDrawBatchRequest) => void>();
+  postMessage = vi.fn<(job: PracticeRequest) => void>();
   terminate = vi.fn();
   constructor() {
     ReviewWorker.instances.push(this);
   }
-  publish(job: ReviewDrawBatchRequest, index: number, completed: number) {
+  publish(
+    job: ReviewDrawBatchRequest,
+    index: number,
+    completed: number,
+    metrics?: ReviewMetrics,
+  ) {
     const update: ReviewDrawUpdate = {
       key: job.turns[index].key,
-      metrics: {
+      metrics: metrics ?? {
         luckRating: 30,
         luckEquity: 2.5,
         actualDenied: 0,
@@ -126,7 +137,17 @@ function start() {
     screen.getByRole("button", { name: "Calculate luck and defense" }),
   );
   const worker = ReviewWorker.instances.at(-1)!;
-  return { worker, job: worker.postMessage.mock.calls[0][0] };
+  const job = worker.postMessage.mock.calls[0][0];
+  if (job.kind !== "review-draw-batch")
+    throw new Error("Expected a luck and defense batch.");
+  return { worker, job };
+}
+
+function historyBatches() {
+  return ReviewWorker.instances.flatMap((worker) => {
+    const job = worker.postMessage.mock.calls[0]?.[0];
+    return job?.kind === "review-draw-batch" ? [{ worker, job }] : [];
+  });
 }
 
 test("luck and defense starts on demand, prioritizes the selected turn, and streams across navigation", () => {
@@ -180,4 +201,106 @@ test("editing the actual rack stops stale work and keeps the unchanged turn avai
   expect(retry.job.turns[1].key).not.toBe(job.turns[1].key);
   unmount();
   expect(retry.worker.terminate).toHaveBeenCalledOnce();
+});
+
+test("live history switches from scores to luck and attaches signed impact to the reply", () => {
+  ReviewWorker.instances = [];
+  vi.stubGlobal("Worker", ReviewWorker);
+  const game = sample();
+  render(
+    <GameScores
+      game={game}
+      onToggle={vi.fn()}
+      onRecord={vi.fn()}
+      onCorrection={vi.fn()}
+      onChange={vi.fn()}
+    />,
+  );
+  const table = screen.getByRole("table", { name: "Tracked moves" });
+  const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+    name: "Show luck/defense",
+  });
+  expect(toggle.checked).toBe(false);
+  expect(within(table).getAllByText("Pts / total")).toHaveLength(2);
+  expect(table.querySelector("[data-score-leader]")).toBeTruthy();
+  expect(historyBatches()).toHaveLength(0);
+
+  fireEvent.click(toggle);
+  const [{ worker, job }] = historyBatches();
+  expect(table.getAttribute("aria-busy")).toBe("true");
+  expect(within(table).getByText("Pts / reply impact")).toBeTruthy();
+  expect(table.querySelector("[data-score-leader]")).toBeNull();
+  expect(within(table).queryByText("Xs 0")).toBeNull();
+
+  worker.publish(job, 0, 1, { luckRating: 80, luckEquity: 14.5 });
+  worker.publish(job, 1, 2, {
+    luckRating: -60,
+    luckEquity: -8.5,
+    expectedDenied: 12.5,
+    actualDenied: -6,
+  });
+  const [first, reply, next] = Array.from(
+    table.querySelectorAll("td.score-history-entry"),
+  );
+  expect(within(first as HTMLElement).getByText("+80")).toBeTruthy();
+  expect(
+    first.querySelector(".score-history-bar")?.getAttribute("data-direction"),
+  ).toBe("positive");
+  expect(within(next as HTMLElement).getByText("−8.5")).toBeTruthy();
+  expect(
+    next.querySelector(".score-history-bar")?.getAttribute("data-direction"),
+  ).toBe("negative");
+  expect(within(reply as HTMLElement).getByText("−12.5")).toBeTruthy();
+  expect(within(reply as HTMLElement).getByText("+6")).toBeTruthy();
+  expect(
+    reply
+      .querySelector('[data-band="expected"]')
+      ?.getAttribute("data-direction"),
+  ).toBe("negative");
+  expect(
+    reply.querySelector('[data-band="actual"]')?.getAttribute("data-direction"),
+  ).toBe("positive");
+
+  fireEvent.click(toggle);
+  expect(worker.terminate).toHaveBeenCalledOnce();
+  expect(within(table).queryByText("−12.5")).toBeNull();
+  expect(within(table).getAllByText("Pts / total")).toHaveLength(2);
+  expect(table.querySelector("[data-score-leader]")).toBeTruthy();
+});
+
+test("archived history analyzes the selected turn first and keeps working while seeking", () => {
+  ReviewWorker.instances = [];
+  vi.stubGlobal("Worker", ReviewWorker);
+  const game = archiveForReview(sample());
+  const timeline = gameReplayTimeline(game);
+  const seek = vi.fn();
+  const replay = (index: number) => (
+    <ReplayScores
+      {...timeline}
+      sourceGame={game}
+      index={index}
+      onReview={vi.fn()}
+      seek={seek}
+    />
+  );
+  const { rerender } = render(replay(2));
+  const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+    name: "Show luck/defense",
+  });
+  expect(toggle.checked).toBe(false);
+  fireEvent.click(toggle);
+  const [{ worker, job }] = historyBatches();
+  expect(job.priority).toBe(
+    job.turns.find((turn) => turn.input.replyIndex === 1)?.key,
+  );
+  rerender(replay(3));
+  expect(toggle.checked).toBe(true);
+  expect(historyBatches()).toHaveLength(1);
+  expect(worker.terminate).not.toHaveBeenCalled();
+  worker.publish(job, 1, 1, { actualDenied: 0, expectedDenied: 0 });
+  const reply = screen
+    .getByRole("button", { name: "Replay move 2: Pass" })
+    .closest("td")!;
+  expect(within(reply).getAllByText("0")).toHaveLength(3);
+  expect(reply.querySelector(".score-history-bar")).toBeNull();
 });

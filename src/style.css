@@ -1598,6 +1598,7 @@ label + label {
 }
 .score-history-section {
   --score-history-inset: 5px;
+  --score-history-divider: color-mix(in srgb, var(--muted) 28%, var(--line));
   border-top: 1px solid var(--line);
   margin-top: 12px;
   container: score-history / inline-size;
@@ -1606,8 +1607,27 @@ label + label {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 0 8px;
   min-height: 34px;
+}
+.score-history-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.score-history-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  white-space: nowrap;
+  min-height: 34px;
+}
+.score-history-toggle input {
+  margin: 0;
+  accent-color: var(--primary);
 }
 .score-history-header h3 {
   margin: 0;
@@ -1619,7 +1639,7 @@ label + label {
   padding-inline: 5px;
   white-space: nowrap;
 }
-.phone-layout .score-history-replay { min-height: 44px; }
+.phone-layout :is(.score-history-replay, .score-history-toggle) { min-height: 44px; }
 .score-history-section table {
   width: min(100%, 514px);
   table-layout: fixed;
@@ -1632,16 +1652,16 @@ label + label {
 .score-history-section :is(th, td) {
   border-bottom: 1px solid var(--line);
 }
-.score-history-section th + th,
-.score-history-section td + td { position: relative; }
+.score-history-section :is(th + th, td) { position: relative; }
 .score-history-section th + th::before,
 .score-history-section td + td::before {
   content: "";
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
-  inline-size: 1px;
-  background: var(--line);
+  inline-size: 2px;
+  background: var(--score-history-divider);
+  z-index: 1;
   pointer-events: none;
 }
 .score-history-section tbody tr:last-child td { border-bottom-color: transparent; }
@@ -1652,6 +1672,7 @@ label + label {
 }
 .score-history-section th {
   padding: 6px var(--score-history-inset);
+  border-bottom: 2px solid var(--score-history-divider);
   color: var(--muted);
   font-size: 11px;
   text-align: start;
@@ -1684,6 +1705,27 @@ label + label {
 .score-history-section [data-score-lead-side="second"] td:last-child {
   background-position: left center;
 }
+.score-history-bar-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.score-history-bar {
+  position: absolute;
+  inset-block: 0;
+  inline-size: var(--score-history-bar-width);
+}
+.score-history-bar[data-direction="positive"] {
+  inset-inline-start: 50%;
+  background: color-mix(in srgb, var(--value-good) 19%, transparent);
+}
+.score-history-bar[data-direction="negative"] {
+  inset-inline-end: 50%;
+  background: color-mix(in srgb, var(--value-bad) 19%, transparent);
+}
+.score-history-bar[data-band="expected"] { inset-block-end: 50%; }
+.score-history-bar[data-band="actual"] { inset-block-start: 50%; }
+.score-history-section[data-luck-defense] .score-history-move { position: relative; }
 .score-history-section .score-history-empty {
   color: var(--muted);
   vertical-align: middle;
@@ -1746,6 +1788,13 @@ label + label {
   gap: 6px;
   white-space: nowrap;
 }
+.score-history-details.score-history-values {
+  grid-area: 2 / 2 / 2 / 4;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+.score-history-values strong { color: var(--text); }
 .score-history-section :is(small, p, .score-move-index, .score-edit-move, .score-move-total, .score-history-details) {
   color: var(--muted);
   font-size: 11px;

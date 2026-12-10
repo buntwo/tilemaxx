@@ -312,9 +312,9 @@ export default function GameScores({
         />
       )}
       <TrackedMoveHistory
+        game={game}
         moves={moves}
         template={game.template}
-        dictionaryId={game.dictionaryId}
         solo={solo}
         highlightedMove={chartMoves.length ? inspectedMove : undefined}
         onSelect={(number) => openReview(number - 1)}
