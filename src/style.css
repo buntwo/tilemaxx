@@ -2384,6 +2384,8 @@ label + label {
   --move-heat-low: light-dark(#0b3223, #0a291c);
   --move-heat-high: light-dark(#a8dfa5, #9fe3a5);
   --move-heat-outline-color: light-dark(#195538, #a4e9b7);
+  --board-corner-inset: 1px;
+  --board-corner-outset: -2.2px;
 }
 .move-heatmap-board .board-cell-overlay {
   background: var(--surface);
@@ -5253,16 +5255,21 @@ label + label {
 .square[data-entry-preview="solid"] {
   --entry-preview: #8ec098;
 }
-:is(.board-grid, .board-tiles):has(> .entry-direction-outline) {
+:is(.board-grid, .board-tiles):has(> .board-corner-outline) {
   position: relative;
 }
-.entry-direction-outline {
+@property --board-corner-inset {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.board-corner-outline {
   position: absolute;
   z-index: 1;
-  inset: 0;
+  inset: var(--board-corner-inset, 0px);
   pointer-events: none;
 }
-.entry-direction-outline > span {
+.board-corner-outline > span {
   position: absolute;
   box-sizing: border-box;
   width: clamp(4px, calc(var(--board-cell-size) / 3), 11px);
@@ -5270,38 +5277,43 @@ label + label {
   border: 0 solid #fff;
   filter: drop-shadow(0 0 1px #212925) drop-shadow(0 0 0.5px #212925);
 }
-.entry-direction-outline > span:nth-child(1) {
+.board-corner-outline > span:nth-child(1) {
   top: 0;
   left: 0;
   border-width: 2px 0 0 2px;
   border-top-left-radius: 6px;
 }
-.entry-direction-outline > span:nth-child(2) {
+.board-corner-outline > span:nth-child(2) {
   top: 0;
   right: 0;
   border-width: 2px 2px 0 0;
   border-top-right-radius: 6px;
 }
-.entry-direction-outline > span:nth-child(3) {
+.board-corner-outline > span:nth-child(3) {
   bottom: 0;
   right: 0;
   border-width: 0 2px 2px 0;
   border-bottom-right-radius: 6px;
 }
-.entry-direction-outline > span:nth-child(4) {
+.board-corner-outline > span:nth-child(4) {
   bottom: 0;
   left: 0;
   border-width: 0 0 2px 2px;
   border-bottom-left-radius: 6px;
 }
+.heatmap-preview-outline { z-index: 3; }
 @media (prefers-reduced-motion: no-preference) {
   .entry-direction-outline {
-    animation: entry-direction-outline-resize 900ms ease-in-out infinite alternate;
+    animation: board-corner-pulse 900ms ease-in-out infinite alternate;
+  }
+  /* The runs share one animation clock when moving between previews. */
+  .move-heatmap-board:has(.heatmap-preview-outline):not(.app-shell[data-static-previews] *) {
+    animation: board-corner-pulse 600ms ease-in-out infinite alternate;
   }
 }
-@keyframes entry-direction-outline-resize {
-  from { inset: 1px; }
-  to { inset: -3px; }
+@keyframes board-corner-pulse {
+  from { --board-corner-inset: 1px; }
+  to { --board-corner-inset: var(--board-corner-outset, -3px); }
 }
 .square:is([data-entry-preview="invalid"], [data-entry-preview="ghost-invalid"]) {
   --entry-preview: light-dark(#c65e53, #df786c);
@@ -5364,37 +5376,15 @@ label + label {
   }
 }
 .move-heatmap-board .square.occupied.ghost {
-  --heatmap-preview-border: #ffc4a6;
   z-index: 1;
   background: none;
   color: #fff;
 }
 .move-heatmap-board .square.ghost > .board-cell-overlay { visibility: hidden; }
-@property --heatmap-preview-spread {
-  syntax: "<length>";
-  inherits: true;
-  initial-value: 0px;
-}
 .move-heatmap-board .square.occupied.ghost::before {
-  inset: .5px;
   background: #28323e;
-  box-shadow:
-    inset 0 0 0 1.25px var(--heatmap-preview-border),
-    0 0 0 var(--heatmap-preview-spread, 0px) var(--heatmap-preview-border);
+  box-shadow: none;
   transform: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  /* Keep one clock for the board so tiles join the same breath when the preview changes. */
-  .move-heatmap-board:not(.app-shell[data-static-previews] *) {
-    animation: heatmap-preview-breath 1550ms ease-in-out infinite paused;
-  }
-  .move-heatmap-board:has(.board-grid.has-move-preview) {
-    animation-play-state: running;
-  }
-}
-@keyframes heatmap-preview-breath {
-  0%, 100% { --heatmap-preview-spread: 0px; }
-  50% { --heatmap-preview-spread: 2px; }
 }
 .square.occupied:is(.archive-edit, .trial-tile),
 .board-legend .archive-edit {

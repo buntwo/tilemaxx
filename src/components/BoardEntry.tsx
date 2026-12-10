@@ -1024,7 +1024,7 @@ export function BoardInput({
         definedWordCells={definedWordCells}
         defining={defining}
         showPremiums={showPremiums && !coverage}
-        showHeatmapMiniTiles={!!coverage}
+        moveHeatmap={!!coverage}
         onDefine={lookupLanguage ? openDefinition : undefined}
         keepInputFocus={!toggleMark}
         coordinateSelection={

@@ -9070,6 +9070,7 @@ test.each([390, 1200])("the Possible moves heatmap updates bingo trophies during
   const [result] = await screen.findAllByRole("button", { name: /^RETAINS, / });
   expect(result.querySelectorAll(".bingo-badge .lucide-trophy")).toHaveLength(1);
   const trophies = () => document.querySelectorAll(".board-entry .heatmap-bingo-end");
+  const brackets = () => document.querySelectorAll(".board-entry .heatmap-preview-outline");
   expect(trophies()).toHaveLength(0);
   await user.click(cell("Move heatmap"));
 
@@ -9094,6 +9095,7 @@ test.each([390, 1200])("the Possible moves heatmap updates bingo trophies during
   expect(east.querySelector(".heatmap-bingo-end")).toBeNull();
   expect(east.title).not.toContain("far end of a possible bingo");
   expect(trophies()).toHaveLength(5);
+  expect(brackets()).toHaveLength(1);
   if (width !== 390) {
     await user.unhover(move);
     expect(trophies()).toHaveLength(6);
@@ -9102,8 +9104,46 @@ test.each([390, 1200])("the Possible moves heatmap updates bingo trophies during
   expect(east.classList.contains("ghost")).toBe(false);
   expect(east.querySelector(".heatmap-bingo-end")).toBeTruthy();
   expect(trophies()).toHaveLength(13);
+  expect(brackets()).toHaveLength(0);
   await user.click(cell("Done"));
   expect(trophies()).toHaveLength(0);
+});
+
+test("heatmap preview brackets frame separate runs of new tiles across and down", async () => {
+  vi.stubGlobal("Worker", class extends SolverWorker {
+    protected override words = ["PLANET", "TAR", "TARPS"];
+  });
+  const initial = { ...game(), rack: "PLNETSS", revision: 1 };
+  initial.board[97] = "T";
+  initial.board[112] = "A";
+  initial.board[127] = "R";
+  remote.games[0] = initial;
+  const user = await start(1200);
+  await screen.findByRole("button", { name: /^H8: A/ });
+  await user.click(cell("Find moves"));
+  const across = await screen.findByRole("button", { name: /^PLANET, .*8F across/ });
+  const down = await screen.findByRole("button", { name: /^TARPS, .*H7 down/ });
+  const brackets = () => [...document.querySelectorAll<HTMLElement>(".board-entry .heatmap-preview-outline")];
+  const gridAreas = () => brackets().map(({ style }) => [
+    Number(style.gridRowStart), Number(style.gridColumnStart),
+    Number(style.gridRowEnd), Number(style.gridColumnEnd),
+  ]);
+  await user.hover(across);
+  expect(brackets()).toHaveLength(0);
+  await user.click(cell("Move heatmap"));
+  await user.hover(across);
+  const offset = brackets()[0]?.parentElement?.classList.contains("board-tiles") ? 1 : 2;
+  expect(gridAreas()).toEqual([
+    [7 + offset, 5 + offset, 8 + offset, 7 + offset],
+    [7 + offset, 8 + offset, 8 + offset, 11 + offset],
+  ]);
+  expect(brackets().every((bracket) => bracket.childElementCount === 4)).toBe(true);
+  await user.hover(down);
+  expect(gridAreas()).toEqual([
+    [9 + offset, 7 + offset, 11 + offset, 8 + offset],
+  ]);
+  await user.click(cell("Done"));
+  expect(brackets()).toHaveLength(0);
 });
 
 test.each([

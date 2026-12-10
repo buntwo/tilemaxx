@@ -55,6 +55,25 @@ function EntryChevrons({ direction, style }: { direction: EntryChevron; style?: 
   );
 }
 
+function heatmapPreviewOutlines(
+  placed: ReadonlyMap<number, string>,
+  board: BoardState,
+  size: number,
+): EntryOutline[] {
+  const indices = [...placed.keys()].filter((index) => !board[index]).sort((a, b) => a - b);
+  if (!indices.length) return [];
+  const sameRow = Math.floor(indices[0] / size) === Math.floor(indices[indices.length - 1] / size);
+  const direction = sameRow ? "across" : "down";
+  const step = sameRow ? 1 : size;
+  const outlines: EntryOutline[] = [];
+  for (const index of indices) {
+    const previous = outlines.at(-1);
+    if (previous && previous.last + step === index) previous.last = index;
+    else outlines.push({ direction, first: index, last: index });
+  }
+  return outlines;
+}
+
 export default function Board({
   template,
   board,
@@ -89,7 +108,7 @@ export default function Board({
   definedWordCells,
   defining = false,
   showPremiums = false,
-  showHeatmapMiniTiles = false,
+  moveHeatmap = false,
   onDefine,
   zoom,
 }: {
@@ -128,7 +147,7 @@ export default function Board({
   definedWordCells?: ReadonlySet<number>;
   defining?: boolean;
   showPremiums?: boolean;
-  showHeatmapMiniTiles?: boolean;
+  moveHeatmap?: boolean;
   onDefine?: (tile: HTMLButtonElement, index: number) => boolean;
   zoom?: BoardZoom;
 }) {
@@ -188,7 +207,7 @@ export default function Board({
   ));
   // The non-zoom grid has a coordinate header row and column.
   const tileGridStart = zoomLayout ? 1 : 2;
-  function entryGridArea(first: number, last = first): CSSProperties {
+  function tileGridArea(first: number, last = first): CSSProperties {
     return {
       gridRowStart: Math.floor(first / n) + tileGridStart,
       gridRowEnd: Math.floor(last / n) + tileGridStart + 1,
@@ -197,25 +216,23 @@ export default function Board({
     };
   }
   const hasEntryOutlines = !!entryOutlines?.length;
-  const entryOverlays = hasEntryOutlines && (
-    <>
-      {entryOutlines.map(({ direction, first, last }) => (
-        <span
-          key={`${direction}-${first}`}
-          className="entry-direction-outline"
-          aria-hidden="true"
-          data-direction={direction}
-          style={entryGridArea(first, last)}
-        >
-          <span /><span /><span /><span />
-        </span>
-      ))}
-      {/* As grid siblings, the chevrons can stack above the outlines. */}
-      {Array.from(entryChevrons ?? [], ([index, direction]) => (
-        <EntryChevrons key={index} direction={direction} style={entryGridArea(index)} />
-      ))}
-    </>
-  );
+  const cornerOutlines = moveHeatmap ? heatmapPreviewOutlines(placed, board, n) : entryOutlines;
+  const cornerClass = moveHeatmap ? "heatmap-preview-outline" : "entry-direction-outline";
+  const corners = cornerOutlines?.map(({ direction, first, last }) => (
+    <span
+      key={`${cornerClass}-${first}`}
+      className={`board-corner-outline ${cornerClass}`}
+      aria-hidden="true"
+      data-direction={direction}
+      style={tileGridArea(first, last)}
+    >
+      <span /><span /><span /><span />
+    </span>
+  ));
+  // As grid siblings, the chevrons can stack above the outlines.
+  const entryIndicators = hasEntryOutlines && Array.from(entryChevrons ?? [], ([index, direction]) => (
+    <EntryChevrons key={index} direction={direction} style={tileGridArea(index)} />
+  ));
 
   function renderSquare(i: number) {
     const entryTile = entryTiles?.get(i);
@@ -370,7 +387,7 @@ export default function Board({
             rules={template.rules}
             hidePoints={!!missing}
             premium={revealedPremium}
-            mini={showHeatmapMiniTiles && !!overlay && !overlay.dimmed && !!board[i] && !draft}
+            mini={moveHeatmap && !!overlay && !overlay.dimmed && !!board[i] && !draft}
           />
         ) : autoEntryStar ? (
           <Sparkles className="auto-entry-star" aria-hidden="true" />
@@ -472,7 +489,8 @@ export default function Board({
               <div className="board-tiles">
                 {Array.from({ length: n * n }, (_, index) => renderSquare(index))}
                 {gridOverlay}
-                {entryOverlays}
+                {corners}
+                {entryIndicators}
               </div>
               {activeZoom?.showPreview && (
                 <BoardZoomPreview template={template} board={board} preview={previewTiles} />
@@ -491,7 +509,8 @@ export default function Board({
           </>
         )}
         {!zoomLayout && gridOverlay}
-        {!zoomLayout && entryOverlays}
+        {!zoomLayout && corners}
+        {!zoomLayout && entryIndicators}
         {overlay}
       </div>
       {coordinateSelection && (
