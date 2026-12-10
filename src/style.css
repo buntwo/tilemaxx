@@ -5380,6 +5380,9 @@ label + label {
   background: color-mix(in srgb, var(--entry-preview) 49%, var(--cell));
   color: light-dark(#622323, #fae5e2);
 }
+.square[data-entry-preview].blank > .tile-face-content {
+  color: #fff;
+}
 .auto-entry-error { color: var(--tile-warning); }
 .square.occupied.ghost {
   background: var(--cell);
@@ -5401,7 +5404,6 @@ label + label {
 }
 :where(:root[data-blank-tile-text]) :is(
   .square.occupied.ghost:not([data-revealed-premium], .move-heatmap-board *),
-  .square[data-entry-preview],
   .rack-tile.move-preview .rack-face
 ).blank > .tile-face-content {
   color: var(--blank-letter-ink);

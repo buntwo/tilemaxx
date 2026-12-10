@@ -5005,7 +5005,12 @@ test("Auto shows the blank immediately at the next square in each direction", as
   await user.keyboard("T{ArrowDown}");
   expect(cell("J8: T, across preview").dataset.entryIndicator).toBeUndefined();
   expect(cell("H10: T, down preview").dataset.entryIndicator).toBe("down");
-  expect(cell("H9: A blank, down preview").dataset.entryPreview).toBe("solid");
+  const selectedBlank = cell("H9: A blank, down preview");
+  const alternateBlank = cell("I8: A blank, across preview");
+  expect(selectedBlank.matches(".blank[data-entry-preview=solid]")).toBe(true);
+  expect(alternateBlank.matches(".blank[data-entry-preview=ghost]")).toBe(true);
+  expect(selectedBlank.querySelector(".tile-points")?.textContent).toBe("0");
+  expect(cell("H10: T, down preview").matches("[data-entry-preview=solid]:not(.blank)")).toBe(true);
   expect(current().board[112]).toBe("");
   await user.keyboard("{Enter}");
   expect([112, 127, 142].map((index) => current().board[index])).toEqual(["C", "a", "T"]);
