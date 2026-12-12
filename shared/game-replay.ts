@@ -291,26 +291,39 @@ function recoverReplay(
   const solo = !!source.solo;
   const ownRacks: (string | undefined)[] = [];
   let laterBoard = source.board;
-  let laterRack = useFinal ? source.rack : undefined;
+  let laterPremiums = template.premiums;
+  let laterRack = useFinal && !source.scoring?.pendingBase ? source.rack : undefined;
+  const end = source.scoring?.end;
   for (let i = turns.length - 1; i >= 0; i--) {
     const position = positions[i];
     const opponent = turns[i].move.player === "opponent";
+    const atTurn = boardTemplate(position);
     let own = opponent ? position?.observerRack : position?.rack;
     if (!solo && opponent && position && own === undefined && !correctionAfter[i]) {
-      // The opponent's endgame placements must fit the exact remaining pool.
-      // Across matching boards, our rack could not refill during their turn.
-      const candidate = (laterRack !== undefined && matchesBoardAfter(position, laterBoard)
-        ? laterRack
-        : savedTurns[i]?.observerRack);
-      if (candidate && rackLetters(candidate) && candidate.length <= template.rackSize) {
-        const atTurn = boardTemplate(position);
-        const pool = unseenTiles({ board: position.board, rack: candidate }, atTurn);
-        if (exactOpponentRack(position.board, position.tiles, atTurn, pool))
+      // Our rack carries across an opponent's turn when the saved boards join up.
+      let candidate = savedTurns[i]?.observerRack;
+      if (matchesBoardAfter(position, laterBoard) &&
+          atTurn.premiums.every((premium, index) => premium === laterPremiums[index])) {
+        if (useFinal && i === turns.length - 1 && !source.scoring?.pendingBase &&
+            end && "out" in end && end.out === "opponent") {
+          // A confirmed rack-out leaves every off-board tile on our rack.
+          candidate ??= endgameOpponentRack(unseenTiles({ board: laterBoard, rack: "" }, atTurn), template.rackSize);
+        }
+        candidate ??= laterRack;
+      }
+      if (candidate !== undefined && candidate.length <= template.rackSize) {
+        if (rackLetters(candidate).length === template.rackSize) {
+          if (!unseenTiles({ board: boardAfter(position), rack: candidate }, atTurn).excess.length)
+            own = candidate;
+        } else if (exactOpponentRack(position.board, position.tiles, atTurn,
+          unseenTiles({ board: position.board, rack: candidate }, atTurn))) {
           own = candidate;
+        }
       }
     }
     ownRacks[i] = own;
     laterBoard = position?.board ?? [];
+    laterPremiums = atTurn.premiums;
     laterRack = own;
   }
   const first = positions[0];

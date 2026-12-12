@@ -306,6 +306,75 @@ test("replay infers a refill from the next matching rack, preserving duplicates 
   assert.deepEqual(gameReplayTimeline({ ...archived, rack: "O" }).frames[1].draw, { tiles: "?EO", count: 3 });
 });
 
+test("replay recovers a draw across an opponent turn without a saved rack", () => {
+  const board = emptyBoard(15);
+  const afterCat = board.slice();
+  afterCat.splice(111, 3, "C", "A", "T");
+  const afterCats = afterCat.slice();
+  afterCats[114] = "S";
+  const moves: TrackedMove[] = [
+    { player: "you", word: "CAT", score: 10, at: "1", review: {
+      board, rack: "CATEEIN", dictionaryId: "test",
+      tiles: [{ index: 111, letter: "C" }, { index: 112, letter: "A" }, { index: 113, letter: "T" }],
+    } },
+    { player: "opponent", word: "CATS", score: 6, at: "2", review: {
+      board: afterCat, dictionaryId: "test", tiles: [{ index: 114, letter: "S" }],
+    } },
+    { player: "you", word: "SCAT", score: 6, at: "3", review: {
+      board: afterCats, rack: "INE?OEE", dictionaryId: "test", tiles: [{ index: 110, letter: "s" }],
+    } },
+  ];
+  const game = gameWithMoves(moves);
+  const { frames } = gameReplayTimeline(archiveGame(game));
+  assert.deepEqual(frames[1].draw, { tiles: "?EO", count: 3 });
+  assert.equal(frames[2].observerRack, "INE?OEE");
+  assert.deepEqual(archiveForReview(game).archivedState?.replayRecovery?.[0]?.draw, frames[1].draw);
+
+  const correction = { label: "Confirmed board correction", at: "2.5", board: afterCats, rack: "INE?OEE" };
+  assert.deepEqual(gameReplayTimeline(archiveForReview({ ...game, past: [correction] })).frames[1].draw,
+    { tiles: "", count: 3 });
+
+  moves[2].review!.rack = "INA?OUV";
+  assert.deepEqual(gameReplayTimeline(archiveGame(game)).frames[1].draw, { tiles: "", count: 3 });
+  moves[1].review!.observerRack = "INE?OEE";
+  assert.deepEqual(gameReplayTimeline(archiveGame(game)).frames[1].draw, { tiles: "?EO", count: 3 });
+});
+
+test("a confirmed opponent rack-out recovers a final draw from the board", () => {
+  const board = emptyBoard(15);
+  board[112] = "O";
+  const afterZoo = board.slice();
+  afterZoo[111] = "Z";
+  afterZoo[113] = "O";
+  const theirs = "PLEATED";
+  const opponentTiles = [...theirs].map((letter, offset) => ({ index: 97 + offset, letter }));
+  const final = afterZoo.slice();
+  for (const { index, letter } of opponentTiles) final[index] = letter;
+  const rack = "ZONAAEE";
+  const game = {
+    ...gameWithMoves([
+      { player: "you", word: "ZOO", score: 12, at: "1", review: {
+        board, rack, dictionaryId: "test", tiles: [{ index: 111, letter: "Z" }, { index: 113, letter: "O" }],
+      } },
+      { player: "opponent", word: theirs, score: 75, at: "2", review: {
+        board: afterZoo, dictionaryId: "test", tiles: opponentTiles,
+      } },
+    ]),
+    board: final,
+    rack: "AAEEN",
+    scoring: { ...emptyScoring(), end: { out: "opponent" as const, rackPoints: 5 } },
+    template: {
+      ...PRESETS[0],
+      tileCounts: Object.fromEntries(TILE_SYMBOLS.map((tile) =>
+        [tile, [...rack, ...theirs, "O", "O"].filter((letter) => letter === tile).length])),
+    },
+  };
+  const [, own, opponent] = gameReplayTimeline(archiveGame(game)).frames;
+  assert.deepEqual(own.draw, { tiles: "O", count: 1 });
+  assert.equal(own.afterRack, "AAEENO");
+  assert.equal(opponent.observerRack, "AAEENO");
+});
+
 test("replay shows a short solo refill and skips the shelf when the bag is empty", () => {
   const board = emptyBoard(15);
   const move: TrackedMove = {
