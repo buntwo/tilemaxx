@@ -108,6 +108,11 @@ export type RecoveredReplayTurn = {
   afterRack?: string;
   draw?: ReplayDraw;
 };
+export type OpponentRack = {
+  // Physical tiles before the recorded move. Dots preserve unfilled slots.
+  tiles: string;
+  complete: boolean;
+};
 export interface PlayerScore {
   points: number;
   moves: number;
@@ -197,6 +202,8 @@ export interface Game extends Position {
   archived: boolean;
   archivedBoard?: Board;
   archivedState?: ArchiveState;
+  // Entered rack evidence is independent of the position saved at archiving.
+  opponentRacks?: Record<string, OpponentRack>;
   // Recovery carried forward when an archived game is resumed.
   replayRecovery?: (RecoveredReplayTurn | null)[];
   savedBoardWordScores?: SavedBoardWordScores;

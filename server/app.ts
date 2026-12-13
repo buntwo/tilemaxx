@@ -27,6 +27,7 @@ import { profileVocabularySource, type ProfileVocabularySource } from "./profile
 import { profileVocabularyVersion } from "../shared/profile-vocabulary";
 import { definitionLanguages } from "../shared/definitions";
 import { normalizeWord, playableWord } from "../shared/alphabet";
+import { checkChangedOpponentRacks } from "../shared/replay-opponent-racks";
 
 const definitionQuery = z.object({
   language: z.enum(definitionLanguages),
@@ -266,6 +267,13 @@ function createDataRouter(
     ) {
       res.status(400).json({ error: "Invalid game identity or dictionary." });
       return;
+    }
+    if (current.revision === game.revision) {
+      const rackError = checkChangedOpponentRacks(game, current);
+      if (rackError) {
+        res.status(422).json({ error: rackError });
+        return;
+      }
     }
     const saved = store.saveGame(game);
     if (!saved) {

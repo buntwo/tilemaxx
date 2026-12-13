@@ -77,6 +77,8 @@ export default function RackEntry({
   replayFrame,
   recordedPreview,
   replayRackLayout,
+  onSaveOpponentRack,
+  onEditOpponentRack,
   drawShelf,
   recordingExchange,
   onReviewExchange,
@@ -102,6 +104,8 @@ export default function RackEntry({
   replayFrame?: ReplayFrame;
   recordedPreview?: boolean;
   replayRackLayout?: ReplayRackLayout;
+  onSaveOpponentRack?: (key: string, tiles: string) => string | undefined;
+  onEditOpponentRack?: () => void;
   drawShelf?: boolean;
   recordingExchange?: RackExchangeEntry;
   onReviewExchange?: (slots: number[]) => void;
@@ -143,6 +147,11 @@ export default function RackEntry({
   const bagInvalid = recordedBag?.invalid ?? tileCountsInvalid;
   const bagStatus = bagInvalid ? `${bagEstimate}, check tile counts` : bagEstimate;
   const recordedOpponent = replayFrame?.move?.player === "opponent";
+  const opponentEntry = onSaveOpponentRack ? replayRackLayout?.opponentEntry : undefined;
+  const [opponentDraft, setOpponentDraft] = useState<string>();
+  const [opponentRackError, setOpponentRackError] = useState("");
+  const displayedRack = opponentEntry ? opponentDraft ?? game.rack : game.rack;
+  const opponentRackChanged = !!opponentEntry && displayedRack !== game.rack;
   const tools = useRef<HTMLDetailsElement>(null);
   const openExchange = useRef<{ reveal: boolean }>(null);
   const exchangeButton = useRef<HTMLButtonElement>(null);
@@ -157,7 +166,7 @@ export default function RackEntry({
   const rack = useRef<HTMLDivElement>(null);
   const trackKeyboardFocus = useRackKeyboard(
     phoneLayout,
-    reviewing,
+    reviewing && !opponentEntry,
     cursor,
     rack,
     input,
@@ -170,12 +179,15 @@ export default function RackEntry({
   const eraseSelected = useRef(false);
   const helpId = useId();
   const capacity = game.template.rackSize;
-  const position = Math.min(cursor, capacity);
+  const firstSlot = opponentEntry?.start ?? 0;
+  const endSlot = opponentEntry?.end ?? capacity;
+  const position = Math.max(firstSlot, Math.min(cursor, endSlot));
+  const selectedSlot = Math.min(position, endSlot - 1);
   const excludedSlots = game.excludedRackSlots ?? [];
   const requiredSlots = game.requiredRackSlots ?? [];
   // Exchange selections address physical slots even when solver results can be reused.
   const slotKey = JSON.stringify([positionKey, game.rack, excludedSlots, requiredSlots]);
-  const canReorder = !reviewing && !flyingRack && !recording && mode === "entry";
+  const canReorder = !recordedOpponent && !reviewing && !flyingRack && !recording && mode === "entry";
   const exchangeSlots = Object.keys(exchangeMarks)
     .map(Number)
     .filter((i) => game.rack[i] === exchangeMarks[i]);
@@ -369,6 +381,13 @@ export default function RackEntry({
   }
   function enter(text: string) {
     eraseSelected.current = false;
+    if (recordedOpponent) {
+      if (opponentEntry) {
+        const result = enterRack(displayedRack, selectedSlot, text, endSlot, game.template.rules);
+        if (result.cursor !== selectedSlot) editOpponentRack(result);
+      }
+      return;
+    }
     const start = selectAll ? 0 : Math.min(position, capacity - 1);
     const result = enterRack(selectAll ? "" : game.rack, start, text, capacity, game.template.rules);
     if (result.cursor !== start) save(result, start);
@@ -376,6 +395,13 @@ export default function RackEntry({
   function erase(forward = false) {
     const selected = forward || eraseSelected.current;
     eraseSelected.current = false;
+    if (recordedOpponent) {
+      if (!opponentEntry) return;
+      const tile = displayedRack[selectedSlot];
+      const slot = !tile || tile === "." ? selectedSlot - 1 : selected ? selectedSlot : position - 1;
+      if (slot >= firstSlot) editOpponentRack(eraseRack(displayedRack, slot));
+      return;
+    }
     const result = selectAll
       ? { rack: "", cursor: 0 }
       : eraseRack(
@@ -393,6 +419,17 @@ export default function RackEntry({
     setFocused(true);
     input.current?.focus({ preventScroll: true });
     input.current?.setSelectionRange(1, 1);
+  }
+  function editOpponentRack(result: { rack: string; cursor: number }) {
+    setOpponentDraft(result.rack);
+    setOpponentRackError("");
+    setCursor(result.cursor);
+  }
+  function saveOpponentRack() {
+    if (!opponentEntry || !opponentRackChanged || !onSaveOpponentRack) return;
+    const error = onSaveOpponentRack(opponentEntry.key, displayedRack);
+    setOpponentRackError(error ?? "");
+    if (!error) setOpponentDraft(undefined);
   }
   function markTile(slot: number, mark?: "excluded" | "required") {
     if (!game.rack[slot] || game.rack[slot] === ".") return;
@@ -438,6 +475,10 @@ export default function RackEntry({
     setOptimalOpen(showingOptimal ? undefined : { key: optimalKey });
   }
   function editFromReview(slot: number) {
+    if (recordedOpponent) {
+      if (opponentEntry) focus(Math.max(firstSlot, Math.min(slot, endSlot - 1)));
+      return;
+    }
     onReviewEdit?.();
     chooseMode("entry");
     focus(slot);
@@ -488,9 +529,12 @@ export default function RackEntry({
           ? flyingRack.slots.includes(i)
             ? "."
             : flyingRack.before.rack[i]
-          : game.rack[i];
+          : displayedRack[i];
         const tile = letter === "." ? "" : letter;
-        const unknown = !tile && !flyingRack && replayRackLayout?.unknownSlots.includes(i);
+        const editableOpponentSlot = !!opponentEntry && i >= firstSlot && i < endSlot;
+        const lockedOpponentSlot = recordedOpponent && !editableOpponentSlot;
+        const unknown = !tile && !flyingRack && (replayRackLayout?.unknownSlots.includes(i) ||
+          (editableOpponentSlot && opponentRackChanged));
         const tileLabel = unknown ? "unknown" : tile === "?" ? "blank" : tile || "empty";
         const excluded = (
           flyingRack?.before.excludedRackSlots ?? excludedSlots
@@ -504,16 +548,18 @@ export default function RackEntry({
         );
         const previewed = previewSlots?.includes(i);
         const active =
-          focused && (selectAll || i === Math.min(position, capacity - 1));
+          !lockedOpponentSlot && focused && (selectAll || i === selectedSlot);
         return (
           <button
             type="button"
             key={i}
             data-rack-slot={i}
+            data-entered-opponent-tile={editableOpponentSlot && !!tile || undefined}
+            disabled={lockedOpponentSlot}
             data-used-group-start={recordedPreview && previewed && i > 0 && !previewSlots?.includes(i - 1) || undefined}
             data-rack-reorderable={canReorder && tile ? "" : undefined}
             className={`rack-tile ${!tile && !unknown ? "empty" : ""} ${tile === "?" ? "blank" : ""} ${excluded ? "excluded" : ""} ${required ? "required-tile" : ""} ${exchanging ? "exchange-mark" : ""} ${active ? "selected" : ""} ${previewed ? "move-preview" : ""}`}
-            aria-label={`Rack tile ${i + 1}: ${tileLabel}${excluded ? ", held out of solver" : ""}${required ? ", required for this move" : ""}${exchanging ? ", marked for exchange" : ""}${previewed ? ", used by preview" : ""}${onReviewEdit ? ", edit rack" : ""}`}
+            aria-label={`Rack tile ${i + 1}: ${tileLabel}${excluded ? ", held out of solver" : ""}${required ? ", required for this move" : ""}${exchanging ? ", marked for exchange" : ""}${previewed ? ", used by preview" : ""}${onReviewEdit && !recordedOpponent ? ", edit rack" : ""}`}
             aria-pressed={
               onReviewEdit
                 ? undefined
@@ -544,7 +590,7 @@ export default function RackEntry({
               clearTimeout(holdTimer.current);
               tileHold.current = null;
               suppressTap.current = false;
-              if (recording) return;
+              if (recording || recordedOpponent) return;
               if (tile) reorder.begin(event, i);
               if (event.pointerType !== "touch" || !tile || flyingRack) return;
               tileHold.current = {
@@ -602,7 +648,7 @@ export default function RackEntry({
                 }
                 return;
               }
-              onReviewEdit
+              recordedOpponent || onReviewEdit
                 ? editFromReview(i)
                 : exchangeMode
                   ? toggleExchange(i)
@@ -635,7 +681,7 @@ export default function RackEntry({
       })}
     </div>
   );
-  const rackTools = !recording && (
+  const rackTools = !recordedOpponent && !recording && (
     <div className="rack-lane-tools">
       {mode === "entry" ? (
         <details
@@ -732,8 +778,15 @@ export default function RackEntry({
       }}
     />
   );
+  const opponentRackActions = opponentRackChanged && (
+    <div className="opponent-rack-actions">
+      <button type="button" className="button primary" onClick={saveOpponentRack}>Save opponent's rack</button>
+      {opponentRackError && <p role="alert">{opponentRackError}</p>}
+    </div>
+  );
   const details = (
     <>
+      {phoneLayout && opponentRackActions}
       {recordingExchange ? (
         <div className="rack-exchange-actions rack-record-exchange" role="group" aria-label="Exchange your tiles">
           <span role="status">{recordingExchange.slots.length} selected</span>
@@ -891,7 +944,7 @@ export default function RackEntry({
         <OpponentRack rack={opponentRack}>{!phoneLayout && rackTools}</OpponentRack>
       )}
       {phoneLayout && bagButton}
-      {showRackLetterButtons && focused && !recording && !onReviewEdit && mode === "entry" &&
+      {showRackLetterButtons && focused && !recording && (!recordedOpponent ? !onReviewEdit : !!opponentEntry) && mode === "entry" &&
         alphabetFor(game.template.rules).natural.split("").some((letter) => !LATIN_LETTERS.includes(letter)) && (
           <div className="tile-letter-picker" role="group" aria-label="Rack letter shortcuts">
             {[...alphabetFor(game.template.rules).natural].filter((letter) => !LATIN_LETTERS.includes(letter)).map((letter) => (
@@ -906,18 +959,19 @@ export default function RackEntry({
       <input
         className="rack-keyboard-input"
         ref={input}
-        tabIndex={onReviewEdit || recording ? -1 : undefined}
-        readOnly={recording}
+        tabIndex={(onReviewEdit && !opponentEntry) || (recordedOpponent && !opponentEntry) || recording ? -1 : undefined}
+        readOnly={recording || (recordedOpponent && !opponentEntry)}
         aria-label="Rack letters"
         aria-keyshortcuts="Alt+R"
         aria-describedby={opponentRack || phoneLayout ? undefined : helpId}
         value={SENTINEL}
         autoCapitalize="characters"
-        enterKeyHint="search"
+        enterKeyHint={opponentEntry ? "done" : "search"}
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
         onFocus={() => {
+          if (opponentEntry) onEditOpponentRack?.();
           trackKeyboardFocus();
           setFocused(true);
         }}
@@ -942,10 +996,10 @@ export default function RackEntry({
           }
         }}
         onKeyDown={(e) => {
-          if (recording || e.nativeEvent.isComposing) return;
+          if (recording || (recordedOpponent && !opponentEntry) || e.nativeEvent.isComposing) return;
           if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
             e.preventDefault();
-            setSelectAll(true);
+            if (!recordedOpponent) setSelectAll(true);
             return;
           }
           if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -976,7 +1030,7 @@ export default function RackEntry({
               eraseSelected.current = true;
               setCursor(
                 Math.max(
-                  0,
+                  firstSlot,
                   selectAll ? 0 : Math.min(position, capacity - 1) - 1,
                 ),
               );
@@ -985,24 +1039,24 @@ export default function RackEntry({
             case nextTileKey:
               eraseSelected.current = true;
               setCursor(
-                Math.min(capacity, selectAll ? game.rack.length : position + 1),
+                Math.min(endSlot, selectAll ? game.rack.length : position + 1),
               );
               setSelectAll(false);
               break;
             case cycleMarkKey:
-              if (!selectAll) cycleTileMark(Math.min(position, capacity - 1));
+              if (!recordedOpponent && !selectAll) cycleTileMark(selectedSlot);
               break;
             case exchangeKeyShortcut:
-              if (!selectAll) toggleExchange(Math.min(position, capacity - 1));
+              if (!recordedOpponent && !selectAll) toggleExchange(selectedSlot);
               break;
             case "Home":
               eraseSelected.current = true;
-              setCursor(0);
+              setCursor(firstSlot);
               setSelectAll(false);
               break;
             case "End":
               eraseSelected.current = false;
-              setCursor(game.rack.length);
+              setCursor(displayedRack.length);
               setSelectAll(false);
               break;
             case "Escape":
@@ -1010,12 +1064,14 @@ export default function RackEntry({
               break;
             case "Enter":
               input.current?.blur();
-              onSolve();
+              if (opponentEntry) saveOpponentRack();
+              else onSolve();
               break;
           }
         }}
       />
-      {!opponentRack && !phoneLayout && (
+      {!phoneLayout && recordedOpponent && opponentRackActions}
+      {!recordedOpponent && !opponentRack && !phoneLayout && (
         <div className="rack-entry-actions">
           <div className="rack-lane-hint">
             <p id={helpId} className="rack-entry-help" hidden={!!advice || recording}>

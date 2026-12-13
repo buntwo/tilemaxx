@@ -19,6 +19,7 @@ import {
   type Game,
   type HistoryEntry,
   type Move,
+  type OpponentRack,
   type Player,
   type PlayerScore,
   type RecoveredReplayTurn,
@@ -26,7 +27,7 @@ import {
   type TrackedMove,
   type TurnPosition,
 } from "./model";
-import { rackComposition, rackLetters, rackSlotsForLetters, rackSlotsForMove, reorderRack, sortedRackSlots } from "./rack-entry";
+import { rackComposition, rackLetters, rackSlotsForLetters, rackSlotsForMove, reorderRack, sortedRackSlots, trimRack } from "./rack-entry";
 import { endgameOpponentRack, unseenTiles } from "./tile-pool";
 
 export type ReplayFrame = {
@@ -40,6 +41,7 @@ export type ReplayFrame = {
   afterRack?: string;
   draw?: ReplayDraw;
   opponentPlayedTiles?: string;
+  opponentRackEntry?: { key: string; saved?: OpponentRack };
   correctionAfter?: boolean;
   unseen?: ReturnType<typeof unseenTiles>;
   unseenRackUnknown?: boolean;
@@ -435,6 +437,21 @@ function replayTimeline(game: Game) {
 
 export function gameReplayTimeline(game: Game): { frames: ReplayFrame[]; scoreStart: number } {
   const { frames, scoreStart } = replayTimeline(game);
+  if (game.solo) return { frames, scoreStart };
+  // A rack can only be associated with an unambiguous recorded turn.
+  const keys = frames.map(({ move }) => move?.player === "opponent" ? recordedMoveKey(move) : undefined);
+  const unique = new Set<string>();
+  const repeated = new Set<string>();
+  for (const key of keys) {
+    if (!key) continue;
+    if (unique.has(key)) repeated.add(key);
+    unique.add(key);
+  }
+  for (let i = 1; i < frames.length; i++) {
+    const key = keys[i];
+    if (!key || repeated.has(key) || !frames[i].position) continue;
+    frames[i].opponentRackEntry = { key, saved: game.opponentRacks?.[key] };
+  }
   return { frames, scoreStart };
 }
 
@@ -488,12 +505,13 @@ export type ReplayRackLayout = {
   playedSlots: number[];
   unknownSlots: number[];
   incomplete: boolean;
+  opponentEntry?: { key: string; start: number; end: number; saved?: OpponentRack };
 };
 
 /** Resolve only the recorded opening, without enumerating other legal moves. */
 export function recordedReplayOpening(frame: ReplayFrame, rack: string): { move: Move | null } | undefined {
   const { move, position, template } = frame;
-  if (!move || !position || frame.rack === undefined) return;
+  if (!move || !position || (frame.rack === undefined && !frame.opponentRackEntry?.saved?.complete)) return;
   if (move.action) return move.action.kind === "pass" ? { move: null } : undefined;
   const { breakdown } = summarizeRecordedBoardPlay(move, position, template);
   const played = rackSlotsForMove({ board: position.board, rack }, position.tiles);
@@ -515,14 +533,7 @@ export function recordedReplayOpening(frame: ReplayFrame, rack: string): { move:
   } };
 }
 
-/** A disposable game and rack layout at the start of the selected turn. */
-export function replayGamePosition(
-  source: Game,
-  frame: ReplayFrame,
-  scores: Record<Player, number>,
-  index: number,
-  previousTurns: ReplayFrame[] = [],
-) {
+export function replayRack(frame: ReplayFrame) {
   const recordedRack = frame.rack;
   const placement = frame.position;
   const recordedSlots = frame.playedSlots ?? (
@@ -541,21 +552,43 @@ export function replayGamePosition(
   const used = new Set(useSnapshot ? recordedSlots : slots);
   const leave = slots.filter((slot) => !used.has(slot));
   const played = slots.filter((slot) => used.has(slot));
-  const unknownCount = frame.bag && frame.bag.count > 0
-    ? Math.max(0, frame.template.rackSize - slots.length)
-    : 0;
+  const unknownRoom = Math.max(0, frame.template.rackSize - slots.length);
+  const unknownCount = frame.opponentRackEntry && !useSnapshot && frame.unseen && !frame.unseen.excess.length
+    ? Math.min(unknownRoom, frame.unseen.total)
+    : frame.bag && frame.bag.count > 0 ? unknownRoom : 0;
   const order = [...leave, ...played];
-  // Unknown letters are only displayed after the known tiles.
-  const rackLayout: ReplayRackLayout = {
-    unknownSlots: Array.from({ length: unknownCount }, (_, index) => order.length + index),
-    playedSlots: played.map((_, index) => leave.length + index),
-    incomplete: !useSnapshot || unknownCount > 0,
-  };
   const orderedRack = reorderRack({
     rack,
     excludedRackSlots: useSnapshot && !opponent ? placement?.excludedRackSlots : undefined,
     requiredRackSlots: useSnapshot && !opponent ? placement?.requiredRackSlots : undefined,
   }, order);
+  const start = order.length;
+  const end = start + unknownCount;
+  const entry = frame.opponentRackEntry;
+  const saved = entry?.saved;
+  const compatible = saved && saved.tiles.startsWith(orderedRack.rack) && saved.tiles.length <= end
+    ? saved : undefined;
+  if (compatible) orderedRack.rack = trimRack(compatible.tiles);
+  const rackLayout: ReplayRackLayout = {
+    unknownSlots: Array.from({ length: unknownCount }, (_, index) => start + index).filter((slot) =>
+      !compatible?.complete && (!orderedRack.rack[slot] || orderedRack.rack[slot] === ".")),
+    playedSlots: played.map((_, index) => leave.length + index),
+    incomplete: !compatible?.complete && (!useSnapshot || unknownCount > 0),
+    ...(entry && unknownCount > 0 && { opponentEntry: { key: entry.key, start, end, saved: compatible } }),
+  };
+  return { orderedRack, rackLayout };
+}
+
+/** A disposable game and rack layout at the start of the selected turn. */
+export function replayGamePosition(
+  source: Game,
+  frame: ReplayFrame,
+  scores: Record<Player, number>,
+  index: number,
+  previousTurns: ReplayFrame[] = [],
+) {
+  const { orderedRack, rackLayout } = replayRack(frame);
+  const opponent = frame.move?.player === "opponent";
   const score = (points: number) => ({ points, best: 0, moves: 0, bingos: 0 });
   const game: Game = {
     ...source,
@@ -564,6 +597,7 @@ export function replayGamePosition(
     archived: false,
     archivedBoard: undefined,
     archivedState: undefined,
+    opponentRacks: undefined,
     savedBoardWordScores: undefined,
     originalPremiums: undefined,
     board: frame.board ?? emptyBoard(frame.template.size),

@@ -167,6 +167,7 @@ export default function GameOptions({
                   disabled={busy || boardLocked}
                   onClick={() => {
                     onUpdatePosition(archivedPosition);
+                    if (game.opponentRacks) onUpdateMetadata({ ...game, opponentRacks: undefined });
                     onClose();
                     notify(
                       game.archivedState

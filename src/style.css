@@ -8414,6 +8414,25 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
   color: #ebf6fc;
   box-shadow: none;
 }
+.rack-entry[data-replay-opponent] .rack-tile:disabled { opacity: 1; }
+.rack-tile[data-entered-opponent-tile] .rack-face {
+  background: color-mix(in srgb, #ba6b66, #efaaa2 55%);
+  color: #260c0b;
+  box-shadow: inset 0 var(--tile-face-shadow-offset) #893934;
+  --tile-letter-shadow: none;
+  --blank-tile-letter-shadow: none;
+}
+.opponent-rack-actions {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin-block: 4px;
+}
+.opponent-rack-actions p {
+  margin: 0;
+  color: var(--tile-warning);
+  font-size: .875rem;
+}
 .phone-board-column .rack-entry[data-draw-shelf] {
   --replay-tile-gap: var(--phone-tile-gap);
   --phone-rack-tile-max: calc(var(--phone-rack-width) / 2 - var(--phone-rack-tray-side-space));

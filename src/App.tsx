@@ -71,7 +71,8 @@ import {
 } from "./components/tile-motion";
 import { useReplyAnalysis } from "./useReplyAnalysis";
 import type { SavedExactEndgame } from "./useOpponentEndgame";
-import { recordedReplayOpening } from "../shared/game-replay";
+import { gameReplayTimeline, recordedReplayOpening, replayRack } from "../shared/game-replay";
+import { checkOpponentRack } from "../shared/replay-opponent-racks";
 import { endgameAfterRefill } from "../shared/endgame-refill";
 import { endgameOpponentRack, unseenTiles } from "../shared/tile-pool";
 import { MOVE_CACHE_LIMIT } from "../shared/move-results";
@@ -753,6 +754,29 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
   function updatePosition(next: Game) {
     if (storedGame?.archived && next.archived) archive.setEdited(next);
     else store.update(next);
+  }
+  function saveOpponentRack(key: string, tiles: string): string | undefined {
+    const current = storedGame && store.getSnapshot().games[storedGame.id];
+    if (!current) return "This game is no longer available.";
+    const source = current.archived && !current.archivedState && archive.final
+      ? { ...current, archivedBoard: archive.final.archivedBoard, archivedState: archive.final.archivedState }
+      : current;
+    const { frames } = gameReplayTimeline(source);
+    const index = frames.findIndex(({ opponentRackEntry }) => opponentRackEntry?.key === key);
+    const frame = frames[index];
+    if (!frame) return "This opponent rack no longer matches the recorded turn.";
+    const opponentRacks = { ...source.opponentRacks };
+    const original = replayRack({ ...frame, opponentRackEntry: undefined }).orderedRack.rack;
+    if (tiles === original) {
+      delete opponentRacks[key];
+      notify("Original opponent rack restored.");
+    } else {
+      const check = checkOpponentRack(frames, index, tiles);
+      if ("error" in check) return check.error;
+      opponentRacks[key] = check.rack;
+      notify(check.warning ? `Opponent rack saved. ${check.warning}` : "Opponent rack saved.");
+    }
+    store.update({ ...source, opponentRacks: Object.keys(opponentRacks).length ? opponentRacks : undefined });
   }
   function resumeGame() {
     if (!savedGame) return;
@@ -1915,6 +1939,8 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   replayFrame={replayRackFrame}
                   recordedPreview={!!recordedPreview}
                   replayRackLayout={replay?.rackLayout}
+                  onSaveOpponentRack={replayOpponentTurn && !trial ? saveOpponentRack : undefined}
+                  onEditOpponentRack={gameReplay.pause}
                   drawShelf={replayDrawShelf}
                   recordingExchange={boardTurns.rackExchange}
                   onReviewExchange={boardTurns.reviewRackExchange}

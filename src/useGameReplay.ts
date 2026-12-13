@@ -36,7 +36,9 @@ export function useGameReplay(
   }, [game, available, linked]);
   const activeSession = session && game && session.source.id === game.id &&
     session.source.archived === game.archived && session.index === move ? session : undefined;
-  const current = activeSession ?? (game && savedTimeline && {
+  const current = activeSession && game && savedTimeline && activeSession.source.opponentRacks !== game.opponentRacks
+    ? { ...activeSession, source: game, timeline: savedTimeline }
+    : activeSession ?? (game && savedTimeline && {
     source: game,
     timeline: savedTimeline,
     index: move === undefined ? savedTimeline.frames.length : Math.min(move, savedTimeline.frames.length - 1),

@@ -8,7 +8,8 @@ import {
 } from "../shared/archive-history";
 import { summarizeGame } from "../shared/game-index";
 import { createGameExport } from "../shared/game-export";
-import { gameReplayTimeline, hasRecordedMoves, replayGamePosition } from "../shared/game-replay";
+import { gameReplayTimeline, hasRecordedMoves, replayGamePosition, replayRack, type ReplayFrame } from "../shared/game-replay";
+import { checkChangedOpponentRacks, checkOpponentRack } from "../shared/replay-opponent-racks";
 import {
   boardWordsAt,
   emptyScoring,
@@ -54,6 +55,100 @@ function gameWithMoves(trackedMoves: TrackedMove[]): Game {
     archived: false,
   };
 }
+
+function opponentRackFrames() {
+  const source = gameWithMoves([]);
+  const { template } = source;
+  const stats = emptyScoring();
+  const common = { template, stats, scores: { you: 0, opponent: 0 } };
+  const placed = [{ index: 111, letter: "C" }, { index: 112, letter: "A" }, { index: 113, letter: "T" }];
+  const after = [...source.board];
+  for (const { index, letter } of placed) after[index] = letter;
+  const position = { dictionaryId: source.dictionaryId };
+  const first: ReplayFrame = {
+    ...common, move: { player: "opponent", word: "CAT", score: 10, at: "1" },
+    position: { ...position, board: source.board, tiles: placed },
+    observerRack: "EEGIMOU", rack: "ACENRST", opponentPlayedTiles: "CAT",
+    opponentRackEntry: { key: "first" }, bag: { count: 40, estimated: true, invalid: false },
+  };
+  const between: ReplayFrame = {
+    ...common, move: { player: "you", word: "PASS", score: 0, at: "2", action: { kind: "pass" } },
+    position: { ...position, board: after, tiles: [] }, rack: "EEGIMOU",
+  };
+  const last: ReplayFrame = {
+    ...common, move: { player: "opponent", word: "AD", score: 3, at: "3" },
+    position: { ...position, board: after, tiles: [{ index: 127, letter: "D" }] },
+    observerRack: "EEGIMOU", opponentPlayedTiles: "D",
+    opponentRackEntry: { key: "last" }, bag: { count: 40, estimated: true, invalid: false },
+  };
+  return [common, first, between, last] as const;
+}
+
+test("opponent rack entry checks kept tiles, available copies, and saved later racks", () => {
+  const frames = opponentRackFrames();
+  assert.deepEqual(checkOpponentRack(frames, 3, "DENRSLO"), {
+    rack: { tiles: "DENRSLO", complete: true }, warning: undefined,
+  });
+  assert.match((checkOpponentRack(frames, 3, "DEORSLO") as { error: string }).error, /missing the N.*move 1/);
+  assert.match((checkOpponentRack(frames, 3, "DZZ") as { error: string }).error, /1 more Z tile/);
+  assert.match((checkOpponentRack(frames, 3, "DLOPBF") as { error: string }).error, /isn’t room/);
+  assert.equal("rack" in checkOpponentRack(frames, 3, "D..E"), true);
+  assert.match((checkOpponentRack(frames, 3, "ENRSL") as { error: string }).error, /recorded tiles/);
+
+  const first = { ...frames[1], rack: undefined };
+  const next = { ...frames[3], rack: "DENRSLO" };
+  assert.match((checkOpponentRack([frames[0], first, frames[2], next], 1, "ACTEEPU") as { error: string }).error,
+    /Move 3: This rack is missing/);
+  const afterLast = frames[3].position!.board.slice();
+  afterLast[127] = "D";
+  const nextPosition = { ...frames[3].position!, board: afterLast, tiles: [] };
+  const ownPass = { ...frames[2], position: nextPosition };
+  const laterOpponent = { ...next, position: nextPosition, rack: "AJKLOPU" };
+  assert.match((checkOpponentRack([...frames, ownPass, laterOpponent], 3, "D") as { error: string }).error,
+    /required on this rack couldn’t carry through to move 5/);
+  const gap = { ...frames[1], correctionAfter: true };
+  assert.deepEqual(checkOpponentRack([frames[0], gap, frames[2], frames[3]], 3, "DEORSLO"), {
+    rack: { tiles: "DEORSLO", complete: true }, warning: "Couldn’t verify the refill from move 1.",
+  });
+});
+
+test("opponent rack checks short refills and detects impossible pass and exchange racks", () => {
+  const frames = opponentRackFrames();
+  const tileCounts = Object.fromEntries(TILE_SYMBOLS.map((tile) => [tile, [..."ACENRSTEEGIMOUDL"].filter((copy) => copy === tile).length]));
+  const shortened = frames.map((frame) => ({ ...frame, template: { ...frame.template, tileCounts } }));
+  assert.deepEqual(checkOpponentRack(shortened, 3, "DENRS.L"), {
+    rack: { tiles: "DENRSL", complete: true }, warning: undefined,
+  });
+  assert.equal("rack" in checkOpponentRack(shortened, 3, "DENRS"), true);
+
+  const [, first, own, last] = frames;
+  const noPlay = { ...first.position!, tiles: [] };
+  const after = [frames[0], first, { ...own, position: noPlay }, { ...last, position: { ...last.position!, board: noPlay.board } }];
+  const pass = { ...first, position: noPlay, move: { ...first.move!, action: { kind: "pass" as const } } };
+  assert.match((checkOpponentRack([after[0], pass, after[2], after[3]], 3, "DCENRST") as { error: string }).error,
+    /missing the A/);
+  const exchange = { ...pass, move: { ...pass.move, action: { kind: "exchange" as const, count: 1 } } };
+  assert.match((checkOpponentRack([after[0], exchange, after[2], after[3]], 3, "DOENRST") as { error: string }).error,
+    /more than the 1 tile exchanged/);
+  assert.equal("rack" in checkOpponentRack([after[0], exchange, after[2], after[3]], 3, "DCENRST"), true);
+});
+
+test("saved opponent racks survive serialization and turn insertion outside the archive snapshot", () => {
+  const frames = opponentRackFrames();
+  const move = { ...frames[1].move!, review: frames[1].position };
+  const live = gameWithMoves([move]);
+  const { opponentRackEntry } = gameReplayTimeline(live).frames[1];
+  const opponentRacks = { [opponentRackEntry!.key]: { tiles: "ACTENRS", complete: true } };
+  assert.equal(checkChangedOpponentRacks({ ...live, opponentRacks }, live), undefined);
+  const archived = archiveForReview(live);
+  const annotated = gameSchema.parse({ ...archived, opponentRacks });
+  assert.deepEqual(annotated.archivedState, gameSchema.parse(archived).archivedState);
+  assert.deepEqual(annotated.archivedBoard, archived.archivedBoard);
+  assert.equal(replayRack(gameReplayTimeline(annotated).frames[1]).orderedRack.rack, "ACTENRS");
+  const inserted = { ...live, opponentRacks, trackedMoves: [{ ...move, at: "0", player: "you" as const }, move] };
+  assert.equal(replayRack(gameReplayTimeline(inserted).frames[2]).orderedRack.rack, "ACTENRS");
+  assert.match(checkChangedOpponentRacks({ ...live, opponentRacks: { ["wrong-turn"]: { tiles: "ACTENRS", complete: true } } }, live)!, /recorded turn/);
+});
 
 test("replay keeps pass boards and exchange tiles and draws after archiving", () => {
   const game = { ...gameWithMoves([]), rack: "IJNATRC" };

@@ -3516,6 +3516,47 @@ function replayRackLabels(tray: HTMLElement) {
   );
 }
 
+test.each([false, true])("opponent racks can be saved in replay with recorded tiles locked (archived=%s)", async (archived) => {
+  const fixture = replayFixture();
+  remote.games[0] = archived ? archiveForReview(fixture) : fixture;
+  const original = structuredClone(remote.games[0]);
+  history.replaceState(null, "", "/games/g?move=2");
+  const user = await start(archived ? 390 : 1200);
+  const tray = () => screen.getByRole("group", { name: "Opponent rack" });
+  const slot = (index: number) => within(tray()).getByRole("button", { name: new RegExp(`^Rack tile ${index}: `) });
+  const save = () => cell("Save opponent's rack");
+  expect(slot(1)).toHaveProperty("disabled", true);
+  expect(slot(2)).toHaveProperty("disabled", true);
+  await user.click(slot(3));
+  await user.keyboard(archived ? "{ArrowUp}{Backspace}{Delete}ZZ" : "{ArrowLeft}{Backspace}{Delete}ZZ");
+  expect(replayRackLabels(tray())).toEqual(["A, played", "R, played", "Z", "Z", "unknown", "unknown", "unknown"]);
+  expect(tray().querySelectorAll("[data-entered-opponent-tile]")).toHaveLength(2);
+  expect(screen.queryByText(/Trial from move/)).toBeNull();
+  await user.click(save());
+  expect(screen.getByRole("alert").textContent).toMatch(/more Z/);
+  expect(current().opponentRacks).toBeUndefined();
+  await user.click(slot(5));
+  await user.keyboard("{Delete}BDFH");
+  await user.click(save());
+  expect(Object.values(current().opponentRacks ?? {})).toEqual([{ tiles: "ARZBDFH", complete: true }]);
+  expect(screen.queryByText(/Trial from move/)).toBeNull();
+  const controls = within(screen.getByRole("group", { name: "Game replay" }));
+  await user.click(controls.getByRole("button", { name: "Previous move" }));
+  await user.click(controls.getByRole("button", { name: "Next move" }));
+  expect(replayRackLabels(tray())).toEqual(["A, played", "R, played", "Z", "B", "D", "F", "H"]);
+  await act(() => store.flush());
+  expect(remote.games[0].archivedBoard).toEqual(original.archivedBoard);
+  expect(remote.games[0].archivedState).toEqual(original.archivedState);
+  expect(remote.games[0].trackedMoves).toEqual(original.trackedMoves);
+  if (archived) {
+    const options = await openGameOptions(user);
+    await user.click(options.getByRole("button", { name: "Restore game" }));
+    await act(() => store.flush());
+    expect(remote.games[0].opponentRacks).toBeUndefined();
+    expect(remote.games[0].archivedState).toEqual(original.archivedState);
+  }
+});
+
 test("game links restore replay and review turns, and stepping works with browser history", async () => {
   const replayGame = { ...replayFixture(), id: "replay-game", profileId: "other", name: "Linked game" };
   remote.profiles.push({ id: "other", name: "Other profile" });
