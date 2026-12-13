@@ -24,6 +24,7 @@ import {
   type AppState,
   type Dictionary,
   type Game,
+  type OpponentRack,
   type Profile,
   type BoardTemplate,
   archiveGame,
@@ -373,11 +374,11 @@ export function createStore(directory: string, root: string) {
     const recorded = versions
       ? mapMoveServerVersions(game, ({ at }) => versions.has(at) ? versions.get(at) : version)
       : game;
-    const saved = correctSuperLexulousCenter({
-      ...(recorded.archived && !previous.archived ? prepareNewArchive(recorded) : recorded),
-      revision: game.revision + 1,
-      updatedAt,
-    });
+    const normalized = correctSuperLexulousCenter(recorded.archived && !previous.archived ? prepareNewArchive(recorded) : recorded);
+    return writeRevision(normalized, updatedAt);
+  }
+  function writeRevision(game: Game, updatedAt: string) {
+    const saved = { ...game, revision: game.revision + 1, updatedAt };
     const result = db
       .prepare("UPDATE games SET revision=?,data=? WHERE id=? AND revision=?")
       .run(saved.revision, JSON.stringify(saved), game.id, game.revision);
@@ -625,6 +626,19 @@ export function createStore(directory: string, root: string) {
     },
     saveGame(game: Game): Game | undefined {
       return transaction(() => writeGame(game, { stampMoves: true }));
+    },
+    saveOpponentRack(id: string, revision: number, turnKey: string, rack: OpponentRack): Game | undefined {
+      return transaction(() => {
+        const current = getGame(id);
+        if (!current || current.revision !== revision) return undefined;
+        const previous = current.opponentRacks?.[turnKey];
+        if (previous?.tiles === rack.tiles && previous.complete === rack.complete) return current;
+        // Rack annotations never run position normalization on the saved archive.
+        return writeRevision({
+          ...current,
+          opponentRacks: { ...current.opponentRacks, [turnKey]: rack },
+        }, new Date().toISOString());
+      });
     },
     archiveAndStartNewGame(id: string, revision: number, startedOn: string) {
       return transaction(() => {

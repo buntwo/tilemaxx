@@ -4,6 +4,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { BoardEditHistory } from "../shared/board-entry";
 import { moveToActiveGames } from "../shared/archive-history";
+import { gameReplayTimeline } from "../shared/game-replay";
+import { checkSubmittedOpponentRack } from "../shared/replay-opponent-racks";
 import { countOtherGameTags, MAX_GAME_TAGS, updateGameTag } from "../shared/game-tags";
 import {
   correctSuperLexulousCenter,
@@ -172,6 +174,12 @@ const action = z.discriminatedUnion("action", [
 ]);
 
 export const gameActionRequest = z.strictObject({ revision, command: action });
+export const opponentRackRequest = z.strictObject({
+  revision,
+  mode: z.enum(["full", "unseen"]),
+  tiles: z.string().max(32),
+});
+const replayMoveNumber = z.string().regex(/^[1-9][0-9]*$/).transform(Number).pipe(z.int().positive());
 export const newGameRequest = z.strictObject({
   profileId: id,
   templateId: id,
@@ -530,6 +538,33 @@ export function createGameCommands(store: Store) {
         token,
       ),
     );
+  });
+  router.put("/games/:id/opponent-racks/:move", (req, res) => {
+    const request = opponentRackRequest.parse(req.body);
+    const move = replayMoveNumber.parse(req.params.move);
+    const game = getGame(req.params.id);
+    const conflict = () => res.status(409).json({
+      error: "This game was updated on another device.",
+      revision: store.getGame(game.id)?.revision,
+    });
+    if (game.revision !== request.revision) {
+      conflict();
+      return;
+    }
+    const { frames } = gameReplayTimeline(game);
+    const frame = frames[move];
+    if (!frame?.move) throw new ApiError(404, "Recorded move not found.");
+    if (frame.move.player !== "opponent") throw new ApiError(422, "Select a recorded opponent turn.");
+    const entry = frame.opponentRackEntry;
+    if (!entry) throw new ApiError(422, "The opponent’s position before this move is unavailable or ambiguous.");
+    const check = checkSubmittedOpponentRack(frames, move, request.mode, request.tiles);
+    if ("error" in check) throw new ApiError(422, check.error);
+    const saved = store.saveOpponentRack(game.id, request.revision, entry.key, check.rack);
+    if (!saved) {
+      conflict();
+      return;
+    }
+    res.json({ revision: saved.revision, move, opponentRack: check.rack, warning: check.warning });
   });
   router.post("/games/:id/actions", (req, res) => {
     const request = gameActionRequest.parse(req.body);

@@ -13,6 +13,7 @@ import { createStore } from "../server/store";
 import { emptyBoard, remember, type BoardTemplate, type Game } from "../shared/model";
 import { CUSTOM_PREMIUMS_TAG, MAX_GAME_TAGS } from "../shared/game-tags";
 import { emptyScoring } from "../shared/game-scoring";
+import { archiveForReview } from "../shared/archive-history";
 import { Lexicon, parseWords } from "../shared/lexicon";
 import { gameLanguageCode, PRESETS } from "../shared/presets";
 import { TILE_SYMBOLS } from "../shared/tile-pool";
@@ -88,6 +89,122 @@ test("programmatic access is disabled until configured", async (t) => {
   const { url, endpoint } = await fixture(t, false);
   assert.equal((await endpoint("/state/index")).status, 404);
   assert.equal((await fetch(url + "/api/state/index")).status, 200);
+});
+
+for (const archived of [false, true]) {
+  test(`opponent rack submissions validate both modes and preserve position history (archived=${archived})`, async (t) => {
+    const { store, endpoint, url, auth } = await fixture(t);
+    const { id: _id, revision: _revision, updatedAt: _updatedAt, ...base } = store.state().games[0];
+    const { dictionaryId, template } = base;
+    const board = emptyBoard(template.size);
+    const first = [{ index: 111, letter: "C" }, { index: 112, letter: "A" }, { index: 113, letter: "T" }];
+    const second = [{ index: 83, letter: "a" }, { index: 98, letter: "R" }];
+    const third = [{ index: 84, letter: "X" }];
+    const after = (before: string[], tiles: typeof first) => {
+      const next = before.slice();
+      for (const { index, letter } of tiles) next[index] = letter;
+      return next;
+    };
+    const beforeSecond = after(board, first);
+    const beforeThird = after(beforeSecond, second);
+    const owner = "EINSOUA";
+    const source: Game = {
+      ...base, id: "opponent-rack-fixture", revision: 0, updatedAt: "", board: after(beforeThird, third), rack: owner,
+      trackedMoves: [
+        { player: "you", word: "CAT", score: 10, at: "1", review: { board, dictionaryId, tiles: first, rack: "CATEINS" } },
+        { player: "opponent", word: "ART", score: 3, at: "2", review: { board: beforeSecond, dictionaryId, tiles: second, observerRack: owner } },
+        { player: "you", word: "PASS", score: 0, at: "3", action: { kind: "pass" }, review: { board: beforeThird, dictionaryId, tiles: [], rack: owner } },
+        { player: "opponent", word: "AX", score: 8, at: "4", review: { board: beforeThird, dictionaryId, tiles: third, observerRack: owner } },
+      ],
+    };
+    const saved = archived ? archiveForReview(source) : source;
+    // Archived replay follows the saved original turn log even if the current
+    // archive position and its replayable history have diverged.
+    store.createGame(archived ? { ...saved, trackedMoves: [] } : saved, source.id);
+    const game = store.getGame(source.id)!;
+    const path = `/games/${game.id}/opponent-racks`;
+    const put = (move: number | string, tiles: string, mode = "full", revision = game.revision) =>
+      endpoint(`${path}/${move}`, { revision, mode, tiles }, { method: "PUT" });
+
+    assert.equal((await put(0, "AR")).status, 400);
+    assert.equal((await put(2, "AR", "other")).status, 400);
+    assert.equal((await put(5, "AR")).status, 404);
+    assert.equal((await put(1, "CATEINS")).status, 422);
+    const missingBlank = await put(2, "ARBDFHZ");
+    assert.equal(missingBlank.status, 422);
+    assert.match((await missingBlank.json()).error, /missing tiles the opponent placed/);
+    assert.equal((await put(2, "BDFHZZ", "unseen")).status, 422);
+    const overdraw = await put(2, "BDFZZ", "unseen");
+    assert.equal(overdraw.status, 422);
+    assert.match((await overdraw.json()).error, /more Z/);
+    assert.equal((await put(2, "BD", "unseen")).status, 422);
+    assert.equal(store.getGame(game.id)?.revision, game.revision);
+
+    const full = await put(2, "HB?RFZD");
+    assert.equal(full.status, 200, await full.clone().text());
+    const firstResult = await full.json();
+    assert.deepEqual(firstResult, { revision: game.revision + 1, move: 2, opponentRack: { tiles: "?RBDFHZ", complete: true } });
+    assert.equal((await put(2, "BDFHZ", "unseen")).status, 409);
+    const same = await put(2, "ZHFDB", "unseen", firstResult.revision);
+    assert.equal(same.status, 200);
+    assert.deepEqual(await same.json(), firstResult);
+
+    const missingLeave = await put(4, "ABDFHY", "unseen", firstResult.revision);
+    assert.equal(missingLeave.status, 422);
+    assert.match((await missingLeave.json()).error, /missing the Z they kept on move 2/);
+    const unseen = await put(4, "ZBDFHA", "unseen", firstResult.revision);
+    assert.equal(unseen.status, 200, await unseen.clone().text());
+    assert.deepEqual(await unseen.json(), {
+      revision: firstResult.revision + 1, move: 4, opponentRack: { tiles: "XABDFHZ", complete: true },
+    });
+    const updated = await (await endpoint(`/games/${game.id}`)).json() as Game;
+    assert.deepEqual(updated.trackedMoves, game.trackedMoves);
+    assert.deepEqual(updated.archivedBoard, game.archivedBoard);
+    assert.deepEqual(updated.archivedState, game.archivedState);
+    assert.deepEqual(updated.board, game.board);
+    assert.deepEqual(Object.values(updated.opponentRacks ?? {}), [firstResult.opponentRack, { tiles: "XABDFHZ", complete: true }]);
+
+    const debug = await fetch(`${url}/api/debug/games/${game.id}`, { headers: { Authorization: auth.basic } });
+    assert.equal(debug.status, 200);
+    const { game: debugGame } = await debug.json() as { game: Game };
+    const moves = debugGame.archivedState?.trackedMoves ?? debugGame.trackedMoves;
+    assert.equal(moves?.length, 4);
+    assert.equal(moves?.[1].player, "opponent");
+    assert.equal(moves?.[1].word, "ART");
+    assert.deepEqual(debugGame.opponentRacks, updated.opponentRacks);
+  });
+}
+
+test("the rack API accepts confirmed short racks and an empty unseen payload for a bingo", async (t) => {
+  const { store, endpoint } = await fixture(t);
+  const { template, dictionaryId, profileId } = store.state().games[0];
+  const board = emptyBoard(template.size);
+  const owner = "EINSOUA";
+  const schema = await (await endpoint("/schema")).json();
+  assert.deepEqual(schema["PUT /games/:id/opponent-racks/:move"].properties.mode.enum, ["full", "unseen"]);
+
+  for (const { word, placed, unseen, whole, tinyBag } of [
+    { word: "CAT", placed: "CaT", unseen: "R", whole: "?CRT", tinyBag: true },
+    { word: "CARTELS", placed: "CARTELS", unseen: "", whole: "ACELRST", tinyBag: false },
+  ]) {
+    const tiles = [...placed].map((letter, i) => ({ index: template.start + i, letter }));
+    const finalBoard = board.slice();
+    for (const { index, letter } of tiles) finalBoard[index] = letter;
+    const tileCounts = Object.fromEntries(TILE_SYMBOLS.map((tile) => [tile, [...owner + whole].filter((copy) => copy === tile).length]));
+    const game = store.createGame({
+      name: word, profileId, dictionaryId, template: tinyBag ? { ...template, tileCounts } : template,
+      board: finalBoard, rack: owner, past: [], future: [], archived: false, trackedMoves: [
+        { player: "opponent", word, score: 20, at: "1", review: { board, dictionaryId, tiles, observerRack: owner } },
+      ],
+    });
+    const response = await endpoint(`/games/${game.id}/opponent-racks/1`, {
+      revision: game.revision, mode: "unseen", tiles: unseen,
+    }, { method: "PUT" });
+    assert.equal(response.status, 200, await response.clone().text());
+    const { opponentRack } = await response.json();
+    assert.equal(opponentRack.complete, true);
+    assert.equal([...opponentRack.tiles].sort().join(""), whole);
+  }
 });
 
 test("analysis uses the selected English word list’s leave table", async (t) => {

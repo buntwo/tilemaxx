@@ -12,6 +12,7 @@ import {
   createGameCommands,
   gameActionRequest,
   newGameRequest,
+  opponentRackRequest,
 } from "./api-games";
 import {
   analysisRequest,
@@ -34,6 +35,7 @@ const schemas = {
   "POST /games/new": newGameRequest,
   "POST /games/:id/actions": gameActionRequest,
   "PUT /games/:id": gameSchema,
+  "PUT /games/:id/opponent-racks/:move": opponentRackRequest,
   "POST /screenshots/read": screenshotRequest,
   "POST /screenshots/infer-premiums": inferPremiumsRequest,
   "POST /screenshot-examples": screenshotExampleSchema,

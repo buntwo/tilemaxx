@@ -329,7 +329,7 @@ export const gameSchema = gameProgress
     updatedAt: z.string().max(50),
     archived: z.boolean(),
     opponentRacks: z.record(z.string().min(1).max(512), z.object({
-      tiles: z.string().regex(new RegExp(`^[${upper}?.]{1,10}$`)),
+      tiles: z.string().regex(new RegExp(`^[${upper}?.]{0,10}$`)),
       complete: z.boolean(),
     })).optional(),
     replayRecovery,
@@ -438,7 +438,7 @@ export const gameSchema = gameProgress
       (!g.archivedBoard || validBoard(g.archivedBoard)) &&
       validProgress(g) &&
       (!g.opponentRacks || (!g.solo && Object.values(g.opponentRacks).every(({ tiles, complete }) =>
-        validRack(tiles) && /[^.]/.test(tiles) && (!complete || !tiles.includes("."))))) &&
+        validRack(tiles) && (complete ? !tiles.includes(".") : /[^.]/.test(tiles))))) &&
       validRecovery(g.replayRecovery) &&
       (!g.archivedState ||
         (g.archived &&

@@ -1,7 +1,7 @@
 import { rackTile } from "./alphabet";
 import { gameReplayTimeline, replayRack, type ReplayFrame } from "./game-replay";
 import type { Board, Game, OpponentRack } from "./model";
-import { rackLetters, rackSlotsForMove, trimRack } from "./rack-entry";
+import { rackComposition, rackLetters, rackSlotsForLetters, rackSlotsForMove, trimRack } from "./rack-entry";
 import { unseenTiles } from "./tile-pool";
 
 type Pool = ReturnType<typeof unseenTiles>;
@@ -121,16 +121,20 @@ function checkRefill(
     : `The available tiles can’t supply the rack after move ${move}.`;
 }
 
-export function checkOpponentRack(frames: readonly ReplayFrame[], index: number, input: string): Check {
+export function checkOpponentRack(frames: readonly ReplayFrame[], index: number, input: string, exact = false): Check {
   const frame = frames[index];
-  const entry = frame && replayRack(frame).rackLayout.opponentEntry;
   const tiles = trimRack(input);
-  if (!entry || !frame.position || tiles.length > entry.end ||
+  const maxSlots = exact ? frame?.template.rackSize : frame && replayRack(frame).rackLayout.opponentEntry?.end;
+  if (!frame?.position || !frame.opponentRackEntry || maxSlots === undefined || tiles.length > maxSlots ||
     [...tiles].some((tile) => tile !== "." && !rackTile(tile, frame.template.rules)))
     return { error: "This opponent rack no longer matches the recorded turn." };
-  const locked = replayRack({ ...frame, opponentRackEntry: undefined }).orderedRack.rack;
+  if (exact && input.includes(".")) return { error: "A complete rack can’t contain unknown slots." };
+  const original = replayRack({ ...frame, opponentRackEntry: undefined });
+  const locked = original.orderedRack.rack;
   if (!tiles.startsWith(locked) || !rackSlotsForMove({ board: frame.position.board, rack: tiles }, frame.position.tiles))
     return { error: "Keep the recorded tiles on this opponent’s rack." };
+  if (!original.rackLayout.incomplete && tiles.length !== locked.length)
+    return { error: "This rack conflicts with the rack established from the recorded position." };
   const length = rackLetters(tiles).length;
   const capacity = frame.template.rackSize;
   const pool = remainingPool(frame);
@@ -157,12 +161,14 @@ export function checkOpponentRack(frames: readonly ReplayFrame[], index: number,
     : undefined;
   const bagEmpty = frame.bag?.count === 0 && !frame.bag.estimated && frame.observerRack !== undefined;
   const expected = bagEmpty ? pool.total : prior?.size;
-  const complete = length === (expected ?? Math.min(capacity, pool.total, prior?.max ?? capacity));
+  const complete = exact || length === (expected ?? Math.min(capacity, pool.total, prior?.max ?? capacity));
   const rack = { tiles: complete ? rackLetters(tiles) : tiles, complete };
   if (prior) {
     const error = checkRefill(rack, pool, prior, previous, capacity, later);
     if (error) return { error };
   }
+  if (complete && length < capacity && available.total > capacity - rackLetters(frame.observerRack ?? "").length)
+    return { error: `The rack should have ${capacity} tiles because tiles remained in the bag.` };
   const nextRefill = joinsNext ? refill(frame, rack) : undefined;
   if (nextRack && nextRefill) {
     const error = checkRefill(nextRack, remainingPool(frames[next]), nextRefill, index, capacity);
@@ -177,6 +183,27 @@ export function checkOpponentRack(frames: readonly ReplayFrame[], index: number,
   return { rack, warning };
 }
 
+export function checkSubmittedOpponentRack(
+  frames: readonly ReplayFrame[], index: number, mode: "full" | "unseen", tiles: string,
+): Check {
+  const frame = frames[index];
+  if (!frame?.position || !frame.opponentRackEntry)
+    return { error: "The opponent’s position before this move is unavailable or ambiguous." };
+  if ([...tiles].some((tile) => !rackTile(tile, frame.template.rules)))
+    return { error: "Use the game’s uppercase tile letters and ? for a blank." };
+  const rack = mode === "unseen" ? (frame.opponentPlayedTiles ?? "") + tiles : tiles;
+  if (rack.length > frame.template.rackSize)
+    return { error: `This ruleset allows at most ${frame.template.rackSize} tiles on the rack.` };
+  if (!rackSlotsForMove({ board: frame.position.board, rack }, frame.position.tiles))
+    return { error: "The rack is missing tiles the opponent placed on this move." };
+  const locked = replayRack({ ...frame, opponentRackEntry: undefined }).orderedRack.rack;
+  const slots = rackSlotsForLetters({ rack }, locked);
+  if (!slots) return { error: "This rack conflicts with the rack established from the recorded position." };
+  const used = new Set(slots);
+  const rest = rackComposition([...rack].filter((_, index) => !used.has(index)).join(""));
+  return checkOpponentRack(frames, index, locked + rest, true);
+}
+
 export function checkChangedOpponentRacks(game: Game, previous?: Game) {
   const changed = Object.entries(game.opponentRacks ?? {}).filter(([key, rack]) => {
     const old = previous?.opponentRacks?.[key];
@@ -186,10 +213,7 @@ export function checkChangedOpponentRacks(game: Game, previous?: Game) {
   const { frames } = gameReplayTimeline(game);
   for (const [key, rack] of changed) {
     const index = frames.findIndex(({ opponentRackEntry }) => opponentRackEntry?.key === key);
-    const check = checkOpponentRack(frames, index, rack.tiles);
+    const check = checkOpponentRack(frames, index, rack.tiles, rack.complete);
     if ("error" in check) return check.error;
-    // A partial entry may later become provably complete when a neighbor is
-    // saved. A complete entry must still have enough evidence at save time.
-    if (rack.complete && !check.rack.complete) return "The opponent rack is incomplete.";
   }
 }

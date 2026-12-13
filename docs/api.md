@@ -62,6 +62,7 @@ are additionally checked at runtime.
 | `POST /games/new` | Create a game with `profileId`, `templateId`, and `name`. Optional fields include `dictionaryId`, `language`, `solo`, `trackScores`, `platform`, `startedOn`, `notes`, and `firstPlayer` (`you` or `opponent`). Omit `dictionaryId` to use the server default for the selected language. Supply an installed `dictionaryId` if the language has no default. |
 | `POST /games` | Create from a full game snapshot. The server assigns its ID and revision. |
 | `PUT /games/:id` | Replace a full game with the current revision. The game ID, owner profile and solo setting are fixed. |
+| `PUT /games/:id/opponent-racks/:move` | Save the opponent’s complete rack before a recorded move. Accepts the full rack or just the tiles they kept. |
 | `POST /games/:id/actions` | Apply a game command with revision checking. |
 | `POST /games/:id/archive-and-start` | Atomically archive a game and start another using `revision` and `startedOn`. |
 | `POST /games/:id/rematch` · `POST /games/:id/copy` | Rematch with `startedOn`, or duplicate with an optional `name`. |
@@ -87,6 +88,52 @@ unknown provenance omits the field. Corrections and undo or redo preserve
 the original value. The same field is available under `game.trackedMoves`
 in `GET /api/debug/games/:id`, or under
 `game.archivedState.trackedMoves` for the original archived position.
+
+### Submit an opponent rack
+
+`PUT /games/:id/opponent-racks/:move` uses the 1-based replay move number,
+counting both players’ turns. Supply the current game `revision`. If move 22
+placed `R`, `A`, `I`, and `N`, either body records the same rack.
+
+```json
+{"revision":12,"mode":"full","tiles":"EL?RAIN"}
+```
+
+```json
+{"revision":12,"mode":"unseen","tiles":"EL?"}
+```
+
+Use uppercase tile letters and `?` for a physical blank. In `full` mode,
+include every tile on the rack before the play. In `unseen` mode, include
+every tile they kept after placing tiles, before drawing their replacements.
+The server adds only the tiles actually placed, including blanks used on the
+board. Send an empty string in `unseen` mode for a play that used the whole
+rack. For a pass or exchange, either mode takes the full pre-turn rack since
+there were no placements on the board.
+
+The server checks the recorded move, available copies, and any known
+carryover and draws from neighboring turns. A successful response is `200`
+with `revision`, `move`, and `opponentRack` (`tiles` in saved replay order and
+`complete: true`). A `warning` can explain a check that missing history
+prevented. Repeating the same rack with the current revision leaves the
+revision unchanged. Archived games retain their original archive snapshot.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | Malformed request body or move number. |
+| `404` | Game or recorded move was not found. |
+| `409` | Stale revision. Get the game again before retrying. |
+| `422` | The turn is unsuitable for rack entry or the tiles failed validation. |
+
+### Read recorded moves
+
+`GET /games/:id` returns the full game through the bearer API. The read-only
+`GET /api/debug/games/:id` returns the game under `game` and includes its word
+list. Read `trackedMoves` for a live game and `archivedState.trackedMoves`
+when present for the original archive. To pick one recorded opponent move
+from that list, use the move number minus one and check `player: "opponent"`.
+`POST /analysis` with `review-turn` also supports reviewing a single tracked
+turn by its zero-based `index`.
 
 ### Word-list variants
 
