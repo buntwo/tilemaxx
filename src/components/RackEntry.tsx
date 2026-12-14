@@ -21,6 +21,7 @@ import {
   rackSlotsForMove,
   sortedRackSlots,
   splitRack,
+  trimRack,
 } from "../../shared/rack-entry";
 import { minimumBingoTiles, type Game, type Move } from "../../shared/model";
 import type { ExchangeResult } from "../../shared/exchange";
@@ -150,8 +151,11 @@ export default function RackEntry({
   const opponentEntry = onSaveOpponentRack ? replayRackLayout?.opponentEntry : undefined;
   const [opponentDraft, setOpponentDraft] = useState<string>();
   const [opponentRackError, setOpponentRackError] = useState("");
-  const displayedRack = opponentEntry ? opponentDraft ?? game.rack : game.rack;
-  const opponentRackChanged = !!opponentEntry && displayedRack !== game.rack;
+  // The editor uses only the editable slots in visual order, even when the
+  // played tiles sit between the kept tiles and the unknown slots.
+  const savedEntry = opponentEntry && trimRack(opponentEntry.slots.map((slot) => game.rack[slot] ?? ".").join(""));
+  const enteredRack = opponentDraft ?? savedEntry ?? "";
+  const opponentRackChanged = !!opponentEntry && enteredRack !== savedEntry;
   const tools = useRef<HTMLDetailsElement>(null);
   const openExchange = useRef<{ reveal: boolean }>(null);
   const exchangeButton = useRef<HTMLButtonElement>(null);
@@ -179,9 +183,8 @@ export default function RackEntry({
   const eraseSelected = useRef(false);
   const helpId = useId();
   const capacity = game.template.rackSize;
-  const firstSlot = opponentEntry?.start ?? 0;
-  const endSlot = opponentEntry?.end ?? capacity;
-  const position = Math.max(firstSlot, Math.min(cursor, endSlot));
+  const endSlot = opponentEntry?.slots.length ?? capacity;
+  const position = Math.min(cursor, endSlot);
   const selectedSlot = Math.min(position, endSlot - 1);
   const excludedSlots = game.excludedRackSlots ?? [];
   const requiredSlots = game.requiredRackSlots ?? [];
@@ -383,7 +386,7 @@ export default function RackEntry({
     eraseSelected.current = false;
     if (recordedOpponent) {
       if (opponentEntry) {
-        const result = enterRack(displayedRack, selectedSlot, text, endSlot, game.template.rules);
+        const result = enterRack(enteredRack, selectedSlot, text, endSlot, game.template.rules);
         if (result.cursor !== selectedSlot) editOpponentRack(result);
       }
       return;
@@ -397,9 +400,9 @@ export default function RackEntry({
     eraseSelected.current = false;
     if (recordedOpponent) {
       if (!opponentEntry) return;
-      const tile = displayedRack[selectedSlot];
+      const tile = enteredRack[selectedSlot];
       const slot = !tile || tile === "." ? selectedSlot - 1 : selected ? selectedSlot : position - 1;
-      if (slot >= firstSlot) editOpponentRack(eraseRack(displayedRack, slot));
+      if (slot >= 0) editOpponentRack(eraseRack(enteredRack, slot));
       return;
     }
     const result = selectAll
@@ -427,7 +430,7 @@ export default function RackEntry({
   }
   function saveOpponentRack() {
     if (!opponentEntry || !opponentRackChanged || !onSaveOpponentRack) return;
-    const error = onSaveOpponentRack(opponentEntry.key, displayedRack);
+    const error = onSaveOpponentRack(opponentEntry.key, opponentEntry.locked + enteredRack);
     setOpponentRackError(error ?? "");
     if (!error) setOpponentDraft(undefined);
   }
@@ -475,18 +478,19 @@ export default function RackEntry({
     setOptimalOpen(showingOptimal ? undefined : { key: optimalKey });
   }
   function editFromReview(slot: number) {
-    if (recordedOpponent) {
-      if (opponentEntry) focus(Math.max(firstSlot, Math.min(slot, endSlot - 1)));
-      return;
-    }
     onReviewEdit?.();
     chooseMode("entry");
     focus(slot);
   }
   function focusEntry(firstEmpty = false) {
     if (firstEmpty || document.activeElement !== input.current) {
-      const gap = game.rack.indexOf(".");
-      editFromReview(Math.min(gap === -1 ? game.rack.length : gap, capacity - 1));
+      if (opponentEntry) {
+        const gap = enteredRack.indexOf(".");
+        focus(Math.min(gap === -1 ? enteredRack.length : gap, endSlot - 1));
+      } else if (!recordedOpponent) {
+        const gap = game.rack.indexOf(".");
+        editFromReview(Math.min(gap === -1 ? game.rack.length : gap, capacity - 1));
+      }
     }
     rack.current?.scrollIntoView?.({ block: "nearest" });
   }
@@ -516,7 +520,7 @@ export default function RackEntry({
       role="group"
       aria-label={recordedOpponent ? "Opponent rack" : "Your rack tiles"}
       onClick={
-        onReviewEdit
+        onReviewEdit && !recordedOpponent
           ? (event) => {
               if (event.target === event.currentTarget)
                 editFromReview(Math.min(position, capacity - 1));
@@ -525,13 +529,14 @@ export default function RackEntry({
       }
     >
       {Array.from({ length: capacity }, (_, i) => {
+        const editIndex = opponentEntry?.slots.indexOf(i) ?? -1;
+        const editableOpponentSlot = editIndex >= 0;
         const letter = flyingRack
           ? flyingRack.slots.includes(i)
             ? "."
             : flyingRack.before.rack[i]
-          : displayedRack[i];
+          : editableOpponentSlot ? enteredRack[editIndex] : game.rack[i];
         const tile = letter === "." ? "" : letter;
-        const editableOpponentSlot = !!opponentEntry && i >= firstSlot && i < endSlot;
         const lockedOpponentSlot = recordedOpponent && !editableOpponentSlot;
         const unknown = !tile && !flyingRack && (replayRackLayout?.unknownSlots.includes(i) ||
           (editableOpponentSlot && opponentRackChanged));
@@ -548,13 +553,12 @@ export default function RackEntry({
         );
         const previewed = previewSlots?.includes(i);
         const active =
-          !lockedOpponentSlot && focused && (selectAll || i === selectedSlot);
+          !lockedOpponentSlot && focused && (selectAll || (recordedOpponent ? editIndex : i) === selectedSlot);
         return (
           <button
             type="button"
             key={i}
             data-rack-slot={i}
-            data-entered-opponent-tile={editableOpponentSlot && !!tile || undefined}
             disabled={lockedOpponentSlot}
             data-used-group-start={recordedPreview && previewed && i > 0 && !previewSlots?.includes(i - 1) || undefined}
             data-rack-reorderable={canReorder && tile ? "" : undefined}
@@ -648,7 +652,11 @@ export default function RackEntry({
                 }
                 return;
               }
-              recordedOpponent || onReviewEdit
+              if (recordedOpponent) {
+                if (editableOpponentSlot) focus(editIndex);
+                return;
+              }
+              onReviewEdit
                 ? editFromReview(i)
                 : exchangeMode
                   ? toggleExchange(i)
@@ -1030,8 +1038,8 @@ export default function RackEntry({
               eraseSelected.current = true;
               setCursor(
                 Math.max(
-                  firstSlot,
-                  selectAll ? 0 : Math.min(position, capacity - 1) - 1,
+                  0,
+                  selectAll ? 0 : selectedSlot - 1,
                 ),
               );
               setSelectAll(false);
@@ -1051,12 +1059,12 @@ export default function RackEntry({
               break;
             case "Home":
               eraseSelected.current = true;
-              setCursor(firstSlot);
+              setCursor(0);
               setSelectAll(false);
               break;
             case "End":
               eraseSelected.current = false;
-              setCursor(displayedRack.length);
+              setCursor(opponentEntry ? enteredRack.length : game.rack.length);
               setSelectAll(false);
               break;
             case "Escape":

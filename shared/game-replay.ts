@@ -27,7 +27,7 @@ import {
   type TrackedMove,
   type TurnPosition,
 } from "./model";
-import { rackComposition, rackLetters, rackSlotsForLetters, rackSlotsForMove, reorderRack, sortedRackSlots, trimRack } from "./rack-entry";
+import { rackComposition, rackLetters, rackSlotsForLetters, rackSlotsForMove, reorderRack, sortedRackSlots } from "./rack-entry";
 import { endgameOpponentRack, unseenTiles } from "./tile-pool";
 
 export type ReplayFrame = {
@@ -97,6 +97,18 @@ function matchesBoardAfter(position: TurnPosition, after: Board) {
   return board.length === after.length && board.every((tile, index) => tile === after[index]);
 }
 
+export function opponentTurnsConnect(frames: readonly ReplayFrame[], from: number, to: number) {
+  if (to - from !== 2 || frames[from + 1].move?.player !== "you") return false;
+  for (let index = from; index < to; index++) {
+    const before = frames[index];
+    const after = frames[index + 1];
+    if (before.correctionAfter || !before.position || !after.position ||
+      !matchesBoardAfter(before.position, after.position.board) ||
+      before.template.premiums.some((premium, i) => premium !== after.template.premiums[i])) return false;
+  }
+  return true;
+}
+
 export function recordedMoveKey({ player, word, score, at, action }: TrackedMove) {
   return JSON.stringify(action ? [player, word, score, at, action] : [player, word, score, at]);
 }
@@ -135,6 +147,11 @@ function recoverPlacement(
   };
 }
 
+function rackAfterDraw(after: string, leave: string) {
+  const kept = rackSlotsForLetters({ rack: after }, leave);
+  return kept && rackComposition([...after].filter((_, slot) => !kept.includes(slot)).join(""));
+}
+
 function replayRefill(
   { position, rack, playedSlots, template, bag, unseen, move }: ReplayFrame,
   next: Pick<ReplayFrame, "board" | "rack">,
@@ -165,9 +182,8 @@ function replayRefill(
   for (const after of candidates) {
     if (after === undefined || bag?.invalid || after.length > template.rackSize ||
         unseenTiles({ board: afterBoard, rack: after }, template).excess.length) continue;
-    const kept = rackSlotsForLetters({ rack: after }, leave);
-    if (!kept) continue;
-    const tiles = rackComposition([...after].filter((_, slot) => !kept.includes(slot)).join(""));
+    const tiles = rackAfterDraw(after, leave);
+    if (tiles === null) continue;
     if (tiles.length > (count ?? playedSlots.length) || (best && tiles.length <= best.tiles.length)) continue;
     if (best?.tiles && !rackSlotsForLetters({ rack: tiles }, best.tiles)) continue;
     best = { tiles, after };
@@ -459,6 +475,12 @@ export function gameReplayTimeline(game: Game): { frames: ReplayFrame[]; scoreSt
     if (!key || repeated.has(key) || !frames[i].position) continue;
     frames[i].opponentRackEntry = { key, saved: game.opponentRacks?.[key] };
   }
+  for (let i = 1; i < frames.length; i++) {
+    if (frames[i].move?.player !== "opponent") continue;
+    const next = frames[i + 2];
+    const following = next?.move?.player === "opponent" && opponentTurnsConnect(frames, i, i + 2) ? next : undefined;
+    frames[i].draw = replayOpponentDraw(frames[i], following);
+  }
   return { frames, scoreStart };
 }
 
@@ -512,7 +534,7 @@ export type ReplayRackLayout = {
   playedSlots: number[];
   unknownSlots: number[];
   incomplete: boolean;
-  opponentEntry?: { key: string; start: number; end: number; saved?: OpponentRack };
+  opponentEntry?: { key: string; locked: string; slots: number[]; saved?: OpponentRack };
 };
 
 /** Resolve only the recorded opening, without enumerating other legal moves. */
@@ -540,6 +562,12 @@ export function recordedReplayOpening(frame: ReplayFrame, rack: string): { move:
   } };
 }
 
+function groupReplayRack(slots: readonly number[], used: ReadonlySet<number>) {
+  const kept = slots.filter((slot) => !used.has(slot));
+  const played = slots.filter((slot) => used.has(slot));
+  return { order: [...kept, ...played], playedSlots: played.map((_, index) => kept.length + index) };
+}
+
 export function replayRack(frame: ReplayFrame) {
   const recordedRack = frame.rack;
   const placement = frame.position;
@@ -556,34 +584,66 @@ export function replayRack(frame: ReplayFrame) {
     placement?.tiles.map(({ letter }) => letter === letter.toUpperCase() ? letter : "?").join("") ?? "";
   const opponent = frame.move?.player === "opponent";
   const slots = sortedRackSlots(rack);
-  const used = new Set(useSnapshot ? recordedSlots : slots);
-  const leave = slots.filter((slot) => !used.has(slot));
-  const played = slots.filter((slot) => used.has(slot));
+  const original = groupReplayRack(slots, new Set(useSnapshot ? recordedSlots : slots));
   const unknownRoom = Math.max(0, frame.template.rackSize - slots.length);
   const unknownCount = frame.opponentRackEntry && !useSnapshot && frame.unseen && !frame.unseen.excess.length
     ? Math.min(unknownRoom, frame.unseen.total)
     : frame.bag && frame.bag.count > 0 ? unknownRoom : 0;
-  const order = [...leave, ...played];
-  const orderedRack = reorderRack({
+  const originalRack = reorderRack({
     rack,
     excludedRackSlots: useSnapshot && !opponent ? placement?.excludedRackSlots : undefined,
     requiredRackSlots: useSnapshot && !opponent ? placement?.requiredRackSlots : undefined,
-  }, order);
-  const start = order.length;
-  const end = start + unknownCount;
+  }, original.order);
+  const locked = originalRack.rack;
+  const start = locked.length;
   const entry = frame.opponentRackEntry;
   const saved = entry?.saved;
-  const compatible = saved && saved.tiles.startsWith(orderedRack.rack) && saved.tiles.length <= end
+  const compatible = saved && saved.tiles.startsWith(locked) && saved.tiles.length <= start + unknownCount
     ? saved : undefined;
-  if (compatible) orderedRack.rack = trimRack(compatible.tiles);
+  const grouped = compatible ? groupReplayRack(sortedRackSlots(compatible.tiles), new Set(original.playedSlots)) : original;
+  const orderedRack = compatible ? reorderRack({ rack: compatible.tiles }, grouped.order) : originalRack;
+  const entered = compatible ? grouped.order.flatMap((slot, index) => slot >= start ? [index] : []) : [];
+  const unfilled = Array.from({ length: unknownCount - entered.length }, (_, i) => grouped.order.length + i);
   const rackLayout: ReplayRackLayout = {
-    unknownSlots: Array.from({ length: unknownCount }, (_, index) => start + index).filter((slot) =>
-      !compatible?.complete && (!orderedRack.rack[slot] || orderedRack.rack[slot] === ".")),
-    playedSlots: played.map((_, index) => leave.length + index),
+    unknownSlots: compatible?.complete ? [] : unfilled,
+    playedSlots: grouped.playedSlots,
     incomplete: !compatible?.complete && (!useSnapshot || unknownCount > 0),
-    ...(entry && unknownCount > 0 && { opponentEntry: { key: entry.key, start, end, saved: compatible } }),
+    ...(entry && unknownCount > 0 && { opponentEntry: { key: entry.key, locked, slots: [...entered, ...unfilled], saved: compatible } }),
   };
   return { orderedRack, rackLayout };
+}
+
+function replayOpponentDraw(frame: ReplayFrame, following?: ReplayFrame): ReplayDraw | undefined {
+  const { move, position, template, observerRack, bag } = frame;
+  if (move?.action?.kind === "pass") return;
+  if (move?.action?.kind === "exchange") return {
+    tiles: "", count: "count" in move.action ? move.action.count : undefined,
+  };
+  if (!position?.tiles.length) return;
+  const { orderedRack, rackLayout } = replayRack(frame);
+  const rack = rackLetters(orderedRack.rack);
+  const observer = rackLetters(observerRack ?? "");
+  const pool = unseenTiles({ board: position.board, rack: observer + rack }, template);
+  if (bag?.invalid || pool.excess.length) return { tiles: "" };
+  // Unrecorded rack tiles may account for part of the unseen pool. Use bounds
+  // on the refill size, rather than the displayed estimate of the bag count.
+  const missing = template.rackSize - observer.length + (rackLayout.incomplete ? template.rackSize - rack.length : 0);
+  const spent = position.tiles.length;
+  const min = Math.min(spent, Math.max(0, pool.total - missing));
+  const max = Math.min(spent, pool.total);
+  if (!max) return;
+  if (following?.position && !rackLayout.incomplete) {
+    const next = replayRack(following);
+    const after = next.orderedRack.rack;
+    const nextPool = unseenTiles({ board: following.position.board, rack: after + (following.observerRack ?? "") }, following.template);
+    const leave = [...rack].filter((_, slot) => !rackLayout.playedSlots.includes(slot)).join("");
+    const tiles = rackAfterDraw(after, leave);
+    if (!next.rackLayout.incomplete && !nextPool.excess.length && tiles !== null && tiles.length >= min && tiles.length <= max &&
+      !unseenTiles({ board: position.board, rack: observer + rack + tiles }, template).excess.length) {
+      return tiles.length ? { tiles, count: tiles.length } : undefined;
+    }
+  }
+  return { tiles: "", count: min === max ? max : undefined };
 }
 
 /** A disposable game and rack layout at the start of the selected turn. */

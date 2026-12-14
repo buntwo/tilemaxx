@@ -8,7 +8,7 @@ import {
 } from "../shared/archive-history";
 import { summarizeGame } from "../shared/game-index";
 import { createGameExport } from "../shared/game-export";
-import { captureArchiveReplay, gameReplayTimeline, hasRecordedMoves, replayGamePosition, replayRack, type ReplayFrame } from "../shared/game-replay";
+import { captureArchiveReplay, gameReplayTimeline, hasRecordedMoves, recordedMoveKey, replayGamePosition, replayRack, type ReplayFrame } from "../shared/game-replay";
 import { insertMissedTurn } from "../shared/missed-turn";
 import { checkChangedOpponentRacks, checkOpponentRack } from "../shared/replay-opponent-racks";
 import {
@@ -149,10 +149,41 @@ test("saved opponent racks survive serialization and turn insertion outside the 
   const annotated = gameSchema.parse({ ...archived, opponentRacks });
   assert.deepEqual(annotated.archivedState, gameSchema.parse(archived).archivedState);
   assert.deepEqual(annotated.archivedBoard, archived.archivedBoard);
-  assert.equal(replayRack(gameReplayTimeline(annotated).frames[1]).orderedRack.rack, "ACTENRS");
+  assert.equal(replayRack(gameReplayTimeline(annotated).frames[1]).orderedRack.rack, "ENRSACT");
   const inserted = { ...live, opponentRacks, trackedMoves: [{ ...move, at: "0", player: "you" as const }, move] };
-  assert.equal(replayRack(gameReplayTimeline(inserted).frames[2]).orderedRack.rack, "ACTENRS");
+  assert.equal(replayRack(gameReplayTimeline(inserted).frames[2]).orderedRack.rack, "ENRSACT");
   assert.match(checkChangedOpponentRacks({ ...live, opponentRacks: { ["wrong-turn"]: { tiles: "ACTENRS", complete: true } } }, live)!, /recorded turn/);
+});
+
+test("opponent draws use matching consecutive trays and preserve the original archive recovery", () => {
+  const [, first, between, last] = opponentRackFrames();
+  const trackedMoves = [first, between, last].map(({ move, position, observerRack }) => ({ ...move!, review: { ...position!, observerRack } }));
+  const opponentRacks = {
+    [recordedMoveKey(first.move!)]: { tiles: "ACTENRS", complete: true },
+    [recordedMoveKey(last.move!)]: { tiles: "D?EENRS", complete: true },
+  };
+  const game = { ...gameWithMoves(trackedMoves), opponentRacks };
+  const archived = archiveForReview(game);
+  assert.deepEqual(gameReplayTimeline(archived).frames[1].draw, { tiles: "?DE", count: 3 });
+  assert.deepEqual(captureArchiveReplay(archived), captureArchiveReplay({ ...archived, opponentRacks: undefined }));
+  assert.deepEqual(gameReplayTimeline({ ...game, opponentRacks: undefined }).frames[1].draw, { tiles: "", count: 3 });
+
+  const brokenBoard = between.position!.board.slice();
+  brokenBoard[0] = "Z";
+  const gap = { ...trackedMoves[1], review: { ...between.position!, board: brokenBoard } };
+  assert.deepEqual(gameReplayTimeline({ ...game, trackedMoves: [trackedMoves[0], gap, trackedMoves[2]] }).frames[1].draw, { tiles: "", count: 3 });
+  const exchange = { ...first.move!, action: { kind: "exchange" as const, count: 2 } };
+  const pass = { ...first.move!, action: { kind: "pass" as const } };
+  const boardOnly = { ...first.position!, tiles: [] };
+  assert.deepEqual(gameReplayTimeline({ ...game, trackedMoves: [{ ...exchange, review: boardOnly }] }).frames[1].draw, { tiles: "", count: 2 });
+  assert.equal(gameReplayTimeline({ ...game, trackedMoves: [{ ...pass, review: boardOnly }] }).frames[1].draw, undefined);
+  const tileCounts = (tiles: string) => Object.fromEntries(TILE_SYMBOLS.map((tile) => [tile, [...tiles].filter((copy) => copy === tile).length]));
+  const short = { ...game, template: { ...game.template, tileCounts: tileCounts("ACENRSTEEGIMOUDL") } };
+  assert.deepEqual(gameReplayTimeline(short).frames[1].draw, { tiles: "DL", count: 2 });
+  const empty = { ...game, template: { ...game.template, tileCounts: tileCounts("ACENRSTEEGIMOU") } };
+  assert.equal(gameReplayTimeline(empty).frames[1].draw, undefined);
+  const noObserver = { ...trackedMoves[0], review: { ...first.position!, observerRack: undefined } };
+  assert.deepEqual(gameReplayTimeline({ ...short, rack: "", trackedMoves: [noObserver] }).frames[1].draw, { tiles: "", count: undefined });
 });
 
 test("replay keeps pass boards and exchange tiles and draws after archiving", () => {
@@ -522,7 +553,7 @@ test("replay infers a refill from the next matching rack, preserving duplicates 
   const [opening, own, opponent] = gameReplayTimeline(game).frames;
   assert.equal(opening.draw, undefined);
   assert.deepEqual(own.draw, { tiles: "?EO", count: 3 });
-  assert.equal(opponent.draw, undefined);
+  assert.deepEqual(opponent.draw, { tiles: "", count: 1 });
 
   for (const review of [
     { ...next.review!, observerRack: undefined },

@@ -5405,14 +5405,14 @@ label + label {
   box-shadow: none;
 }
 .board-grid[data-preview-player="opponent"] .square.occupied.ghost:not([data-revealed-premium], .blank:where(:root:not([data-blank-tile-text]) *)),
-.rack-entry[data-replay-opponent] .rack-tile.move-preview .rack-face:not(.blank:where(:root:not([data-blank-tile-text]) *)) {
+.rack-entry[data-replay-opponent] .rack-tile.move-preview .rack-face {
   --preview-dark: #ba6b66;
   --preview-tint: #efaaa2;
   --preview-edge: #893934;
   color: #260c0b;
 }
 :where(:root:not([data-blank-tile-text])) .square.occupied.ghost.blank,
-:where(:root:not([data-blank-tile-text])) .rack-tile.move-preview .rack-face.blank:not(.rack-entry[data-recorded-preview]:not([data-replay-opponent]) *) {
+:where(:root:not([data-blank-tile-text])) .rack-tile.move-preview .rack-face.blank:not(.rack-entry:is([data-recorded-preview], [data-replay-opponent]) *) {
   --preview-dark: #648fb8;
   --preview-tint: #b3d2ed;
   --preview-edge: #355e83;
@@ -8431,13 +8431,6 @@ button.last-play-summary:focus-visible { outline-offset: -2px; }
   box-shadow: none;
 }
 .rack-entry[data-replay-opponent] .rack-tile:disabled { opacity: 1; }
-.rack-tile[data-entered-opponent-tile] .rack-face {
-  background: color-mix(in srgb, #ba6b66, #efaaa2 55%);
-  color: #260c0b;
-  box-shadow: inset 0 var(--tile-face-shadow-offset) #893934;
-  --tile-letter-shadow: none;
-  --blank-tile-letter-shadow: none;
-}
 .opponent-rack-actions {
   display: grid;
   justify-items: center;

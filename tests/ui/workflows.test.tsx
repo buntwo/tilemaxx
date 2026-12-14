@@ -19,6 +19,7 @@ import { archiveForReview } from "../../shared/archive-history";
 import { BoardEditHistory } from "../../shared/board-entry";
 import { emptyScoring, endGameManually, playTrackedMove, recordBoardlessTurn, recordOpponentPlay } from "../../shared/game-scoring";
 import { summarizeGame } from "../../shared/game-index";
+import { recordedMoveKey } from "../../shared/game-replay";
 import { PRESETS, templateForLanguage } from "../../shared/presets";
 import { importBoard } from "../../shared/screenshot";
 import {
@@ -30,6 +31,7 @@ import {
   newGameFromSettings,
   type AppState,
   type Game,
+  type TrackedMove,
 } from "../../shared/model";
 import { Lexicon } from "../../shared/lexicon";
 import { inspectBoard, solve, solvePositionWithBaseline } from "../../shared/solver";
@@ -3577,20 +3579,26 @@ test.each([false, true])("opponent racks can be saved in replay with recorded ti
   await user.click(slot(3));
   await user.keyboard(archived ? "{ArrowUp}{Backspace}{Delete}ZZ" : "{ArrowLeft}{Backspace}{Delete}ZZ");
   expect(replayRackLabels(tray())).toEqual(["A, played", "R, played", "Z", "Z", "unknown", "unknown", "unknown"]);
-  expect(tray().querySelectorAll("[data-entered-opponent-tile]")).toHaveLength(2);
+  expect(tray().querySelectorAll(".move-preview")).toHaveLength(2);
   expect(screen.queryByText(/Trial from move/)).toBeNull();
   await user.click(save());
   expect(screen.getByRole("alert").textContent).toMatch(/more Z/);
   expect(current().opponentRacks).toBeUndefined();
   await user.click(slot(5));
-  await user.keyboard("{Delete}BDFH");
+  await user.keyboard("{Delete}");
+  await user.click(save());
+  expect(replayRackLabels(tray())).toEqual(["Z", "A, played", "R, played", "unknown", "unknown", "unknown", "unknown"]);
+  expect(slot(2)).toHaveProperty("disabled", true);
+  expect(slot(3)).toHaveProperty("disabled", true);
+  await user.click(slot(4));
+  await user.keyboard("{Backspace}ZBDFH");
   await user.click(save());
   expect(Object.values(current().opponentRacks ?? {})).toEqual([{ tiles: "ARZBDFH", complete: true }]);
   expect(screen.queryByText(/Trial from move/)).toBeNull();
   const controls = within(screen.getByRole("group", { name: "Game replay" }));
   await user.click(controls.getByRole("button", { name: "Previous move" }));
   await user.click(controls.getByRole("button", { name: "Next move" }));
-  expect(replayRackLabels(tray())).toEqual(["A, played", "R, played", "Z", "B", "D", "F", "H"]);
+  expect(replayRackLabels(tray())).toEqual(["B", "D", "F", "H", "Z", "A, played", "R, played"]);
   await act(() => store.flush());
   expect(remote.games[0].archivedBoard).toEqual(original.archivedBoard);
   expect(remote.games[0].archivedState).toEqual(original.archivedState);
@@ -3602,6 +3610,34 @@ test.each([false, true])("opponent racks can be saved in replay with recorded ti
     expect(remote.games[0].opponentRacks).toBeUndefined();
     expect(remote.games[0].archivedState).toEqual(original.archivedState);
   }
+});
+
+test.each([1200, 390])("opponent replay shares the grouped rack and draw shelf at %ipx", async (width) => {
+  const saved = replayFixture(true);
+  const first = saved.trackedMoves![1];
+  const turn: TrackedMove = {
+    player: "opponent", word: "AX", score: 8, at: "2026-01-02T00:00:00Z",
+    review: { board: saved.board, dictionaryId: saved.dictionaryId, tiles: [{ index: 84, letter: "X" }], observerRack: saved.rack },
+  };
+  const turns = [
+    ...saved.trackedMoves!,
+    { player: "you" as const, word: "PASS", score: 0, at: "2026-01-01T00:00:00Z", action: { kind: "pass" as const },
+      review: { board: saved.board, dictionaryId: saved.dictionaryId, tiles: [], rack: saved.rack } },
+    turn,
+  ];
+  remote.games[0] = archiveForReview({ ...saved, trackedMoves: turns, opponentRacks: {
+    [recordedMoveKey(first)]: { tiles: "?RBDDFH", complete: true },
+    [recordedMoveKey(turn)]: { tiles: "X?BDDFH", complete: true },
+  } });
+  history.replaceState(null, "", "/games/g?move=2");
+  const user = await start(width);
+  const tray = screen.getByRole("group", { name: "Opponent rack" });
+  expect(replayRackLabels(tray)).toEqual(["B", "D", "D", "F", "H", "blank, played", "R, played"]);
+  const shelf = screen.getByRole("group", { name: "Tiles drawn" });
+  expect(within(shelf).getAllByRole("img").map((tile) => tile.getAttribute("aria-label"))).toEqual(["Blank", "X"]);
+  expect(shelf.style.getPropertyValue("--draw-start")).toBe("5");
+  await user.click(cell("Preview recorded move ART"));
+  expect(screen.queryByRole("group", { name: "Tiles drawn" })).toBeNull();
 });
 
 test("game links restore replay and review turns, and stepping works with browser history", async () => {
@@ -3870,7 +3906,7 @@ test("live replay opens at the latest recorded move and keeps an in-progress pla
   const opponentTray = screen.getByRole("group", { name: "Opponent rack" });
   expect(replayRackLabels(opponentTray)).toEqual(["A, played", "R, played", "unknown", "unknown", "unknown", "unknown", "unknown"]);
   expect(opponentTray.querySelectorAll(".rack-face.unknown")).toHaveLength(5);
-  expect(screen.queryByRole("group", { name: "Tiles drawn" })).toBeNull();
+  expect(within(screen.getByRole("group", { name: "Tiles drawn" })).getAllByRole("img", { name: "Drawn letter unknown" })).toHaveLength(2);
   const chart = screen.getByRole("figure", { name: "Score by move" });
   const cursor = () => chart.querySelector(".score-chart-cursor")?.getAttribute("x1");
   const pairPosition = cursor();
@@ -10302,7 +10338,7 @@ test("the phone board extends toward the edge in live play and reserves room for
   await user.click(options.getByRole("button", { name: "Replay game" }));
   expect(column.hasAttribute("data-live")).toBe(false);
   expect(divider.min).toBe("88");
-  expect(screen.queryByRole("group", { name: "Tiles drawn" })).toBeNull();
+  expect(within(screen.getByRole("group", { name: "Tiles drawn" })).getAllByRole("img", { name: "Drawn letter unknown" })).toHaveLength(2);
   await user.click(cell("Previous move"));
   expect(screen.getByRole("group", { name: "Tiles drawn" })).toBeTruthy();
   expect(divider.min).toBe("88");

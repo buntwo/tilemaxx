@@ -1,6 +1,6 @@
 import { rackTile } from "./alphabet";
-import { gameReplayTimeline, replayRack, type ReplayFrame } from "./game-replay";
-import type { Board, Game, OpponentRack } from "./model";
+import { gameReplayTimeline, opponentTurnsConnect, replayRack, type ReplayFrame } from "./game-replay";
+import type { Game, OpponentRack } from "./model";
 import { rackComposition, rackLetters, rackSlotsForLetters, rackSlotsForMove, trimRack } from "./rack-entry";
 import { unseenTiles } from "./tile-pool";
 
@@ -25,24 +25,6 @@ function recordedRack(frame: ReplayFrame): OpponentRack | undefined {
   const { rackLayout, orderedRack } = replayRack(frame);
   return rackLayout.opponentEntry?.saved ??
     (!rackLayout.incomplete ? { tiles: orderedRack.rack, complete: true } : undefined);
-}
-
-function sameBoard(left: Board, right: Board) {
-  return left.length === right.length && left.every((tile, index) => tile === right[index]);
-}
-
-function continuous(frames: readonly ReplayFrame[], from: number, to: number) {
-  if (to - from !== 2 || frames[from + 1].move?.player !== "you") return false;
-  for (let index = from; index < to; index++) {
-    const before = frames[index];
-    const after = frames[index + 1];
-    if (before.correctionAfter || !before.position || !after.position ||
-      before.template.premiums.some((premium, i) => premium !== after.template.premiums[i])) return false;
-    const board = before.position.board.slice();
-    for (const { index, letter } of before.position.tiles) board[index] = letter;
-    if (!sameBoard(board, after.position.board)) return false;
-  }
-  return true;
 }
 
 type Refill = {
@@ -124,7 +106,8 @@ function checkRefill(
 export function checkOpponentRack(frames: readonly ReplayFrame[], index: number, input: string, exact = false): Check {
   const frame = frames[index];
   const tiles = trimRack(input);
-  const maxSlots = exact ? frame?.template.rackSize : frame && replayRack(frame).rackLayout.opponentEntry?.end;
+  const entry = !exact && frame ? replayRack(frame).rackLayout.opponentEntry : undefined;
+  const maxSlots = entry ? entry.locked.length + entry.slots.length : exact ? frame?.template.rackSize : undefined;
   if (!frame?.position || !frame.opponentRackEntry || maxSlots === undefined || tiles.length > maxSlots ||
     [...tiles].some((tile) => tile !== "." && !rackTile(tile, frame.template.rules)))
     return { error: "This opponent rack no longer matches the recorded turn." };
@@ -148,9 +131,9 @@ export function checkOpponentRack(frames: readonly ReplayFrame[], index: number,
   while (previous >= 0 && frames[previous].move?.player !== "opponent") previous--;
   const next = frames.findIndex(({ move }, i) => i > index && move?.player === "opponent");
   const priorRack = previous >= 0 ? recordedRack(frames[previous]) : undefined;
-  const prior = priorRack && continuous(frames, previous, index) ? refill(frames[previous], priorRack) : undefined;
+  const prior = priorRack && opponentTurnsConnect(frames, previous, index) ? refill(frames[previous], priorRack) : undefined;
   const nextRack = next >= 0 ? recordedRack(frames[next]) : undefined;
-  const joinsNext = nextRack && continuous(frames, index, next);
+  const joinsNext = nextRack && opponentTurnsConnect(frames, index, next);
   // A tile carried forward from the previous rack must also fit the later
   // one unless it was played or might have been exchanged on this turn.
   const later = joinsNext && nextRack.complete && frame.move?.action?.kind !== "exchange"
