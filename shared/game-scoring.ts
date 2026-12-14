@@ -4,6 +4,7 @@ import {
   applyMove,
   archiveGame,
   bingoPoints,
+  boardAfterMove,
   BOARD_EDIT_LABELS,
   coordinate,
   isBingo,
@@ -1094,6 +1095,40 @@ export function recordOpponentPlayForSearch(game: Game): Game {
   const past = [...recorded.past];
   past[past.length - 1] = { ...past.at(-1)!, recordedOnSearch: true };
   return { ...recorded, past };
+}
+
+export function playOpponentEndgameMove(game: Game, move: Move): Game {
+  if (game.solo || game.archived || game.scoring?.end || game.scoring?.pendingBase ||
+      boardActionPlayer(game) === "you")
+    throw new Error("The opponent can’t play from this position.");
+  const { template } = game;
+  const rack = endgameOpponentRack(unseenTiles(game, template), template.rackSize);
+  if (!rack || !rackSlotsForMove({ board: game.board, rack }, move.tiles))
+    throw new Error("The opponent’s rack changed. Find opponent moves again.");
+
+  const board = boardAfterMove(game.board, move.tiles);
+  const bingo = isBingo(template, move.tiles.length);
+  const next = {
+    ...game,
+    ...remember(game, move.word, move.score, "opponent", bingo, {
+      board: game.board,
+      rack,
+      observerRack: rackLetters(game.rack),
+      dictionaryId: game.dictionaryId,
+      premiums: template.premiums,
+      tiles: move.tiles,
+      direction: move.direction,
+    }),
+    board,
+  };
+  if (!tracksScores(game)) return next;
+
+  const scoring = addScore(game.scoring ?? emptyScoring(), "opponent", { score: move.score, word: move.word, bingo });
+  if (canRecordRackOut(game)) {
+    const end = rackOutResult(next, "opponent");
+    if (end) scoring.end = { ...end, ...finishTime() };
+  }
+  return finishCrossplayFinalRound({ ...next, scoring });
 }
 
 export function lastSearchRecordedOpponentTurn(game: Game) {

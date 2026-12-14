@@ -1,10 +1,18 @@
 import type { ReactNode } from "react";
 
+export function opponentRackTileRects(panel: HTMLElement | null, slots: number[]) {
+  return slots.map((slot) =>
+    panel?.querySelector(`[data-opponent-rack-slot="${slot}"]`)?.getBoundingClientRect(),
+  );
+}
+
 export default function OpponentRack({
   rack,
+  flyingSlots,
   children,
 }: {
   rack: string;
+  flyingSlots?: readonly number[];
   children: ReactNode;
 }) {
   const tiles = [...rack];
@@ -21,6 +29,8 @@ export default function OpponentRack({
         {tiles.map((tile, index) => (
           <span
             className={tile === "?" ? "blank" : undefined}
+            data-opponent-rack-slot={index}
+            data-in-flight={flyingSlots?.includes(index) || undefined}
             key={index}
             aria-hidden="true"
           >

@@ -12142,6 +12142,48 @@ async function solveOpponentList(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await list.findByRole("button", { name: "Solve" }));
 }
 
+test.each(["click", "tap again", "board play"] as const)("plays a live opponent result using %s", async (activation) => {
+  const phone = activation !== "click";
+  const before = {
+    ...playBeforeRefill(), rack: "DSD", requiredRackSlots: [2],
+    scoring: { ...emptyScoring(), you: { points: 5, moves: 1, best: 5, bingos: 0 } },
+  };
+  remote.games[0] = before;
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: !phone && query === "(any-hover: hover)",
+    addEventListener() {}, removeEventListener() {},
+  }));
+  vi.stubGlobal("Worker", class extends SolverWorker {
+    protected words = opponentEndgameWords;
+  });
+  const user = await start(phone ? 390 : 1200);
+  await user.click(screen.getByRole("button", { name: "Find opponent moves" }));
+  const panel = within(await screen.findByRole("region", { name: "Opponent moves" }));
+  const row = (await panel.findAllByRole("button", { name: /^TA, 8 points,.*2 tiles/ }))[0];
+  const tap = (target: HTMLElement) => user.pointer([{ keys: "[TouchA]", target }, { keys: "[/TouchA]" }]);
+  if (phone) {
+    await tap(row);
+    expect(current().board).toEqual(before.board);
+    expect(document.querySelector('[data-preview-player="opponent"] .ghost')).toBeTruthy();
+    await tap(activation === "tap again" ? row : screen.getByRole("button", { name: "Play" }));
+  } else {
+    await user.click(row);
+  }
+  const last = current().trackedMoves?.at(-1);
+  expect(last).toMatchObject({ player: "opponent", word: "TA", score: 8, review: { rack: "AOT", observerRack: "DSD" } });
+  for (const { index, letter } of last!.review!.tiles) expect(current().board[index]).toBe(letter);
+  expect(current().rack).toBe(before.rack);
+  expect(current().requiredRackSlots).toEqual([2]);
+  expect(current().scoring?.opponent.points).toBe(8);
+  expect(screen.getByRole("img", { name: "Opponent rack: O" })).toBeTruthy();
+
+  await user.click(cell("Undo"));
+  expect(current().board).toEqual(before.board);
+  expect(current().scoring).toEqual(before.scoring);
+  await user.click(cell("Redo"));
+  expect(current().trackedMoves?.at(-1)).toEqual(last);
+});
+
 async function closeOpponentList(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Close opponent endgame" }));
   await user.click(screen.getByRole("button", { name: "Close possible moves" }));

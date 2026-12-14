@@ -62,6 +62,7 @@ import GameId from "./components/GameId";
 import { MoveSquareFilterControls, useMoveSquareFilter } from "./components/MoveSquareFilter";
 import GameWorkspace, { GameBoardColumn, useMoveReview } from "./components/GameWorkspace";
 import RackEntry, { type RackEntryHandle } from "./components/RackEntry";
+import { opponentRackTileRects } from "./components/OpponentRack";
 import ExchangeSuggestion from "./components/ExchangeSuggestion";
 import {
   flyTiles,
@@ -110,6 +111,7 @@ import GameOptions from "./components/GameOptions";
 import EndGameDialog from "./components/EndGameDialog";
 import { useBoardTurnActions } from "./components/BoardTurnActions";
 import {
+  playOpponentEndgameMove,
   playTrackedMove,
   recordBoardlessTurn,
   lastSearchRecordedOpponentTurn,
@@ -183,6 +185,7 @@ type TileFlight = NonNullable<ReturnType<typeof prepareTileFlight>> & {
   bag: LastPlayBag;
   destination: string;
   move: Move;
+  opponentRack?: string;
   reviewing: boolean;
   trial: boolean;
 };
@@ -626,6 +629,9 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
     fitBoard,
   );
   const opponentToMove = boardTurns.player === "opponent";
+  const canPlayOpponent = !!opponentGame && searchingOpponent && workspace === "games" &&
+    !historical && !game?.archived && !game?.scoring?.pendingBase && !activeFlight &&
+    !boardLocked && boardTurns.knownPlayer !== "you";
   // A partially typed opponent move may already look scoreable to the turn controls.
   const canStartOwnPlayOnBoard = canEnterOwnPlay && !historical && !enteringOwnPlay &&
     (game.solo || (boardTurns.knownPlayer === "you" && !game.scoring?.pendingBase));
@@ -641,10 +647,9 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       return;
     }
     const board = boardPanel.current;
-    const rack = rackPanel.current;
     const finish = () =>
       setFlight((current) => (current === flight ? undefined : current));
-    if (!board || !rack) {
+    if (!board) {
       finish();
       return;
     }
@@ -655,7 +660,7 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       stop = flyTiles(
         board,
         flight.move.tiles,
-        rackTileRects(rack, flight.slots),
+        flight.sources(),
         flight.before.template.rules,
         finish,
         flight.trial,
@@ -1093,41 +1098,55 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
       const rackPosition = useRackMarks
         ? game
         : { ...game, excludedRackSlots: undefined, requiredRackSlots: undefined };
-      const destination = positionSignature(next);
-      boardZoom.reveal(move.tiles.map(({ index }) => index));
-      const motion = !correction && preferences.animatePlayedTiles
-        ? prepareTileFlight(
-            rackPosition, move, rackPanel.current, boardPanel.current, narrowLayout,
-          )
-        : undefined;
       rackRefill.current = bagSize > 0
-        ? { position: destination, from: document.activeElement }
+        ? { position: positionSignature(next), from: document.activeElement }
         : null;
       solver.rememberResults();
-      setFlight(
-        motion && {
-          ...motion,
-          before: game,
-          bag: replayBag ?? {
-            bagSize: ownReplies.bagSize,
-            bagConfirmed: ownReplies.bagConfirmed,
-            unseenPool: ownReplies.unseenPool,
-          },
-          destination,
-          move,
-          reviewing: moveReview.showing,
-          trial: historical,
-        },
-      );
-      setPreview(null);
-      setOwnPlay(undefined);
-      updateAfterTurn(next);
+      finishPlayedMove(game, next, move, correction ? undefined : rackPosition);
       if (!historical && !game.archived) gameStyle.recordPlay(sourceStyle);
-      setError("");
     } catch (e) {
       setError((e as Error).message);
     }
   }
+  function playOpponent(move: Move) {
+    if (!canPlayOpponent || !game || !opponentGame) return;
+    try {
+      const next = playOpponentEndgameMove(game, move);
+      finishPlayedMove(game, next, move, opponentGame, opponentGame.rack);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  function finishPlayedMove(before: Game, next: Game, move: Move, rackPosition?: Game, opponentRack?: string) {
+    boardZoom.reveal(move.tiles.map(({ index }) => index));
+    const motion = rackPosition && preferences.animatePlayedTiles
+      ? prepareTileFlight(rackPosition, move, (slots) => {
+          const panel = rackPanel.current;
+          return opponentRack !== undefined
+            ? opponentRackTileRects(panel, slots)
+            : rackTileRects(panel, slots);
+        }, boardPanel.current, narrowLayout)
+      : undefined;
+    setFlight(motion && {
+      ...motion,
+      before,
+      bag: replayBag ?? {
+        bagSize: ownReplies.bagSize,
+        bagConfirmed: ownReplies.bagConfirmed,
+        unseenPool: ownReplies.unseenPool,
+      },
+      destination: positionSignature(next),
+      move,
+      opponentRack,
+      reviewing: moveReview.showing,
+      trial: historical,
+    });
+    setPreview(null);
+    setOwnPlay(undefined);
+    updateAfterTurn(next);
+    setError("");
+  }
+  const playResult = searchingOpponent ? (canPlayOpponent ? playOpponent : undefined) : replayOpponentTurn ? undefined : play;
   const archivedGames = profileGames.filter((g) => g.archived);
   const viewingArchivedGame = workspace === "games" && selectedGame?.archived;
   const pending = state.pending.length > 0,
@@ -1751,7 +1770,8 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   hideHelp
                   zoom={boardZoom}
                   preview={boardLocked ? null : activeFlight?.move ?? preview ?? alternativePreview ?? recordedPreview ?? null}
-                  previewPlayer={activeFlight ? "you" : movePreview?.player ?? ((alternativePreview || recordedPreview) ? replay?.frame.move?.player : undefined)}
+                  previewPlayer={activeFlight ? (activeFlight.opponentRack === undefined ? "you" : "opponent") :
+                    movePreview?.player ?? ((alternativePreview || recordedPreview) ? replay?.frame.move?.player : undefined)}
                   definePreview={historical && !preview && !alternativePreview}
                   onDefineStart={() => {
                     setPreview(null);
@@ -1818,14 +1838,14 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                             "Choose a move to preview"
                           ))}
                         </span>
-                        {!searchingOpponent && !replayOpponentTurn && !movePreview?.analysis && (
+                        {playResult && !movePreview?.analysis && (
                           <button
                             className="button primary board-review-play"
                             data-move-preview-action
                             type="button"
                             aria-label="Play"
                             disabled={boardLocked || !preview || !!activeFlight}
-                            onClick={() => movePreview && play(movePreview.move, movePreview)}
+                            onClick={() => movePreview && playResult(movePreview.move, movePreview)}
                           >
                             <span className="board-review-play-label">Play</span>
                             <PlayIcon className="board-review-play-icon" size={14} aria-hidden="true" />
@@ -1943,12 +1963,13 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   bagConfirmed={ownReplies.bagConfirmed}
                   tileCountsInvalid={ownReplies.invalid}
                   exchangeScorelessTurns={ownReplies.scorelessTurns}
-                  opponentRack={historical && !trial ? "" : ownReplies.opponentRack}
+                  opponentRack={activeFlight?.opponentRack ?? (historical && !trial ? "" : ownReplies.opponentRack)}
                   preview={
                     recordedPreview ?? alternativePreview ?? (preferences.highlightRackPreview &&
                       movePreview?.player === (replayOpponentTurn ? "opponent" : "you") ? preview : null)
                   }
-                  flyingRack={activeFlight}
+                  flyingRack={activeFlight?.opponentRack === undefined ? activeFlight : undefined}
+                  flyingOpponentSlots={activeFlight?.opponentRack === undefined ? undefined : activeFlight.slots}
                   replayFrame={replayRackFrame}
                   recordedPreview={!!recordedPreview}
                   replayRackLayout={replay?.rackLayout}
@@ -2029,10 +2050,10 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
                   }}
                   optionsButtonRef={moveOptionsButton}
                   onPreview={(move, analysis, player, explanation, options) =>
-                    previewMove(move, searchingOpponent || replayOpponentTurn || analysis, player ?? (searchingOpponent ? "opponent" : "you"), explanation, options)
+                    previewMove(move, replayOpponentTurn || (searchingOpponent && !canPlayOpponent) || analysis, player ?? (searchingOpponent ? "opponent" : "you"), explanation, options)
                   }
                   phoneLayout={narrowLayout}
-                  onPlay={searchingOpponent || replayOpponentTurn ? undefined : play}
+                  onPlay={playResult}
                   onSolve={searchingOpponent ? findOpponentMoves : solve}
                   onCancelSearch={() => {
                     solver.cancelSearch();

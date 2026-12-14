@@ -6,6 +6,8 @@ import {
 import { rackSlotsForMove } from "../../shared/rack-entry";
 import { createTileFaceContent } from "./TileFace";
 
+type TileSourceRects = (DOMRect | undefined)[];
+
 export function canAnimateTiles() {
   return (
     typeof Element.prototype.animate === "function" &&
@@ -13,10 +15,10 @@ export function canAnimateTiles() {
   );
 }
 
-export function rackTileRects(rack: HTMLElement, slots: number[]) {
+export function rackTileRects(rack: HTMLElement | null, slots: number[]) {
   return slots.map((slot) =>
     rack
-      .querySelector(`[data-rack-slot="${slot}"] .rack-slot-window`)
+      ?.querySelector(`[data-rack-slot="${slot}"] .rack-slot-window`)
       ?.getBoundingClientRect(),
   );
 }
@@ -41,23 +43,23 @@ function tileVisible(rect: DOMRect | undefined): boolean {
 export function prepareTileFlight(
   game: Position,
   move: Move,
-  rack: HTMLElement | null,
+  measureSources: (slots: number[]) => TileSourceRects,
   board: HTMLElement | null,
   revealOnNarrowLayout: boolean,
 ) {
   if (!canAnimateTiles()) return;
   const slots = rackSlotsForMove(game, move.tiles);
   if (!slots) return;
-  const sources = rack ? rackTileRects(rack, slots) : [];
+  const sources = () => measureSources(slots);
   const reveal =
     revealOnNarrowLayout ||
-    !sources.every(tileVisible) ||
+    !sources().every(tileVisible) ||
     !move.tiles.every(({ index }) =>
       tileVisible(
         board?.querySelector(`[data-cell="${index}"]`)?.getBoundingClientRect(),
       ),
     );
-  return { reveal, slots };
+  return { reveal, slots, sources };
 }
 
 export async function revealTileTargets(
@@ -108,7 +110,7 @@ export async function revealTileTargets(
 export function flyTiles(
   board: HTMLElement,
   tiles: Move["tiles"],
-  sources: ReturnType<typeof rackTileRects>,
+  sources: TileSourceRects,
   rules: Rules,
   onFinish: () => void,
   trial = false,

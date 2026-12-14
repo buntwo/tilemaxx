@@ -6127,6 +6127,9 @@ label + label {
 .opponent-rack-tiles span {
   border-bottom-width: 2px;
 }
+.opponent-rack-tiles [data-in-flight] {
+  visibility: hidden;
+}
 :where(:root:not([data-blank-tile-text])) :is(.opponent-rack-tiles .blank, .mini-tiles.opponent > .blank) {
   background: var(--blank-tile);
 }

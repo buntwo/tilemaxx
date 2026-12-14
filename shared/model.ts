@@ -575,6 +575,16 @@ export function remember(
     trackedMoves: move ? [...moves, move] : moves,
   };
 }
+export function boardAfterMove(before: Board, tiles: Move["tiles"]): Board {
+  const board = [...before];
+  for (const { index, letter } of tiles) {
+    if (board[index] !== "")
+      throw new Error("The board changed. Find moves again.");
+    board[index] = letter;
+  }
+  return board;
+}
+
 export function applyMove(
   game: Game,
   move: Move,
@@ -582,12 +592,7 @@ export function applyMove(
   useRackMarks = true,
   styleExplanation?: StyleExplanation,
 ): Game {
-  const board = [...game.board];
-  for (const tile of move.tiles) {
-    if (board[tile.index])
-      throw new Error("The board changed. Find moves again.");
-    board[tile.index] = tile.letter;
-  }
+  const board = boardAfterMove(game.board, move.tiles);
   return {
     ...game,
     ...remember(

@@ -75,6 +75,7 @@ export default function RackEntry({
   opponentRack,
   preview,
   flyingRack,
+  flyingOpponentSlots,
   replayFrame,
   recordedPreview,
   replayRackLayout,
@@ -102,6 +103,7 @@ export default function RackEntry({
   opponentRack: string;
   preview?: Pick<Move, "tiles"> | null;
   flyingRack?: { before: Game; slots: number[] };
+  flyingOpponentSlots?: readonly number[];
   replayFrame?: ReplayFrame;
   recordedPreview?: boolean;
   replayRackLayout?: ReplayRackLayout;
@@ -949,7 +951,9 @@ export default function RackEntry({
         )}
       </div>
       {opponentRack && (
-        <OpponentRack rack={opponentRack}>{!phoneLayout && rackTools}</OpponentRack>
+        <OpponentRack rack={opponentRack} flyingSlots={flyingOpponentSlots}>
+          {!phoneLayout && rackTools}
+        </OpponentRack>
       )}
       {phoneLayout && bagButton}
       {showRackLetterButtons && focused && !recording && (!recordedOpponent ? !onReviewEdit : !!opponentEntry) && mode === "entry" &&

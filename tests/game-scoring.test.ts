@@ -18,6 +18,7 @@ import {
   nextPlayerToMove,
   pendingOpponentPlay,
   pendingOpponentTurns,
+  playOpponentEndgameMove,
   playTrackedMove,
   recordBoardlessTurn,
   recordOpponentPlay,
@@ -56,6 +57,7 @@ import { PRESETS } from "../shared/presets";
 import { importBoard } from "../shared/screenshot";
 import { solve } from "../shared/solver";
 import { TILE_SYMBOLS } from "../shared/tile-pool";
+import { crossplayAfterFirstFinalTurn, opponentEndgameWords, playBeforeRefill } from "./opponent-endgame-fixture";
 
 const rackOutTime = new Date(2026, 10, 16, 23, 50);
 
@@ -75,6 +77,40 @@ function fixture(): Game {
     archived: false,
   };
 }
+
+test("an empty-bag solver play records the opponent rack-out and both replay racks", () => {
+  const game = {
+    ...playBeforeRefill(), rack: "DSD", requiredRackSlots: [2],
+    scoring: { ...emptyScoring(), you: { points: 5, moves: 1, best: 5, bingos: 0 } },
+  };
+  const move = solve(new Lexicon(opponentEndgameWords), game.board, "AOT", game.template)
+    .find(({ leave }) => leave === "")!;
+  const result = playOpponentEndgameMove(game, move);
+  assert.equal(result.scoring?.opponent.points, move.score);
+  assert.equal(result.scoring?.opponent.bingos, 1);
+  assert.equal(result.scoring?.end && "out" in result.scoring.end && result.scoring.end.out, "opponent");
+  assert.deepEqual(gameScoreTotals(result.scoring), { you: 0, opponent: move.score + 5 });
+  assert.equal(result.rack, game.rack);
+  assert.deepEqual(result.requiredRackSlots, game.requiredRackSlots);
+  assert.deepEqual(result.trackedMoves?.at(-1)?.review, {
+    board: game.board, rack: "AOT", observerRack: "DSD", dictionaryId: game.dictionaryId,
+    premiums: game.template.premiums, tiles: move.tiles, direction: move.direction,
+  });
+  assert.equal(gameSchema.safeParse(result).success, true);
+  const undone = undo(result);
+  assert.deepEqual(undone.scoring, game.scoring);
+  assert.deepEqual(undone.board, game.board);
+  assert.deepEqual(redo(undone).scoring, result.scoring);
+  assert.throws(() => playOpponentEndgameMove({ ...game, rack: "DS" }, move), /rack changed/);
+});
+
+test("an opponent solver play completes Crossplay's final round", () => {
+  const game = crossplayAfterFirstFinalTurn();
+  const move = solve(new Lexicon(opponentEndgameWords), game.board, "AOT", game.template)[0];
+  const next = playOpponentEndgameMove(game, move);
+  assert.equal(crossplayTurnsRemaining(next), 0);
+  assert.equal(next.scoring?.end && "finalRound" in next.scoring.end, true);
+});
 
 test("history scores the recorded main word first with historical premiums", () => {
   const game = fixture();
