@@ -3436,6 +3436,53 @@ test("the replay strip reserves the Why slot through passes and exchanges", asyn
   }
 });
 
+test.each([1100, 390])("Add missed move uses the next turn's rack as the exchange refill at %i px", async (width) => {
+  resizeShell(width);
+  const initial = { ...game(), solo: true as const, rack: "ATEINOR" };
+  const [move] = solve(new Lexicon(["ATE"]), initial.board, initial.rack, initial.template);
+  remote.games[0] = { ...playTrackedMove(initial, move), revision: 1 };
+  const user = await start();
+  const scores = within(screen.getByRole("region", { name: "Game scores" }));
+  await user.click(await scores.findByRole("button", { name: "Add missed move" }));
+  const dialog = within(screen.getByRole("dialog", { name: "Add missed move" }));
+  await user.selectOptions(dialog.getByLabelText("Insert move"), "0");
+  await user.selectOptions(dialog.getByLabelText("Move type"), "exchange");
+  const before = dialog.getByRole<HTMLInputElement>("textbox", { name: "Rack before exchange" });
+  const after = dialog.getByRole<HTMLInputElement>("textbox", { name: "Rack after exchange" });
+  expect(before.value).toBe("");
+  expect(after.value).toBe("ATEINOR");
+  expect(after.readOnly).toBe(true);
+  await user.type(before, "CAT?EIN");
+  await user.click(dialog.getByRole("button", { name: "C, slot 1" }));
+  await user.click(dialog.getByRole("button", { name: "Blank, slot 4" }));
+  await user.click(dialog.getByRole("button", { name: "Add move" }));
+  expect(current().trackedMoves?.map(({ word, review }) => [word, review?.rack])).toEqual([
+    ["EXCHANGE", "CAT?EIN"], ["ATE", "ATEINOR"],
+  ]);
+  await act(() => store.flush());
+  expect(remote.games[0].trackedMoves?.[0].action).toEqual({ kind: "exchange", slots: [0, 3] });
+  expect(remote.games[0].replayRecovery?.[0]?.draw).toEqual({ tiles: "OR", count: 2 });
+  expect(scores.getByRole("button", { name: /Review move 2: ATE/ })).toBeTruthy();
+});
+
+test("Add missed move records opponent passes and exchanges without a known exchange count", async () => {
+  const user = await start();
+  const scores = within(screen.getByRole("region", { name: "Game scores" }));
+  for (const kind of ["exchange", "pass"]) {
+    await user.click(await scores.findByRole("button", { name: "Add missed move" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Add missed move" }));
+    if (kind === "pass") await user.selectOptions(dialog.getByLabelText("Insert move"), "0");
+    await user.selectOptions(dialog.getByLabelText("Player"), "opponent");
+    await user.selectOptions(dialog.getByLabelText("Move type"), kind);
+    await user.click(dialog.getByRole("button", { name: "Add move" }));
+  }
+  expect(current().trackedMoves?.map(({ action, score }) => [action?.kind, score])).toEqual([
+    ["pass", 0], ["exchange", 0],
+  ]);
+  expect(current().scoring?.opponent.moves).toBe(2);
+  expect(current().trackedMoves?.[1].action).toEqual({ kind: "exchange" });
+});
+
 test.each([false, true])("game options export the saved game offline during replay (archived=%s)", async (archived) => {
   const base = replayFixture();
   const earlier = { ...remote.dictionaries[0], id: "earlier", name: "Earlier words", builtin: false };

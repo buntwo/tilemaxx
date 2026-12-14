@@ -23,6 +23,8 @@ Opening a game from **Archived games** starts at its saved final position. Board
 
 Choose **Move to Active games** in **Game options** to use **Undo** and **Redo** on recorded turns with a saved board. Each step restores the rack letters and marks available for that turn.
 
+To insert a missed pass or exchange in an active game, open **Game scores → Move history → Add missed move**. Choose the gap, **Move type**, and player. For your exchange, enter the **Rack before exchange** and select the **Tiles returned**. If the next turn has a saved rack, it appears as **Rack after exchange**. Enter any known replacement tiles when that rack is missing or incomplete. If you are adding your latest exchange and already entered its replacement tiles in the live rack, check **Current rack already includes the draw**. Replay and Undo include the new turn at its original position.
+
 | Name | Where to find it |
 | --- | --- |
 | **Sidebar** | The profile picker, game navigation, settings, UI guide, and keyboard shortcuts. Use the three-line **Open sidebar** button beside the page title or **Collapse sidebar** beside the Tilemaxx logo. |

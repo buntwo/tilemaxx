@@ -1232,6 +1232,19 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           : undefined
       }
       onChange={update}
+      onInsertTurn={(next, index) => {
+        const turns = next.trackedMoves ?? [];
+        const turn = turns[index];
+        if (index === turns.length - 1 && turn?.player === "you" &&
+            turn.action?.kind === "exchange" && rackLetters(next.rack).length < next.template.rackSize) {
+          rackRefill.current = { position: positionSignature(next), from: document.activeElement };
+          solver.rememberResults();
+        }
+        editPosition();
+        updateAfterTurn(next);
+        if (typeof route.review === "number" && route.review > index)
+          navigate({ ...route, gameId, review: route.review + 1 }, true);
+      }}
     />
   );
   const conflictGames = Object.values(state.conflicts).map((remote) => {

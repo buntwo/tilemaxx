@@ -9,11 +9,12 @@ import { createStore } from "../server/store";
 import { createApp } from "../server/app";
 import { archiveForReview } from "../shared/archive-history";
 import { gameReplayTimeline } from "../shared/game-replay";
+import { insertMissedTurn } from "../shared/missed-turn";
 import { BoardEditHistory } from "../shared/board-entry";
 import { archiveGame, emptyBoard, gameWordLanguage, newGameFromSettings, redo, remember, undo, type AppState, type Game } from "../shared/model";
 import { CUSTOM_PREMIUMS_TAG, MAX_GAME_TAGS, updateGameTag } from "../shared/game-tags";
 import { importBoard } from "../shared/screenshot";
-import { correctTrackedMove, emptyScoring, gameScoreTotals, playTrackedMove, setScoreTracking } from "../shared/game-scoring";
+import { correctTrackedMove, emptyScoring, gameScoreTotals, playTrackedMove, recordBoardlessTurn, setScoreTracking } from "../shared/game-scoring";
 import { Lexicon } from "../shared/lexicon";
 import { solve } from "../shared/solver";
 import { TILE_SYMBOLS } from "../shared/tile-pool";
@@ -522,6 +523,37 @@ test("move server versions are authoritative and stay in live and archived API s
   assert.deepEqual(snapshot.game, live);
   assert.deepEqual(live.trackedMoves!.map((move) => move.serverVersion), [undefined, "0.3.51", version]);
   assert.deepEqual(live.archivedState!.trackedMoves, live.trackedMoves);
+});
+
+test("saving a missed exchange updates the SQLite move summary and rejects stale duplicate saves", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "tilemaxx-missed-exchange-"));
+  const store = createStore(dir, process.cwd());
+  const server = createApp(store).listen(0, "127.0.0.1");
+  t.after(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    store.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const { port } = server.address() as { port: number };
+  const [initial] = store.state().games;
+  const following = store.saveGame(recordBoardlessTurn({ ...initial, rack: "ATEINOR" }, "opponent", { kind: "pass" }))!;
+  const repaired = insertMissedTurn(following, 0, {
+    player: "you", action: { kind: "exchange", slots: [0, 3] }, beforeRack: "CAT?EIN",
+  });
+  const url = `http://127.0.0.1:${port}/api/games/${initial.id}`;
+  const put = () => fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(repaired) });
+  const saved = await put();
+  assert.equal(saved.status, 200);
+  assert.equal((await put()).status, 409);
+  const reloaded: Game = await (await fetch(url)).json();
+  assert.equal(reloaded.trackedMoves?.[0].serverVersion, version);
+  assert.deepEqual(reloaded.trackedMoves?.[1], following.trackedMoves?.[0]);
+  assert.equal(reloaded.rack, "ATEINOR");
+  assert.deepEqual(gameReplayTimeline(reloaded).frames[1].draw, { tiles: "OR", count: 2 });
+  const summary = store.index().games.find(({ id }) => id === initial.id);
+  assert.equal(summary?.completedMoves, 2);
+  assert.equal(summary?.moveNumber, 3);
 });
 
 test("version provenance follows a reconstructed score log and leaves old history unknown", () => {

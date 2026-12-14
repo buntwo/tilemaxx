@@ -986,6 +986,33 @@ export function boardActionPlayer(game: Game): Player | undefined {
   return nextPlayerToMove(game);
 }
 
+export function boardlessTurnRack(
+  position: Pick<Game, "rack" | "excludedRackSlots" | "requiredRackSlots">,
+  rackSize: number,
+  player: Player,
+  action: BoardlessTurn,
+) {
+  if (action.kind === "pass") return;
+  if (player === "you" && "slots" in action) {
+    const selected = new Set(action.slots);
+    if (!selected.size || selected.size !== action.slots.length || action.slots.some((slot) =>
+      !Number.isInteger(slot) || !position.rack[slot] || position.rack[slot] === "."))
+      throw new Error("Select occupied rack tiles to exchange.");
+    const kept = [...position.rack].flatMap((letter, slot) =>
+      letter !== "." && !selected.has(slot) ? [slot] : [],
+    );
+    const rack = reorderRack(position, kept);
+    return {
+      rack: rack.rack,
+      excludedRackSlots: rack.excludedRackSlots.length ? rack.excludedRackSlots : undefined,
+      requiredRackSlots: rack.requiredRackSlots.length ? rack.requiredRackSlots : undefined,
+    };
+  }
+  if (player === "you" || "slots" in action || (action.count !== undefined &&
+      (!Number.isInteger(action.count) || action.count < 1 || action.count > rackSize)))
+    throw new Error("Enter a valid exchange tile count.");
+}
+
 export function recordBoardlessTurn(
   game: Game,
   player: Player,
@@ -1003,38 +1030,11 @@ export function recordBoardlessTurn(
     throw new Error("Finish the board entry or keep it as a correction under Game scores before recording this turn.");
 
   const own = player === "you";
-  let next: Game = previous;
-  if (action.kind === "exchange") {
-    if (own && "slots" in action) {
-      const selected = new Set(action.slots);
-      if (
-        !selected.size || selected.size !== action.slots.length ||
-        action.slots.some((slot) =>
-          !Number.isInteger(slot) || !previous.rack[slot] || previous.rack[slot] === ".",
-        )
-      )
-        throw new Error("Select occupied rack tiles to exchange.");
-      const kept = [...previous.rack].flatMap((letter, slot) =>
-        letter !== "." && !selected.has(slot) ? [slot] : [],
-      );
-      const rack = reorderRack(previous, kept);
-      next = {
-        ...previous,
-        rack: rack.rack,
-        excludedRackSlots: rack.excludedRackSlots.length ? rack.excludedRackSlots : undefined,
-        requiredRackSlots: rack.requiredRackSlots.length ? rack.requiredRackSlots : undefined,
-      };
-    } else if (
-      own || "slots" in action ||
-      (action.count !== undefined &&
-        (!Number.isInteger(action.count) || action.count < 1 || action.count > game.template.rackSize))
-    ) {
-      throw new Error("Enter a valid exchange tile count.");
-    }
-  }
+  const rack = boardlessTurnRack(previous, game.template.rackSize, player, action);
   const word = action.kind === "pass" ? "PASS" : "EXCHANGE";
   return finishCrossplayFinalRound({
-    ...next,
+    ...previous,
+    ...rack,
     ...remember(previous, word, 0, player, false, {
       board: previous.board,
       ...(own
@@ -1663,13 +1663,8 @@ export function correctTrackedMove(
   });
 
   // A screenshot import or clearing the board resets the score while retaining the log.
-  const scoring = updateScoreTotals(game, moves, next, index);
-  if (
-    insert &&
-    scoring.historyStart !== undefined &&
-    index < scoring.historyStart
-  )
-    scoring.historyStart++;
+  const scoring = insert ? scoringAfterTurnInsertion(game, moves, next, index) :
+    updateScoreTotals(game, moves, next, index);
   const history = remember(
     game,
     insert ? "Added missed move" : "Corrected tracked move",
@@ -1677,6 +1672,18 @@ export function correctTrackedMove(
   const past = [...history.past];
   past[past.length - 1] = { ...past[past.length - 1], trackedMoves: moves };
   return { ...game, ...history, past, trackedMoves: next, scoring };
+}
+
+export function scoringAfterTurnInsertion(
+  game: Game,
+  moves: readonly TrackedMove[],
+  next: readonly TrackedMove[],
+  index: number,
+) {
+  const scoring = updateScoreTotals(game, moves, next, index);
+  if (scoring.historyStart !== undefined && index < scoring.historyStart)
+    scoring.historyStart++;
+  return scoring;
 }
 
 export function currentScoreStart(game: Game, moves: readonly TrackedMove[]) {

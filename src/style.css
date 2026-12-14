@@ -1861,6 +1861,22 @@ label + label {
   align-items: center;
   gap: 7px;
 }
+.score-exchange-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  margin: 8px 0;
+  padding: 0;
+  border: 0;
+}
+.score-exchange-slots legend { margin-bottom: 4px; }
+.score-exchange-slots .button { min-width: 32px; padding-inline: 6px; }
+.score-exchange-slots .button[aria-pressed="true"] {
+  color: var(--surface);
+  background: var(--primary);
+  border-color: var(--primary);
+}
 .workspace-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

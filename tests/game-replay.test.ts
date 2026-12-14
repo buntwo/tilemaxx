@@ -8,13 +8,15 @@ import {
 } from "../shared/archive-history";
 import { summarizeGame } from "../shared/game-index";
 import { createGameExport } from "../shared/game-export";
-import { gameReplayTimeline, hasRecordedMoves, replayGamePosition, replayRack, type ReplayFrame } from "../shared/game-replay";
+import { captureArchiveReplay, gameReplayTimeline, hasRecordedMoves, replayGamePosition, replayRack, type ReplayFrame } from "../shared/game-replay";
+import { insertMissedTurn } from "../shared/missed-turn";
 import { checkChangedOpponentRacks, checkOpponentRack } from "../shared/replay-opponent-racks";
 import {
   boardWordsAt,
   emptyScoring,
   playTrackedMove,
   recordBoardlessTurn,
+  resetGameScoring,
   reviewTurns,
   scorePlacement,
   tracksScores,
@@ -24,6 +26,7 @@ import {
   emptyBoard,
   MAX_UNDO_HISTORY,
   redo,
+  remember,
   restoreArchivedGame,
   trackedMoveHistory,
   undo,
@@ -37,6 +40,8 @@ import { gameSchema } from "../server/validation";
 import { Lexicon } from "../shared/lexicon";
 import { solvePosition } from "../shared/solver";
 import { explainStyleExchange, explainStylePlay, styleCandidate, stylePlacement } from "../shared/style-explanation";
+import { CLEARED_BOARD } from "../shared/score-recovery";
+import { crossplayAfterFirstFinalTurn, crossplayAfterLastDraw } from "./opponent-endgame-fixture";
 
 function gameWithMoves(trackedMoves: TrackedMove[]): Game {
   return {
@@ -165,6 +170,140 @@ test("replay keeps pass boards and exchange tiles and draws after archiving", ()
   assert.deepEqual(frames[3].move?.action, { kind: "exchange" });
   assert.equal(frames[3].move?.score, 0);
   assert.ok(summarizeGame(archived).fullMoveHistory);
+});
+
+test("inserting my missed exchange uses M's existing rack as the refill and rebases Undo and replay", () => {
+  const game = { ...gameWithMoves([]), rack: "CAT?EIN" };
+  const opening = recordBoardlessTurn(game, "opponent", { kind: "pass" });
+  const exchange = recordBoardlessTurn(opening, "you", { kind: "exchange", slots: [0, 3] });
+  const later = recordBoardlessTurn({ ...exchange, rack: "ATEINOR" }, "opponent", { kind: "exchange", count: 2 });
+  const [first, , following] = trackedMoveHistory(later);
+  const recovery = captureArchiveReplay(later)!;
+  const followingKey = gameReplayTimeline(later).frames[3].opponentRackEntry!.key;
+  const annotations = { [followingKey]: { tiles: "DBMSTUY", complete: true } };
+  const missing: Game = {
+    ...later,
+    trackedMoves: [first, following],
+    past: [later.past[0], { ...later.past[2], scoring: opening.scoring }],
+    scoring: { ...later.scoring!, you: opening.scoring!.you },
+    replayRecovery: [recovery[0], recovery[2]],
+    opponentRacks: annotations,
+  };
+  const change = { player: "you" as const, action: { kind: "exchange" as const, slots: [0, 3] }, beforeRack: "CAT?EIN" };
+  const repaired = gameSchema.parse(JSON.parse(JSON.stringify(insertMissedTurn(missing, 1, change))));
+  const frames = gameReplayTimeline(repaired).frames;
+  const expected = gameReplayTimeline(later).frames;
+  for (const frame of [0, 1, 2, 3]) {
+    assert.deepEqual(frames[frame].board, expected[frame].board);
+    assert.deepEqual(frames[frame].rack, expected[frame].rack);
+    assert.deepEqual(frames[frame].scores, expected[frame].scores);
+    assert.deepEqual(frames[frame].draw, expected[frame].draw);
+  }
+  assert.equal(frames[2].rack, "CAT?EIN");
+  assert.deepEqual(frames[2].playedSlots, [0, 3]);
+  assert.deepEqual(frames[2].draw, { tiles: "OR", count: 2 });
+  assert.equal(frames[3].observerRack, "ATEINOR");
+  assert.equal(frames[3].opponentRackEntry?.saved?.tiles, "DBMSTUY");
+  assert.deepEqual(repaired.scoring, JSON.parse(JSON.stringify(later.scoring)));
+  assert.equal(summarizeGame(repaired).moveNumber, 4);
+  assert.equal(repaired.replayRecovery?.[3], undefined);
+  assert.equal(repaired.replayRecovery?.[2]?.move, recovery[2]?.move);
+  const atExchange = undo(repaired);
+  assert.equal(atExchange.rack, "ATEINOR");
+  assert.equal(atExchange.scoring?.you.moves, 1);
+  const beforeExchange = undo(atExchange);
+  assert.equal(beforeExchange.rack, "CAT?EIN");
+  assert.deepEqual(trackedMoveHistory(beforeExchange), [first]);
+  assert.deepEqual(trackedMoveHistory(redo(redo(beforeExchange))), trackedMoveHistory(repaired));
+  const restored = moveToActiveGames(archiveForReview(repaired));
+  assert.deepEqual(gameReplayTimeline(restored).frames[2].draw, { tiles: "OR", count: 2 });
+  assert.equal(gameReplayTimeline(restored).frames[3].opponentRackEntry?.saved?.tiles, "DBMSTUY");
+  assert.throws(() => insertMissedTurn(missing, 1, { ...change, beforeRack: "CAT?EIL" }), /rack after exchange disagrees/);
+});
+
+test("a missed exchange accepts a known draw with a partial later rack and checks the inventory", () => {
+  const game = { ...gameWithMoves([]), solo: true as const, rack: "ATEIN" };
+  const nextMove = recordBoardlessTurn(game, "you", { kind: "pass" });
+  const input = { player: "you" as const, action: { kind: "exchange" as const, slots: [0, 3] }, beforeRack: "CAT?EIN" };
+  const repaired = insertMissedTurn(nextMove, 0, { ...input, drawnTiles: "OR" });
+  const { frames } = gameReplayTimeline(repaired);
+  assert.deepEqual(frames[1].draw, { tiles: "OR", count: 2 });
+  assert.equal(frames[2].rack, "ATEIN");
+  assert.equal(repaired.rack, "ATEIN");
+  assert.throws(() => insertMissedTurn(nextMove, 0, { ...input, drawnTiles: "??" }), /available tiles/);
+  assert.throws(() => insertMissedTurn(nextMove, 0, { ...input, action: { kind: "exchange", slots: [0, 0] } }), /occupied rack tiles/);
+});
+
+test("appending a missed turn handles both an unfilled exchange and a rack already refilled", () => {
+  const game = { ...gameWithMoves([]), rack: "CAT?EIN", excludedRackSlots: [5], requiredRackSlots: [3] };
+  const input = { player: "you" as const, action: { kind: "exchange" as const, slots: [0, 3] }, beforeRack: game.rack };
+  const live = recordBoardlessTurn(game, "you", input.action);
+  const repaired = insertMissedTurn(game, 0, input);
+  assert.equal(repaired.rack, live.rack);
+  assert.deepEqual(repaired.excludedRackSlots, live.excludedRackSlots);
+  assert.deepEqual(repaired.requiredRackSlots, live.requiredRackSlots);
+  assert.deepEqual({ ...repaired.scoring, pendingBase: undefined }, live.scoring);
+  assert.equal(undo(repaired).rack, game.rack);
+  const alreadyRefilled = insertMissedTurn({ ...game, rack: "ATEINOR" }, 0, { ...input, currentRackIncludesDraw: true });
+  assert.equal(alreadyRefilled.rack, "ATEINOR");
+  assert.deepEqual(gameReplayTimeline(alreadyRefilled).frames[1].draw, { tiles: "OR", count: 2 });
+  const partialRefill = insertMissedTurn({ ...game, rack: "ATEINO" }, 0, {
+    ...input, currentRackIncludesDraw: true, drawnTiles: "R",
+  });
+  assert.equal(partialRefill.rack, "ATEINOR");
+  const passed = insertMissedTurn(repaired, 1, { player: "opponent", action: { kind: "pass" } });
+  assert.equal(passed.scoring?.opponent.moves, 1);
+  assert.equal(passed.trackedMoves?.[1].word, "PASS");
+  assert.deepEqual(gameReplayTimeline(passed).frames[2].board, game.board);
+});
+
+test("repairing a turn before a score reset shifts the reset through save, Undo and Redo", () => {
+  const initial = { ...gameWithMoves([]), solo: true as const, rack: "CATEINS" };
+  const [move] = solvePosition(new Lexicon(["CAT"]), initial, initial.template);
+  const played = playTrackedMove(initial, move);
+  const reset = {
+    ...played, ...remember(played, CLEARED_BOARD),
+    board: initial.board, rack: "", scoring: resetGameScoring(played),
+  };
+  const later = recordBoardlessTurn({ ...reset, rack: "ATEINOR" }, "you", { kind: "pass" });
+  const repaired = insertMissedTurn(later, 0, { player: "you", action: { kind: "pass" } });
+  assert.equal(repaired.scoring?.historyStart, 2);
+  assert.equal(repaired.scoring?.you.moves, 1);
+  assert.equal(undo(repaired).scoring?.historyStart, 2);
+  const beforeReset = undo(undo(repaired));
+  assert.equal(beforeReset.scoring?.you.moves, 2);
+  assert.equal(beforeReset.scoring?.you.points, move.score);
+  assert.equal(undo(beforeReset).scoring?.you.moves, 1);
+  assert.equal(redo(redo(beforeReset)).scoring?.historyStart, 2);
+});
+
+test("a missed pass older than the Undo window is retained in the reachable checkpoints", () => {
+  let game = { ...gameWithMoves([]), solo: true as const, rack: "CATEINS" } as Game;
+  for (let i = 0; i < MAX_UNDO_HISTORY + 2; i++) {
+    game = recordBoardlessTurn(game, "you", { kind: "pass" });
+    const at = new Date(Date.UTC(2026, 0, 1, 0, 0, i)).toISOString();
+    game.trackedMoves!.at(-1)!.at = at;
+    game.past.at(-1)!.at = at;
+  }
+  const repaired = insertMissedTurn(game, 0, { player: "you", action: { kind: "pass" } });
+  assert.equal(repaired.past.length, MAX_UNDO_HISTORY);
+  let oldest = repaired;
+  while (oldest.past.length) oldest = undo(oldest);
+  assert.equal(oldest.scoring?.you.moves, 3);
+  assert.equal(trackedMoveHistory(oldest).length, 3);
+  assert.equal(trackedMoveHistory(oldest)[0].at, repaired.trackedMoves?.[0].at);
+});
+
+test("a missed Crossplay pass can complete the final round at its historical turn", () => {
+  const pending = crossplayAfterFirstFinalTurn();
+  const repaired = insertMissedTurn(pending, 2, { player: "opponent", action: { kind: "pass" } });
+  assert.ok(repaired.scoring?.end && "finalRound" in repaired.scoring.end);
+  assert.equal(undo(repaired).scoring?.end, undefined);
+  const opening = crossplayAfterLastDraw();
+  const later = recordBoardlessTurn(opening, "you", { kind: "pass" });
+  const latest = recordBoardlessTurn(later, "opponent", { kind: "pass" });
+  const noKnownResult = { ...latest, scoring: { ...latest.scoring!, end: undefined } };
+  assert.throws(() => insertMissedTurn(noKnownResult, 2, { player: "opponent", action: { kind: "pass" } }), /end the game before/);
 });
 
 test("moving an archive to Active games rebuilds turn undo and preserves the archive on repeated round trips", () => {

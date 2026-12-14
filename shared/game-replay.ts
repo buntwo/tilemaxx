@@ -86,7 +86,7 @@ function exactOpponentRack(
   if (playedSlots) return { rack, playedSlots };
 }
 
-function boardAfter(position: TurnPosition) {
+export function boardAfter(position: TurnPosition) {
   const board = position.board.slice();
   for (const { index, letter } of position.tiles) board[index] = letter;
   return board;
@@ -97,7 +97,7 @@ function matchesBoardAfter(position: TurnPosition, after: Board) {
   return board.length === after.length && board.every((tile, index) => tile === after[index]);
 }
 
-function recordedMoveKey({ player, word, score, at, action }: TrackedMove) {
+export function recordedMoveKey({ player, word, score, at, action }: TrackedMove) {
   return JSON.stringify(action ? [player, word, score, at, action] : [player, word, score, at]);
 }
 
@@ -158,15 +158,22 @@ function replayRefill(
     : bag && !bag.invalid ? Math.min(playedSlots.length, bag.count) : undefined;
   const unknown = { draw: { tiles: "", count } };
   // Recheck saved refill evidence against the original placement and bag.
-  const after = matching ?? saved?.afterRack ??
-    (saved?.draw?.tiles ? leave + saved.draw.tiles : undefined);
-  if (after === undefined) return unknown;
-  const kept = rackSlotsForLetters({ rack: after }, leave);
-  if (!kept || bag?.invalid || after.length > template.rackSize ||
-      unseenTiles({ board: afterBoard, rack: after }, template).excess.length)
-    return unknown;
-  const tiles = rackComposition([...after].filter((_, slot) => !kept.includes(slot)).join(""));
-  if (tiles.length > (count ?? playedSlots.length)) return unknown;
+  let best: { tiles: string; after: string } | undefined;
+  // A later rack can be partial even when the draw was recorded independently.
+  const candidates = matching !== undefined && !exchange ? [matching]
+    : [matching, saved?.afterRack, saved?.draw?.tiles && leave + saved.draw.tiles];
+  for (const after of candidates) {
+    if (after === undefined || bag?.invalid || after.length > template.rackSize ||
+        unseenTiles({ board: afterBoard, rack: after }, template).excess.length) continue;
+    const kept = rackSlotsForLetters({ rack: after }, leave);
+    if (!kept) continue;
+    const tiles = rackComposition([...after].filter((_, slot) => !kept.includes(slot)).join(""));
+    if (tiles.length > (count ?? playedSlots.length) || (best && tiles.length <= best.tiles.length)) continue;
+    if (best?.tiles && !rackSlotsForLetters({ rack: tiles }, best.tiles)) continue;
+    best = { tiles, after };
+  }
+  if (!best) return unknown;
+  const { tiles, after } = best;
   if (!tiles && count === undefined) return {};
   return {
     draw: { tiles, count: count ?? tiles.length },
@@ -272,7 +279,7 @@ function recoverReplay(
     );
   });
   const anchors = turns.map(({ move, position, index }) =>
-    savedPosition(position, !!move.action) ?? savedPosition(savedTurns[index]?.position),
+    savedPosition(position, !!move.action) ?? savedPosition(savedTurns[index]?.position, !!move.action),
   );
   const positions = anchors.map((position, index) => {
     if (position || index === 0 || turns[index].move.action) return position;
