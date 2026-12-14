@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Play, Plus } from "lucide-react";
+import { gameReplayTimeline, recordedMoveKey, replayRack, type ReplayFrame } from "../../shared/game-replay";
 import type { scoreHistoryMoves } from "../../shared/game-scoring";
 import type { BoardTemplate, Game } from "../../shared/model";
 import { trackedTurnLabel } from "../../shared/notation";
@@ -115,6 +116,7 @@ export default function TrackedMoveHistory({
   game,
   moves,
   template,
+  replayFrames,
   solo,
   replayIndex,
   highlightedMove,
@@ -126,6 +128,7 @@ export default function TrackedMoveHistory({
   game: Game;
   moves: readonly HistoryMove[];
   template: BoardTemplate;
+  replayFrames?: readonly ReplayFrame[];
   solo?: true;
   replayIndex?: number;
   highlightedMove?: number;
@@ -165,16 +168,27 @@ export default function TrackedMoveHistory({
     return { metricsByMove, impactScale, failedTurns };
   }, [luck.turns, luck.updates]);
   // Board and rack edits can recreate the history without changing any of the comparisons.
-  const requestKey = useMemo(() => JSON.stringify({
-    kind: "move-strength",
-    dictionaryId,
-    template,
-    turns: [...moves].reverse().flatMap(({ number, player, word, score, position, rackOut, action }) =>
-      !action && position && (position.rack || position.observerRack !== undefined)
+  const requestKey = useMemo(() => {
+    const frames = replayFrames ?? (Object.values(game.opponentRacks ?? {}).some(({ complete }) => complete)
+      ? gameReplayTimeline(game).frames
+      : undefined);
+    const turns = [...moves].reverse().flatMap((move) => {
+      const { number, player, word, score, rackOut, action } = move;
+      if (action) return [];
+      let { position } = move;
+      const frame = player === "opponent" ? frames?.[number] : undefined;
+      if (frame?.position && frame.opponentRackEntry?.saved?.complete &&
+          frame.opponentRackEntry.key === recordedMoveKey(move)) {
+        const { orderedRack, rackLayout } = replayRack(frame);
+        if (!rackLayout.incomplete)
+          position = { ...frame.position, premiums: frame.template.premiums, rack: orderedRack.rack };
+      }
+      return position && (position.rack || position.observerRack !== undefined)
         ? [{ number, player, word, score, position, rackOut }]
-        : [],
-    ),
-  } satisfies StrengthRequest), [dictionaryId, moves, template]);
+        : [];
+    });
+    return JSON.stringify({ kind: "move-strength", dictionaryId, template, turns } satisfies StrengthRequest);
+  }, [dictionaryId, game, moves, replayFrames, template]);
   const [activeRequest, setActiveRequest] = useState<string>();
   const { result, progress, run, reset } = usePractice<MoveStrengthResult>(undefined, { background: true });
   useEffect(() => {

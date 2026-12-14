@@ -2,14 +2,19 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
-import { gameReplayTimeline } from "../../shared/game-replay";
+import { gameReplayTimeline, recordedMoveKey } from "../../shared/game-replay";
 import { emptyScoring, recordBoardlessTurn, recordOpponentPlay, summarizeGameScore } from "../../shared/game-scoring";
+import { Lexicon } from "../../shared/lexicon";
 import { archiveGame, emptyBoard, type Game } from "../../shared/model";
+import { analyzeMoveStrength } from "../../shared/move-strength";
 import { PRESETS } from "../../shared/presets";
+import { rackComposition } from "../../shared/rack-entry";
+import { solve } from "../../shared/solver";
 import { ReplayScores } from "../../src/components/GameReplay";
 import GameScores from "../../src/components/GameScores";
 import { MoveDefinitions } from "../../src/components/MoveDefinitions";
 import ScoreChart from "../../src/components/ScoreChart";
+import type { PracticeRequest } from "../../src/practice.worker";
 
 function gameWithScores(you: number, opponent: number): Game {
   const scoring = emptyScoring();
@@ -461,6 +466,66 @@ test("visible move history calculates strength and discards results for a change
   const endgameMeter = table.getByRole("button", { name: "Move strength 100%" });
   fireEvent.click(endgameMeter);
   expect(screen.getByRole("tooltip").textContent).toBe("100% · 76/76 pts");
+});
+
+test.each([
+  ["live", "CAT", "ACTEINS"],
+  ["live replay", "CAT", "ACTEINS"],
+  ["archived replay", "CAT", "ACTEINS"],
+  ["archived replay", "NASTIER", "AEINRST"],
+])("%s move strength updates with a complete saved opponent rack for %s", async (view, word, rack) => {
+  type StrengthRequest = Extract<PracticeRequest, { kind: "move-strength" }>;
+  const workers: StrengthWorker[] = [];
+  class StrengthWorker {
+    onmessage?: (event: { data: unknown }) => void;
+    postMessage = vi.fn<(request: StrengthRequest) => void>();
+    terminate = vi.fn();
+    constructor() {
+      workers.push(this);
+    }
+  }
+  vi.stubGlobal("Worker", StrengthWorker);
+  const game = gameWithScores(0, 0);
+  const lexicon = new Lexicon(["CAT", "CATS", "NASTIER"]);
+  const legal = solve(lexicon, game.board, rack, game.template);
+  const played = legal.filter((move) => move.word === word).at(-1)!;
+  const move = {
+    player: "opponent" as const, word: played.word, score: played.score, at: "2026-01-01T00:00:00Z",
+    review: { board: game.board, dictionaryId: game.dictionaryId, tiles: played.tiles, direction: played.direction },
+  };
+  const board = game.board.slice();
+  for (const { index, letter } of played.tiles) board[index] = letter;
+  game.board = board;
+  game.trackedMoves = [move];
+  game.scoring!.opponent = { points: played.score, best: played.score, moves: 1, bingos: 0 };
+  const source = view === "archived replay" ? archiveGame(game) : game;
+  const key = recordedMoveKey(move);
+  const scores = (current: Game) => view === "live"
+    ? <GameScores game={current} onToggle={vi.fn()} onRecord={vi.fn()} onCorrection={vi.fn()} onChange={vi.fn()} />
+    : <ReplayScores {...gameReplayTimeline(current)} sourceGame={current} index={1} onReview={vi.fn()} seek={vi.fn()} />;
+  const { rerender } = render(scores(source));
+  const meter = () => screen.queryByRole("button", { name: /^Move strength/ });
+  expect(workers).toHaveLength(0);
+
+  if (word === "CAT") {
+    rerender(scores({ ...source, opponentRacks: { [key]: { tiles: "ACTEI..", complete: false } } }));
+    expect(workers).toHaveLength(0);
+    expect(meter()).toBeNull();
+  }
+
+  rerender(scores({ ...source, opponentRacks: { [key]: { tiles: rack, complete: true } } }));
+  await waitFor(() => expect(workers).toHaveLength(1));
+  const [request] = workers[0].postMessage.mock.calls[0];
+  expect(request.turns).toEqual([expect.objectContaining({ number: 1, player: "opponent" })]);
+  expect(rackComposition(request.turns[0].position.rack!)).toBe(rackComposition(rack));
+  const result = analyzeMoveStrength(lexicon, request.turns, request.template);
+  expect(result[1]?.best).toBe(legal[0].score);
+  act(() => workers[0].onmessage?.({ data: { result } }));
+  expect(meter()?.getAttribute("aria-label")).toBe(`Move strength ${Math.round(100 * played.score / legal[0].score)}%`);
+
+  rerender(scores(source));
+  expect(meter()).toBeNull();
+  expect(workers).toHaveLength(1);
 });
 
 test("the score chart pairs adjacent plays and carries forward the score for a missing reply", () => {

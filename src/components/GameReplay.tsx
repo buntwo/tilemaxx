@@ -398,6 +398,7 @@ export function ReplayScores({
         game={sourceGame}
         moves={moves}
         template={frames[0].template}
+        replayFrames={frames}
         solo={solo}
         replayIndex={index}
         highlightedMove={finalBoard ? inspectedMove : index}
