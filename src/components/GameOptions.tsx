@@ -83,10 +83,12 @@ export default function GameOptions({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [tag, setTag] = useState("");
+  const [confirmRestore, setConfirmRestore] = useState(false);
   const atTagLimit = countOtherGameTags(game.tags) >= MAX_GAME_TAGS;
   const cannotAddTag = atTagLimit && gameTagKey(tag) !== CUSTOM_PREMIUMS_TAG;
   const connectionRequired = online ? undefined : "A server connection is required";
   const archivedPosition = game.archived ? restoreArchivedGame(position) : game;
+  const savedOpponentRackCount = Object.keys(game.opponentRacks ?? {}).length;
 
   async function openCreatedGame(create: () => Promise<Game>, message?: string) {
     setBusy(true);
@@ -124,6 +126,13 @@ export default function GameOptions({
     notify(game.archived ? "Game moved to Active games." : "Game archived.");
   }
 
+  function restoreGame() {
+    onUpdatePosition(archivedPosition);
+    if (savedOpponentRackCount) onUpdateMetadata({ ...game, opponentRacks: undefined });
+    onClose();
+    notify(game.archivedState ? "Archived position restored." : "Archived board restored.");
+  }
+
   function exportGame() {
     setError("");
     try {
@@ -133,6 +142,27 @@ export default function GameOptions({
     } catch {
       setError("The game export could not be downloaded. Try again.");
     }
+  }
+
+  if (confirmRestore) {
+    return (
+      <Modal key="restore" title="Restore game?" subtitle={game.name} onClose={() => setConfirmRestore(false)}>
+        <p>
+          This restores the original archived position.
+          {savedOpponentRackCount > 0 && (
+            <> It permanently removes {savedOpponentRackCount === 1 ? "1 saved opponent rack" : `all ${savedOpponentRackCount} saved opponent racks`}.</>
+          )}
+        </p>
+        <footer className="modal-footer">
+          <button className="button secondary" data-initial-focus onClick={() => setConfirmRestore(false)}>
+            Cancel
+          </button>
+          <button className="button danger" disabled={boardLocked || !game.archived} onClick={restoreGame}>
+            Restore game
+          </button>
+        </footer>
+      </Modal>
+    );
   }
 
   return (
@@ -166,14 +196,8 @@ export default function GameOptions({
                 <button
                   disabled={busy || boardLocked}
                   onClick={() => {
-                    onUpdatePosition(archivedPosition);
-                    if (game.opponentRacks) onUpdateMetadata({ ...game, opponentRacks: undefined });
-                    onClose();
-                    notify(
-                      game.archivedState
-                        ? "Archived position restored."
-                        : "Archived board restored.",
-                    );
+                    if (savedOpponentRackCount) setConfirmRestore(true);
+                    else restoreGame();
                   }}
                 >
                   <Undo2 size={17} aria-hidden="true" /> Restore game

@@ -3604,10 +3604,26 @@ test.each([false, true])("opponent racks can be saved in replay with recorded ti
   expect(remote.games[0].archivedState).toEqual(original.archivedState);
   expect(remote.games[0].trackedMoves).toEqual(original.trackedMoves);
   if (archived) {
-    const options = await openGameOptions(user);
+    const savedRacks = structuredClone(remote.games[0].opponentRacks);
+    await user.click((await openGameOptions(user)).getByRole("button", { name: "Restore game" }));
+    const confirmation = () => within(screen.getByRole("dialog", { name: "Restore game?" }));
+    expect(confirmation().getByText(/removes 1 saved opponent rack/)).toBeTruthy();
+    const cancel = confirmation().getByRole("button", { name: "Cancel" });
+    expect(document.activeElement).toBe(cancel);
+    await user.click(cancel);
+    expect(screen.queryByRole("dialog", { name: "Restore game?" })).toBeNull();
+    expect(replayRackLabels(tray())).toEqual(["B", "D", "F", "H", "Z", "A, played", "R, played"]);
+    await act(() => store.flush());
+    expect(remote.games[0].opponentRacks).toEqual(savedRacks);
+
+    const options = within(screen.getByRole("dialog", { name: "Game options" }));
     await user.click(options.getByRole("button", { name: "Restore game" }));
+    await user.click(confirmation().getByRole("button", { name: "Restore game" }));
+    expect(screen.queryByRole("dialog", { name: "Restore game?" })).toBeNull();
+    expect(screen.getByText("Final board")).toBeTruthy();
     await act(() => store.flush());
     expect(remote.games[0].opponentRacks).toBeUndefined();
+    expect(remote.games[0].archivedBoard).toEqual(original.archivedBoard);
     expect(remote.games[0].archivedState).toEqual(original.archivedState);
   }
 });
@@ -4191,6 +4207,7 @@ test("archiving drops undo history, keeps replay and endgame racks, and allows l
   const restore = boardTools.getByRole("button", { name: "Restore game" });
   expect(within(restoreOptions.getByRole("region", { name: "Manage game" })).queryByRole("button", { name: "Restore game" })).toBeNull();
   await user.click(restore);
+  expect(screen.queryByRole("dialog", { name: "Restore game?" })).toBeNull();
   expect(slider).toHaveProperty("value", "3");
   expect(cell("A1: TW")).toBeTruthy();
   await act(() => store.flush());
