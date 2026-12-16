@@ -613,6 +613,51 @@ export function replayRack(frame: ReplayFrame) {
   return { orderedRack, rackLayout };
 }
 
+/** Check both players' pre-turn racks in a game with a complete move log. */
+export function hasCompleteReplayRacks(game: Game): boolean {
+  if (game.solo) return false;
+  const { frames, scoreStart } = gameReplayTimeline(game);
+  const [opening, first, second] = frames;
+  if (scoreStart !== 0 || !opening?.board || !opening.unseen || !first?.move || !second?.move ||
+      first.move.player === second.move.player) return false;
+
+  const { rackSize } = opening.template;
+  const totalTiles = opening.unseen.tiles.reduce((total, tile) => total + tile.startingCount, 0);
+  let bag = totalTiles - 2 * rackSize;
+  const sizes: Record<Player, number> = { you: rackSize, opponent: rackSize };
+  if (bag < 0) {
+    // A custom bag can run out during the opening deal. Both initial racks
+    // must account for the entire supply, since neither player can draw.
+    const firstRack = replayRack(first).orderedRack.rack;
+    const secondRack = replayRack(second).orderedRack.rack;
+    const pool = unseenTiles({ board: opening.board, rack: firstRack + secondRack }, opening.template);
+    if (pool.total || pool.excess.length) return false;
+    sizes[first.move.player] = firstRack.length;
+    sizes[second.move.player] = secondRack.length;
+    bag = 0;
+  }
+
+  let previousPlayer: Player | undefined;
+  for (const frame of frames.slice(1)) {
+    const { move, position, template, observerRack } = frame;
+    if (!move || !position || move.player === previousPlayer) return false;
+    const { player } = move;
+    const rack = replayRack(frame).orderedRack.rack;
+    const knownRacks = rack + (observerRack ?? "");
+    if (rack.length !== sizes[player] ||
+        !rackSlotsForMove({ board: position.board, rack }, position.tiles) ||
+        unseenTiles({ board: position.board, rack: knownRacks }, template).excess.length) return false;
+
+    // Track sizes from the move log, independent of the replay bag estimate.
+    // The played tiles alone can establish an entire rack on a bingo or rack-out.
+    const drawn = Math.min(bag, position.tiles.length);
+    sizes[player] += drawn - position.tiles.length;
+    bag -= drawn;
+    previousPlayer = player;
+  }
+  return true;
+}
+
 function replayOpponentDraw(frame: ReplayFrame, following?: ReplayFrame): ReplayDraw | undefined {
   const { move, position, template, observerRack, bag } = frame;
   if (move?.action?.kind === "pass") return;

@@ -4642,20 +4642,36 @@ label + label {
   display: grid;
   grid-template-columns: 1fr max-content;
 }
-.game-list-score {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.game-list-values > :is(.game-title-score, .game-list-score) {
+.game-list-values > .game-title-score {
   grid-column: 2;
   grid-row: 1;
   margin-inline-start: auto;
 }
+.game-list-values[data-archive-status] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content 16px;
+  grid-template-areas: "moves score status";
+}
+.game-list-values[data-archive-status] > .game-title-score { grid-area: score; }
+.game-list-values[data-archive-status] > .game-list-move {
+  grid-area: moves;
+  white-space: normal;
+}
+.game-list-status-icons {
+  grid-area: status;
+  display: grid;
+  grid-template-rows: 15px 15px;
+  row-gap: 3px;
+  place-items: center;
+}
 .game-score-resigned {
-  flex: none;
+  grid-row: 1;
   fill: #fff;
   color: light-dark(#474b48, #fff);
+}
+.game-score-complete-racks {
+  grid-row: 2;
+  color: var(--value-good);
 }
 .game-list-view[data-archived] .game-title-score:is([data-outcome="win"], [data-outcome="loss"]) .game-score-delta {
   color: light-dark(var(--text), #fff);
@@ -4725,9 +4741,26 @@ label + label {
   gap: 2px;
   margin-inline-start: auto;
 }
-.phone-layout .game-list-values > :is(.game-title-score, .game-list-score) { order: -1; }
+.phone-layout .game-list-values > .game-title-score { order: -1; }
 .phone-layout .game-list-values .game-title-score {
   padding: 3px 6px;
+}
+.phone-layout .game-list-view[data-archived] .game-list-open {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) max-content;
+}
+.phone-layout .game-list-values[data-archive-status] {
+  display: grid;
+  grid-template-columns: max-content 16px;
+  grid-template-rows: 21px 15px;
+  grid-template-areas: "score status" "moves status";
+  align-items: center;
+  column-gap: 6px;
+}
+.phone-layout .game-list-values[data-archive-status] > .game-list-move { justify-self: end; }
+.phone-layout .game-list-status-icons {
+  grid-template-rows: 21px 15px;
+  row-gap: 2px;
 }
 .sidebar-overlay .sidebar {
   width: min(230px, 100%);

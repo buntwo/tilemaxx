@@ -19,6 +19,7 @@ import {
   tracksScores,
   type GameScoreSummary,
 } from "./game-scoring";
+import { hasCompleteReplayRacks } from "./game-replay";
 import { reviewTurns } from "./turn-review";
 
 export const thumbnailKinds = [
@@ -65,6 +66,7 @@ export type GameSummary = Pick<
   language?: ReturnType<typeof gameWordLanguage>;
   archiveStats?: ArchivedGameStats | null;
   archiveMoves?: { count: number; complete: boolean };
+  archiveRackHistoryComplete?: boolean;
   thumbnail: GameThumbnail;
   fullMoveHistory: boolean;
   score: GameScoreSummary | null;
@@ -215,6 +217,7 @@ export function summarizeGame(game: Game): GameSummary {
       archiveSortTime: Number.isFinite(archiveSortTime) ? archiveSortTime : null,
       archiveStats: summarizeArchivedStats(archivePosition, fullMoveHistory),
       archiveMoves: { count: history.length, complete: completeMoveCount },
+      archiveRackHistoryComplete: completeMoveCount && history.length >= 2 && hasCompleteReplayRacks(game),
     }),
     ...(!archived && {
       startedAt: game.startedAt ?? null,

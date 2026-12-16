@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode, type Ref } from "react";
-import { ArrowLeft, Flag } from "lucide-react";
+import { ArrowLeft, Check, Flag } from "lucide-react";
 import { dictionaryWordListLanguage } from "../../shared/dictionaries";
 import { opponentNameMatches, type GameSummary } from "../../shared/game-index";
 import { gameTagsMatch } from "../../shared/game-tags";
@@ -24,6 +24,7 @@ const languageFilterLabels = {
 };
 
 const resignationDescription = "Assumed quit or resignation";
+const rackHistoryDescription = "Complete rack history for both players";
 
 const turnLabels: Record<NonNullable<GameSummary["turnStatus"]>, string> = {
   you: "Your turn",
@@ -82,16 +83,23 @@ function GameListValues({ game, now }: { game: GameSummary; now: number }) {
   if (!moves && !elapsed && !game.score && !game.resigned) return null;
   const score = <GameScoreBadge score={game.score} showMargin="inline" />;
   return (
-    <span className="game-list-values">
+    <span className="game-list-values" data-archive-status={game.archived || undefined}>
       {moves && <span className="game-list-move">{moves}</span>}
-      {game.resigned ? (
-        <span className="game-list-score">
-          <Flag size={13} className="game-score-resigned" aria-hidden="true">
-            <title>{resignationDescription}</title>
-          </Flag>
-          {score}
+      {score}
+      {game.archived && (
+        <span className="game-list-status-icons" aria-hidden="true">
+          {game.resigned && (
+            <Flag size={13} className="game-score-resigned">
+              <title>{resignationDescription}</title>
+            </Flag>
+          )}
+          {game.archiveRackHistoryComplete && (
+            <Check size={15} strokeWidth={3.5} className="game-score-complete-racks">
+              <title>{rackHistoryDescription}</title>
+            </Check>
+          )}
         </span>
-      ) : score}
+      )}
       {elapsed && (
         <time className="game-list-move-age" data-age-color={ageColor} dateTime={at ?? undefined}>
           {elapsed}
@@ -270,6 +278,7 @@ export default function GameList({
                         aria-description={[
                           game.score && describeGameScore(game.score, true),
                           game.resigned && `${resignationDescription}.`,
+                          game.archiveRackHistoryComplete && `${rackHistoryDescription}.`,
                         ].filter(Boolean).join(" ") || undefined}
                         onClick={() => onOpen(game.id)}
                       >

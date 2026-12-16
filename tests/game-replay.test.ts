@@ -61,6 +61,60 @@ function gameWithMoves(trackedMoves: TrackedMove[]): Game {
   };
 }
 
+test("archived rack history requires both players' complete pre-turn racks", () => {
+  const game = { ...gameWithMoves([]), rack: "EEGIMOU" };
+  const pass = { kind: "pass" } as const;
+  const own = recordBoardlessTurn(game, "you", pass);
+  const both = recordBoardlessTurn(own, "opponent", pass);
+  const opponentTurn = trackedMoveHistory(both)[1];
+  const key = recordedMoveKey(opponentTurn);
+  const annotate = (tiles: string, complete: boolean) => ({
+    ...both,
+    opponentRacks: { [key]: { tiles, complete } },
+  });
+  const covered = (source: Game) => summarizeGame(archiveGame(source)).archiveRackHistoryComplete;
+  assert.equal(covered(own), false);
+  assert.equal(covered(both), false);
+  assert.equal(covered(annotate("ACT", false)), false);
+  assert.equal(covered(annotate("ACT", true)), false);
+  const complete = annotate("ACTENRS", true);
+  assert.equal(covered(complete), true);
+  assert.equal(covered({ ...complete, solo: true }), false);
+  assert.equal(covered({
+    ...complete,
+    trackedMoves: trackedMoveHistory(both).map((move) => move.player === "you"
+      ? { ...move, review: { ...move.review!, rack: "EEGIM" } }
+      : move),
+  }), false);
+  assert.equal(summarizeGame(complete).archiveRackHistoryComplete, undefined);
+  const archived = archiveGame(complete);
+  assert.equal(summarizeGame({ ...archived, trackedMoves: [], rack: "" }).archiveRackHistoryComplete, true);
+});
+
+test("archived rack history uses the true short rack size after the final draw", () => {
+  const base = gameWithMoves([]);
+  const template = { ...base.template, tileCounts: { A: 7, B: 7, C: 2 } };
+  const tiles = [{ index: 111, letter: "A" }, { index: 112, letter: "A" }, { index: 113, letter: "A" }];
+  const after = base.board.slice();
+  for (const { index, letter } of tiles) after[index] = letter;
+  const dictionaryId = base.dictionaryId;
+  const covered = (rack: string) => summarizeGame(archiveGame({
+    ...base,
+    template,
+    board: after,
+    rack,
+    trackedMoves: [
+      { player: "you", word: "AAA", score: 6, at: "1", review: { board: base.board, dictionaryId, rack: "AAAAAAA", tiles } },
+      { player: "opponent", word: "PASS", score: 0, at: "2", action: { kind: "pass" },
+        review: { board: after, dictionaryId, observerRack: "AAAACC", tiles: [] } },
+      { player: "you", word: "PASS", score: 0, at: "3", action: { kind: "pass" },
+        review: { board: after, dictionaryId, rack, tiles: [] } },
+    ],
+  })).archiveRackHistoryComplete;
+  assert.equal(covered("AAAACC"), true);
+  assert.equal(covered("AAAAC"), false);
+});
+
 function opponentRackFrames() {
   const source = gameWithMoves([]);
   const { template } = source;

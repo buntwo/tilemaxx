@@ -1190,11 +1190,17 @@ test("the game index backfills old SQLite saves and leaves full history on the d
     assert.equal(archiveSummary.lastMoveAt, undefined);
     assert.equal(archiveSummary.archiveSortTime, Date.parse(lastMoveAt));
     assert.deepEqual(archiveSummary.archiveMoves, { count: 1, complete: false });
+    assert.equal(archiveSummary.archiveRackHistoryComplete, false);
     assert.equal((await getIndex()).games[0].revision, archived.revision);
     assert.equal(archiveSummary.language, "en");
     assert.deepEqual(archiveSummary.archiveStats, {
       finalScore: 420, margin: 60, outcome: "win",
     });
+    store.db.prepare(
+      "UPDATE game_summaries SET data=json_remove(data, '$.archiveRackHistoryComplete') WHERE id=?",
+    ).run(game.id);
+    assert.equal(store.debugIndex().games[0].archiveRackHistoryComplete, false);
+    assert.deepEqual((await getIndex()).games[0], archiveSummary);
     store.db.prepare(
       "UPDATE game_summaries SET data=json_remove(data, '$.language', '$.archiveStats') WHERE id=?",
     ).run(game.id);

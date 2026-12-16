@@ -7708,25 +7708,42 @@ test("dates are editable, the keyboard picker shows active games, and the sideba
   expect(navLink("Active games").getAttribute("aria-current")).toBe("page");
 });
 
-test("Archived games puts a white flag outside the score badge of an inferred resignation", async () => {
+test("Archived games reserves a flag slot and a complete-rack slot to the right of the score", async () => {
+  const pass = { kind: "pass" } as const;
+  const passed = recordBoardlessTurn(
+    recordBoardlessTurn({ ...game(), rack: "EEGIMOU" }, "you", pass), "opponent", pass,
+  );
+  const opponentKey = recordedMoveKey(passed.trackedMoves!.at(-1)!);
+  const covered = { ...passed, opponentRacks: { [opponentKey]: { tiles: "ACTENRS", complete: true } } };
+  const finish = { manual: true, scores: { you: 150, opponent: 127 }, outcome: "win" } as const;
   remote.games.push(
-    archiveGame(endGameManually({ ...game(), id: "quit", name: "Quit early" }, {
-      manual: true, scores: { you: 150, opponent: 127 }, outcome: "win",
-    })),
+    archiveGame(endGameManually({ ...covered, id: "quit-covered", name: "Quit with racks" }, finish)),
+    archiveGame({ ...covered, id: "covered", name: "Archived with racks" }),
+    archiveGame(endGameManually({ ...game(), id: "quit", name: "Quit early" }, finish)),
     archiveGame(endGameManually({ ...game(), id: "unscored", name: "Unscored finish" }, { manual: true })),
-    archiveGame({ ...game(), id: "unfinished", name: "Archived during play" }),
+    archiveGame({ ...passed, id: "unfinished", name: "Archived during play" }),
   );
   const user = await start();
   await user.click(navLink("Archived games"));
   const archive = within(screen.getByRole("region", { name: "Archived games" }));
+  for (const [name, flag, check] of [
+    [/^Quit with racks/, true, true],
+    [/^Archived with racks/, false, true],
+    [/^Quit early/, true, false],
+    [/^Archived during play/, false, false],
+  ] as const) {
+    const row = archive.getByRole("button", { name });
+    const slots = row.querySelector(".game-list-status-icons");
+    expect(slots?.previousElementSibling).toBe(row.querySelector(".game-title-score"));
+    expect(!!slots?.querySelector(".game-score-resigned")).toBe(flag);
+    expect(!!slots?.querySelector(".game-score-complete-racks")).toBe(check);
+    expect(row.getAttribute("aria-description")?.includes("Complete rack history for both players") ?? false).toBe(check);
+  }
   const quit = archive.getByRole("button", { name: /^Quit early/ });
-  const flag = quit.querySelector(".game-score-resigned");
-  expect(flag?.nextElementSibling).toBe(quit.querySelector(".game-title-score"));
   expect(quit.getAttribute("aria-description")).toContain("Assumed quit or resignation");
   const unscored = archive.getByRole("button", { name: /^Unscored finish/ });
   expect(unscored.querySelector(".game-score-resigned")).toBeTruthy();
   expect(unscored.querySelector(".game-title-score")).toBeNull();
-  expect(archive.getByRole("button", { name: /^Archived during play/ }).querySelector(".game-score-resigned")).toBeNull();
 });
 
 test("game tags can be edited and filtered in the active and archived game lists", async () => {
