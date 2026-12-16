@@ -2478,6 +2478,8 @@ function Tilemaxx({ preferenceState, concurrencyHint, workerLimit }: {
           dictionaries={data.dictionaries}
           wordListDefaults={wordListDefaults}
           selectedId={route.wordList ?? game?.dictionaryId}
+          gameTemplate={game?.template}
+          gameDictionaryId={game?.dictionaryId}
           onSelectList={(wordList) => navigate({ ...route, wordList })}
           onClose={closeTool}
         />

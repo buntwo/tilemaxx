@@ -47,7 +47,7 @@ import { moveRowHeight } from "../../src/useMoveResults";
 import type { ReplayStyleRequest, SolverMessage, SolverRequest } from "../../src/solver-messages";
 import { styleCandidate } from "../../shared/style-explanation";
 import type { PracticeRequest } from "../../src/practice.worker";
-import type { WordListBatchRequest, WordListCheckRequest } from "../../src/word-list-checker.worker";
+import type { WordListBatchRequest, WordListCheckRequest, WordListCompareRequest } from "../../src/word-list-checker.worker";
 import type { EndgamePrecomputeRequest } from "../../src/endgame-precompute";
 import { simulateExchange } from "../../shared/exchange";
 import { getTileCounts, TILE_SYMBOLS } from "../../shared/tile-pool";
@@ -8085,6 +8085,9 @@ test("Word list checker shows lookup progress and defines only words found in a 
         }]] })));
       });
     }
+    if (word === "DOG") {
+      return new Response(JSON.stringify({ available: false, entries: [], wordFrequencyZipf: [4.7] }));
+    }
     return new Response(JSON.stringify({ available: false, entries: [] }));
   });
   vi.stubGlobal("fetch", lookup);
@@ -8126,6 +8129,7 @@ test("Word list checker shows lookup progress and defines only words found in a 
   await user.type(input, "dog{Enter}");
   expect(status.textContent).toContain("DOG is in CSW24.");
   expect(requests().at(-1)).toBe("/api/definitions?language=en&word=DOG");
+  expect(await checker.findByText("Common")).toBeTruthy();
   expect(checker.queryByText(/definitions unavailable/i)).toBeNull();
 
   await user.selectOptions(list, "test");
@@ -8333,6 +8337,80 @@ test("the sidebar checker uses the selected list or local file independently of 
   await user.click(dialog.getByRole("button", { name: "Close dialog" }));
   expect(current().dictionaryId).toBe("test");
   expect(remote.dictionaries.map(({ id }) => id)).toEqual(["test", "house"]);
+});
+
+test("word hub follows badges and restores expanded results, comparison, and focus with Back", async () => {
+  const base = remote.dictionaries[0];
+  remote.dictionaries.push(
+    { ...base, id: "other-english", name: "Other English", language: "en", builtin: false },
+    { ...base, id: "other-french", name: "Other French", language: "fr", builtin: false },
+  );
+  setWordListDefaults({ "en-US": "test" });
+  const compare = vi.fn();
+  const front = ["CRATE", "FRATE", "GRATE", "IRATE", "ORATE", "PRATE", "URATE", "WRATE"];
+  const related = (word: string) => ({ word });
+  class CheckerWorker extends SolverWorker {
+    postMessage(request: SolverRequest | WordListCheckRequest | WordListCompareRequest) {
+      if ("comparisons" in request) {
+        compare(request.comparisons);
+        queueMicrotask(() => this.onmessage?.({ data: {
+          id: request.id, comparisons: [{ source: "other-english", found: false }],
+        } }));
+        return;
+      }
+      if (!("source" in request)) return super.postMessage(request);
+      const { id, word, page } = request;
+      const empty = { items: [], total: 0 };
+      const rate = word === "RATE";
+      const groups = {
+        front: rate ? { items: front.slice(0, 6).map(related), total: front.length } : empty,
+        back: rate ? { items: [related("RATES")], total: 1 } : empty,
+        insert: empty,
+        remove: { items: [related(rate ? "ATE" : "RATE")], total: 1 },
+        replace: empty, swap: empty,
+        anagram: rate ? { items: [related("TARE")], total: 1 } : empty,
+        add: rate ? { items: [related("STARE")], total: 1 } : empty,
+        short: rate ? { items: [related("RAT")], total: 1 } : empty,
+      };
+      const reply = page
+        ? { id, page: { items: front.slice(page.offset).map(related), total: front.length } }
+        : { id, found: word !== "ATE", groups };
+      queueMicrotask(() => this.onmessage?.({ data: reply }));
+    }
+  }
+  vi.stubGlobal("Worker", CheckerWorker);
+  const user = await start();
+  await user.click(navLink("Word list checker"));
+  const dialog = within(screen.getByRole("dialog", { name: "Word list checker" }));
+  const word = dialog.getByRole<HTMLInputElement>("textbox", { name: "Word" });
+  const group = (name: string) => within(dialog.getByRole("group", { name }));
+
+  await user.type(word, "rate{Enter}");
+  expect(dialog.getByRole("status").textContent).toContain("RATE is in Test words.");
+  expect(group("Back hooks").getByRole("button", { name: "RATES" })).toBeTruthy();
+  expect(group("Same tiles").getByRole("button", { name: "TARE" })).toBeTruthy();
+  expect(group("Add one tile").getByRole("button", { name: "STARE" })).toBeTruthy();
+  expect(group("Longest first").getByRole("button", { name: "RAT" })).toBeTruthy();
+  await user.click(dialog.getByRole("button", { name: "Check other lists" }));
+  expect(compare).toHaveBeenCalledWith([{ source: "other-english", word: "RATE" }]);
+  expect(await dialog.findByText("Other English", { selector: "dt" })).toBeTruthy();
+  expect(dialog.getByText("Absent", { selector: "dd" })).toBeTruthy();
+
+  await user.click(group("Front hooks").getByRole("button", { name: "Show more front hooks" }));
+  await user.click(group("Front hooks").getByRole("button", { name: "WRATE" }));
+  expect(word.value).toBe("WRATE");
+  expect(document.activeElement).toBe(dialog.getByRole("button", { name: "Back to RATE" }));
+  await user.click(group("Remove a tile").getByRole("button", { name: "RATE" }));
+  await user.click(dialog.getByRole("button", { name: "Back to WRATE" }));
+  await user.click(dialog.getByRole("button", { name: "Back to RATE" }));
+  expect(word.value).toBe("RATE");
+  expect(dialog.queryByRole("button", { name: /^Back to/ })).toBeNull();
+  expect(document.activeElement).toBe(group("Front hooks").getByRole("button", { name: "WRATE" }));
+  expect(dialog.getByText("Absent", { selector: "dd" })).toBeTruthy();
+  expect(compare).toHaveBeenCalledTimes(1);
+  await user.click(group("Remove a tile").getByRole("button", { name: "ATE" }));
+  expect(dialog.getByRole("status").textContent).toContain("ATE is absent from Test words.");
+  expect(group("Remove a tile").getByRole("button", { name: "RATE" })).toBeTruthy();
 });
 
 test.each([

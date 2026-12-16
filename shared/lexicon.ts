@@ -1,6 +1,15 @@
 import { alphabetFor, LATIN_LETTERS, normalizeWord, playableWord } from "./alphabet";
 import { languageRule } from "./language-rules";
 
+function unquoteWordListLine(line: string) {
+  return line.trim().replace(/^"|"$/g, "");
+}
+
+function wordListEntry(trimmed: string, variant?: string) {
+  // Legacy lists can contain trailing commentary separated by whitespace.
+  return variant ? normalizeWord(trimmed, variant) : trimmed.split(/\s+/, 1)[0].toUpperCase();
+}
+
 export function parseWordList(text: string, rules = "scrabble") {
   const words = new Set<string>();
   const examples: number[] = [];
@@ -10,10 +19,9 @@ export function parseWordList(text: string, rules = "scrabble") {
   let outOfRange = 0;
   let duplicates = 0;
   for (const [index, line] of text.split(/\r?\n/).entries()) {
-    const trimmed = line.trim().replace(/^"|"$/g, "");
+    const trimmed = unquoteWordListLine(line);
     if (!trimmed) continue;
-    // Legacy lists can contain trailing commentary separated by whitespace.
-    const word = variant ? normalizeWord(trimmed, rules) : trimmed.split(/\s+/)[0].toUpperCase();
+    const word = wordListEntry(trimmed, variant && rules);
     if (!(variant ? playableWord(word, rules) : /^[A-Z]{2,25}$/.test(word))) {
       const outsideLengthRange = word.length === 1 || word.length > 25;
       if (outsideLengthRange && (variant ? [...word].every((letter) => code(letter) >= 0) : /^[A-Z]+$/.test(word))) {
@@ -34,8 +42,22 @@ export function parseWordList(text: string, rules = "scrabble") {
 export function parseWords(text: string, rules = "scrabble"): string[] {
   if (languageRule(rules)) return parseWordList(text, rules).words;
   return [...new Set(text.split(/\r?\n/).map((line) =>
-    line.trim().replace(/^"|"$/g, "").split(/\s+/)[0].toUpperCase(),
+    wordListEntry(unquoteWordListLine(line)),
   ).filter((word) => /^[A-Z]{2,25}$/.test(word)))].sort();
+}
+
+/** Check one normalized spelling without sorting or retaining a second word list. */
+export function wordListContains(text: string, word: string, rules = "scrabble") {
+  if (!playableWord(word, rules)) return false;
+  const variant = languageRule(rules) && rules;
+  let start = 0;
+  while (start < text.length) {
+    const newline = text.indexOf("\n", start);
+    const end = newline === -1 ? text.length : newline;
+    if (wordListEntry(unquoteWordListLine(text.slice(start, end)), variant) === word) return true;
+    start = end + 1;
+  }
+  return false;
 }
 
 export function edgeOffset(mask: number, letter: number) {

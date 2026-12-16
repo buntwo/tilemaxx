@@ -396,8 +396,7 @@ export function DefinitionResults({ language, words, onlyAvailable = false }: {
   onlyAvailable?: boolean;
 }) {
   const result = useDefinitionLookup(language, words);
-  if (onlyAvailable && result && !result.lookup?.available) return null;
-  return words ? <DefinitionContent language={language} words={words} result={result} /> : null;
+  return words ? <DefinitionContent language={language} words={words} result={result} onlyAvailable={onlyAvailable} /> : null;
 }
 
 function useDefinitionLookup(
@@ -434,16 +433,21 @@ function DefinitionContent({
   language,
   words,
   result,
+  onlyAvailable = false,
 }: {
   language: DefinitionLanguage;
   words: TargetWord[];
   result: ReturnType<typeof useDefinitionLookup>;
+  onlyAvailable?: boolean;
 }) {
   if (!result)
     return <p className="definition-muted definition-loading">Looking up definitions…</p>;
   const lookup = result.lookup;
   const frequencies = lookup?.wordFrequencyZipf;
   const familiarity = language === "de" ? lookup?.wordFamiliarity : undefined;
+  if (onlyAvailable && !lookup?.available &&
+      !frequencies?.some((score) => score != null) && !familiarity?.some((score) => score != null))
+    return null;
   if (!lookup || (!lookup.available && !frequencies && !familiarity))
     return <p className="definition-muted">Definitions unavailable.</p>;
   return (
@@ -454,7 +458,7 @@ function DefinitionContent({
         const rating = familiarity?.[index];
         return (
           <section className="definition-word" key={direction ?? word}>
-            {(direction || !entries.length) && (
+            {(direction || (!entries.length && !onlyAvailable)) && (
               <p className="definition-heading">
                 {direction && <span>{direction === "across" ? "Across" : "Down"}</span>}
                 <strong>{word}</strong>
@@ -466,7 +470,7 @@ function DefinitionContent({
                 compact={!direction}
                 entries={preferredSpellings(entries)}
               />
-            ) : (language === "en" || language === "fr") && (
+            ) : !onlyAvailable && (language === "en" || language === "fr") && (
               <p className="definition-muted">Definitions unavailable.</p>
             )}
             {rating != null ? (
