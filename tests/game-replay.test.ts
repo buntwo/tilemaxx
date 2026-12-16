@@ -10,7 +10,7 @@ import { summarizeGame } from "../shared/game-index";
 import { createGameExport } from "../shared/game-export";
 import { captureArchiveReplay, gameReplayTimeline, hasRecordedMoves, recordedMoveKey, replayGamePosition, replayRack, type ReplayFrame } from "../shared/game-replay";
 import { insertMissedTurn } from "../shared/missed-turn";
-import { checkChangedOpponentRacks, checkOpponentRack } from "../shared/replay-opponent-racks";
+import { checkChangedOpponentRacks, checkOpponentRack, checkSubmittedOpponentRack } from "../shared/replay-opponent-racks";
 import {
   boardWordsAt,
   emptyScoring,
@@ -136,6 +136,26 @@ test("opponent rack checks short refills and detects impossible pass and exchang
   assert.match((checkOpponentRack([after[0], exchange, after[2], after[3]], 3, "DOENRST") as { error: string }).error,
     /more than the 1 tile exchanged/);
   assert.equal("rack" in checkOpponentRack([after[0], exchange, after[2], after[3]], 3, "DCENRST"), true);
+});
+
+test("an estimated empty bag only warns about the player's short rack when tiles are unaccounted for", () => {
+  const [opening, opponentTurn] = opponentRackFrames();
+  const frames = [opening, {
+    ...opponentTurn,
+    template: { ...opponentTurn.template, tileCounts: { A: 1, C: 1, E: 1, N: 1, T: 1 } },
+    rack: undefined,
+    observerRack: "E",
+    bag: { count: 0, estimated: true, invalid: false },
+  }];
+
+  assert.deepEqual(checkSubmittedOpponentRack(frames, 1, "full", "CATN"), {
+    rack: { tiles: "ACTN", complete: true },
+    warning: undefined,
+  });
+  assert.deepEqual(checkSubmittedOpponentRack(frames, 1, "full", "CAT"), {
+    rack: { tiles: "ACT", complete: true },
+    warning: "Your rack wasn’t fully recorded, so the bag couldn’t be confirmed.",
+  });
 });
 
 test("saved opponent racks survive serialization and turn insertion outside the archive snapshot", () => {

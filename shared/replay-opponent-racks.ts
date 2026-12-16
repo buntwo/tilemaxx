@@ -160,7 +160,7 @@ export function checkOpponentRack(frames: readonly ReplayFrame[], index: number,
   const warning = previous >= 0 && !prior ? `Couldn’t verify the refill from move ${previous}.`
     : prior && prior.size === undefined ? `The bag count at move ${previous} couldn’t be confirmed.`
     : nextRack && !nextRefill ? `Couldn’t compare with the saved rack at move ${next}.`
-    : frame.bag?.estimated && rackLetters(frame.observerRack ?? "").length < capacity
+    : available.total > 0 && frame.bag?.estimated && rackLetters(frame.observerRack ?? "").length < capacity
       ? "Your rack wasn’t fully recorded, so the bag couldn’t be confirmed."
     : undefined;
   return { rack, warning };
