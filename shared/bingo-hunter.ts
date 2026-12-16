@@ -14,6 +14,7 @@ import {
   type Position,
 } from "./model";
 import { createBingoReplySearch, type BingoDeal } from "./bingo-replies";
+import type { BingoTarget } from "./bingo-draw-lanes";
 import { leaveValue } from "./rack-leave";
 import { createSolverFactory, SearchLimitError } from "./solver";
 import { createBingoLaneScorer } from "./tactician-lanes";
@@ -47,7 +48,14 @@ export type HunterUtility = {
   close: boolean;
   tactics?: { replyPoints: number; ordinaryPoints?: number; laneBonus?: number };
 };
-export type TacticianOutcome = { bingo: number; reply: number; ordinary: number; laneGain?: number };
+export type HunterBingoHit = { placement: BingoTarget; replyTiles: Move["tiles"] };
+export type TacticianOutcome = {
+  bingo: number;
+  reply: number;
+  ordinary: number;
+  laneGain?: number;
+  bingoHit?: HunterBingoHit;
+};
 export type HunterOutcome = number | TacticianOutcome;
 export type RankedHunterMove = { move: Move; utility: HunterUtility };
 
@@ -307,12 +315,13 @@ export function createTacticianEvaluator(
   return createBingoEvaluator(lexicon, position, move, true, followUp);
 }
 
-function createBingoEvaluator(
+export function createBingoEvaluator(
   lexicon: Lexicon,
   position: HunterPosition,
   move: Move,
   tactician: boolean,
   followUp = false,
+  captureBingos = false,
 ) {
   const { board, template, bagSize, scorelessTurns } = position;
   const factory = createSolverFactory(lexicon, template, true);
@@ -329,8 +338,9 @@ function createBingoEvaluator(
   const search = createBingoReplySearch(factory, next, bagAfter > 0,
     (solver, rack, limits) => {
       const deadline = performance.now() + limits.maxMs;
-      const bingo = canBingo ? solver.bestBingoScore(rack, limits) : 0;
-      if (bingo || !followUp) return { bingo, ordinary: 0 };
+      const placement = canBingo && captureBingos ? solver.bestBingoPlacement(rack, limits) : undefined;
+      const bingo = canBingo && !captureBingos ? solver.bestBingoScore(rack, limits) : placement?.score ?? 0;
+      if (bingo || !followUp) return { bingo, ordinary: 0, placement };
       const maxMs = deadline - performance.now();
       if (maxMs <= 0) throw new SearchLimitError("time");
       return { bingo: 0, ordinary: solver.bestScore(rack, { maxMs: Math.min(maxMs, limits.maxMs) }) };
@@ -341,7 +351,7 @@ function createBingoEvaluator(
     if (finished || (!canBingo && (beforeReply || !tactician)))
       return { bingo: 0, reply: 0, ordinary: 0 };
     const reply = !beforeReply && deal.opponent ? search.reply(deal.opponent, deadline) : null;
-    const result = { bingo: 0, reply: reply?.score ?? 0, ordinary: 0 };
+    const result: TacticianOutcome = { bingo: 0, reply: tactician ? reply?.score ?? 0 : 0, ordinary: 0 };
     if (noFollowUp) return result;
     if (rule && !beforeReply && (tactician || deal.opponent) &&
       ((!bagAfter && reply?.leave === "") || nextEndgameStreak(rule, streak, reply) >= rule.limit))
@@ -349,7 +359,10 @@ function createBingoEvaluator(
 
     if (canBingo || followUp) {
       const rack = sortTiles(move.leave + deal.bag.slice(0, draw));
-      Object.assign(result, search.followUp(reply, rack, deadline));
+      const { bingo, ordinary, placement } = search.followUp(reply, rack, deadline);
+      result.bingo = bingo;
+      result.ordinary = ordinary;
+      if (placement) result.bingoHit = { placement, replyTiles: reply?.tiles ?? [] };
     }
     if (!checkLane) return result;
     laneScore ??= createBingoLaneScorer(lexicon, template);

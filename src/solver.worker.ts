@@ -321,6 +321,7 @@ function stagedSession(search: ReturnType<typeof createSoloStyleSearch> | Return
 
 function prepareHunter(result: SolverResult, style: SimulatedStyle,
   settings: Pick<HunterOptions, "bagSize" | "scorelessTurns" | "opponentHasFinalTurn" | "workerLimit">,
+  captureBingoDraws = false,
 ) {
   const { position, lexicon, moves, odds } = result;
   const workerLimit = computeWorkerLimit(settings.workerLimit);
@@ -330,7 +331,7 @@ function prepareHunter(result: SolverResult, style: SimulatedStyle,
     return stagedSession(createSoloStyleSearch(lexicon, position, moves, style));
   return style === "master"
     ? createMasterSession(lexicon, { ...position, ...settings }, moves, workerLimit)
-    : createBingoHunterSession(lexicon, { ...position, ...settings }, moves, odds, workerLimit, style);
+    : createBingoHunterSession(lexicon, { ...position, ...settings }, moves, odds, workerLimit, style, captureBingoDraws);
 }
 
 async function analyzeReplayStyle(
@@ -419,7 +420,7 @@ async function hunt(request: Extract<SolverRequest, { kind: "bingo-hunter" }>) {
     if (request.resumeFrom === undefined) {
       hunterSessions.set(style, {
         searchId, key,
-        session: prepareHunter(result, style, { ...request, workerLimit }),
+        session: prepareHunter(result, style, { ...request, workerLimit }, true),
       });
     }
     const current = hunterSessions.get(style)!;

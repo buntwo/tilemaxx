@@ -2,7 +2,7 @@ import { createMasterEvaluator, type MasterAction, type MasterOutcome, type Mast
 import { masterEndgame } from "../shared/master-endgame";
 import type { BingoDeal } from "../shared/bingo-replies";
 import {
-  createHunterEvaluator, createTacticianEvaluator, type HunterOutcome, type HunterPosition,
+  createBingoEvaluator, type HunterOutcome, type HunterPosition,
 } from "../shared/bingo-hunter";
 import { findBingoCeiling, prepareCeilingReplies, type BingoCeiling, type CeilingReply } from "../shared/bingo-ceilings";
 import { checkBoardBingoMove, type BoardOdds } from "../shared/bingo-odds";
@@ -46,6 +46,7 @@ export type CandidateJob =
       move: Move;
       deals: BingoDeal[];
       beforeReply: boolean;
+      captureBingos?: boolean;
       tactics?: { followUp: boolean; laneDeals: number[] };
       deadline: number;
       wavesRemaining: number;
@@ -165,7 +166,7 @@ export function createCandidateAnalyzer(
     | { key: string; session: ReturnType<typeof createReplyEndgameSession> }
     | undefined;
   // Reuse prepared boards across deals for the current candidate.
-  let hunter: { key: string; evaluate: ReturnType<typeof createHunterEvaluator> | ReturnType<typeof createTacticianEvaluator> } | undefined;
+  let hunter: { key: string; evaluate: ReturnType<typeof createBingoEvaluator> } | undefined;
   let masterFactory: ReturnType<typeof createSolverFactory> | undefined;
   let masterEvaluator: { key: string; evaluate: ReturnType<typeof createMasterEvaluator> } | undefined;
   // An Optimal Exchange pool handles one position across batches.
@@ -204,15 +205,19 @@ export function createCandidateAnalyzer(
           const deadline = started + (job.deadline - performance.timeOrigin - started) / job.wavesRemaining;
           const outcomes: HunterOutcome[] = [];
           if (deadline <= started) return { kind: "bingo-hunter", outcomes };
-          const key = JSON.stringify([job.move.id, job.tactics?.followUp]);
+          const key = JSON.stringify([job.move.id, job.tactics?.followUp, job.captureBingos]);
           if (hunter?.key !== key)
-            hunter = { key, evaluate: job.tactics
-              ? createTacticianEvaluator(lexicon, job.position, job.move, job.tactics.followUp)
-              : createHunterEvaluator(lexicon, job.position, job.move) };
+            hunter = {
+              key,
+              evaluate: createBingoEvaluator(
+                lexicon, job.position, job.move, !!job.tactics, job.tactics?.followUp, job.captureBingos,
+              ),
+            };
           for (const [index, deal] of job.deals.entries()) {
             if (performance.now() >= deadline) break;
             try {
-              outcomes.push(hunter.evaluate(deal, job.beforeReply, deadline, job.tactics?.laneDeals.includes(index)));
+              const outcome = hunter.evaluate(deal, job.beforeReply, deadline, job.tactics?.laneDeals.includes(index));
+              outcomes.push(job.tactics || outcome.bingoHit ? outcome : outcome.bingo);
             } catch (error) {
               if (error instanceof SearchLimitError) {
                 if (error.reason === "nodes" || error.reason === "moves")

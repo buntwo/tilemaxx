@@ -17,7 +17,7 @@ import {
 import { splitRack } from "./rack-entry";
 import { learnedLeave } from "./leave-table";
 import { leaveTileValue, leaveValue } from "./rack-leave";
-import { searchBingoDrawLanes } from "./bingo-draw-lanes";
+import { searchBingoDrawLanes, type BingoTarget } from "./bingo-draw-lanes";
 
 // Paired bingo searches start consistently benefiting around this density.
 const MIN_BINGO_LANE_DENSITY = 0.04;
@@ -441,6 +441,7 @@ function prepareBoardSolver(
     mode: SearchMode,
     premiumSearch?: PremiumSearch,
     bigReplies?: PremiumReply[],
+    captureBingo?: (placement: BingoTarget) => void,
   ) {
     const replyOnly = mode === "reply";
     const trackEquity = mode === "score-and-equity";
@@ -769,6 +770,23 @@ function prepareBoardSolver(
             scoreToBeat =
               bigReplies && score >= BIG_REPLY_SCORE ? score - 1 : score;
             if (bigReplies) bigReplies.length = 0;
+            if (captureBingo) {
+              const row = direction === "across" ? startLine : startPosition;
+              const col = direction === "across" ? startPosition : startLine;
+              const start = row * size + col;
+              let word = "";
+              let nextTile = 0;
+              for (let i = 0; i < length; i++)
+                word += letters[start + i * step] || placementLetters[tileCodes[nextTile++]];
+              captureBingo({
+                word: word.toUpperCase(),
+                row, col, direction, score,
+                tiles: Array.from({ length: used }, (_, i) => ({
+                  index: tileCells[i],
+                  letter: placementLetters[tileCodes[i]],
+                })),
+              });
+            }
           }
           if (bigReplies && score >= BIG_REPLY_SCORE && score === bestScore) {
             let word = "";
@@ -1196,6 +1214,12 @@ function prepareBoardSolver(
       run(rack, limits, { rankLeave: true, replyCount: count }, "reply").moves,
     bestBingoScore: (rack: string, limits: Limits = {}) =>
       run(rack, limits, { bingoOnly: true }, "score").bestScore,
+    bestBingoPlacement(rack: string, limits: Limits = {}) {
+      let best: BingoTarget | undefined;
+      run(rack, limits, { bingoOnly: true }, "score", undefined, undefined,
+        (placement) => { best = placement; });
+      return best;
+    },
     bestBingo: (rack: string, limits: Limits = {}) =>
       run(rack, limits, { bingoOnly: true }, "reply").moves[0] ?? null,
     bingoDrawLanes: (leave: string, pool: readonly string[], drawSize: number, deadline: number) =>

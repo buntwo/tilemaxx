@@ -900,6 +900,12 @@ test("Bingo styles run manually while Master starts on selection and reuses its 
       } }]);
       this.onmessage?.({ data: { id: request.id, kind: "bingo-hunter", summary: {
         checked: 1, limited: false, canContinue: style === "tactician" && !request.resumeFrom,
+        nextBingoDraws: { [move.id]: {
+          samples: 80, exact: false, bingoChance: .3,
+          draws: [{
+            draw: "NT", chance: .125, word: "TRAINERS", notation: "TRAINE(R)S", location: "10D", direction: "across",
+          }],
+        } },
       } } });
     }
   }
@@ -920,6 +926,19 @@ test("Bingo styles run manually while Master starts on selection and reuses its 
     await user.click(await screen.findByRole("button", { name: /^Utility breakdown for/ }));
     return within(screen.getByRole("tooltip"));
   };
+  const checkBingoDraws = async () => {
+    const suggestions = screen.getByLabelText("Suggested moves");
+    fireEvent.focus(within(suggestions).getByRole("button", { name: /^[A-Z]+, .* points/ }));
+    const table = await screen.findByRole("table", { name: "Next-turn bingo draws" });
+    const reply = screen.getByRole("region", { name: /^Reply after / });
+    expect(reply.contains(table)).toBe(true);
+    const row = within(table).getByRole("row", { name: /TRAINE\(R\)S/ });
+    expect(within(row).getByText("TRAINE(R)S").classList.contains("move-notation")).toBe(true);
+    expect(within(row).getByRole("img", { name: "Bingo" })).toBeTruthy();
+    expect(within(row).getByRole("cell", { name: "N T" })).toBeTruthy();
+    expect(within(row).getByRole("cell", { name: "10D Across" })).toBeTruthy();
+    expect(within(row).getByRole("cell", { name: "12.5%" })).toBeTruthy();
+  };
   const tactics = await openUtility();
   expect(tactics.getByText("Bingo Tactician · Rank 1")).toBeTruthy();
   expect(tactics.getByText("-22")).toBeTruthy();
@@ -936,12 +955,17 @@ test("Bingo styles run manually while Master starts on selection and reuses its 
     await user.click(timing.getByRole("button", { name: "Close dialog" }));
   };
   await checkTiming("Bingo Tactician simulation");
+  await checkBingoDraws();
 
   await user.selectOptions(select, "bingo-hunter");
   await user.click(screen.getByRole("button", { name: "Run Bingo Mercenary" }));
   const mercenary = await openUtility();
   expect(mercenary.getByText("Bingo Mercenary · Rank 1")).toBeTruthy();
   expect(mercenary.queryByText("Expected opponent reply")).toBeNull();
+  await checkBingoDraws();
+  await user.click(screen.getByRole("button", { name: "All moves" }));
+  expect(screen.queryByRole("table", { name: "Next-turn bingo draws" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "All moves" }));
   await user.selectOptions(select, "tactician");
   await user.click(await screen.findByRole("button", { name: "Run another 10 seconds" }));
   expect(requests.map(({ style }) => style)).toEqual(["tactician", "bingo-hunter", "tactician"]);
@@ -958,6 +982,7 @@ test("Bingo styles run manually while Master starts on selection and reuses its 
   expect(masterRequests()).toHaveLength(2);
   act(finishMaster!);
   const master = await openUtility();
+  expect(screen.queryByRole("table", { name: "Next-turn bingo draws" })).toBeNull();
   expect(master.getByText("Master · Rank 1")).toBeTruthy();
   expect(master.getByText("Expected follow-up")).toBeTruthy();
   expect(master.getByText("Rack leave difference")).toBeTruthy();

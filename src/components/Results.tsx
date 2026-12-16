@@ -66,6 +66,7 @@ import { DefinitionWord, useMoveDefinitionContext } from "./MoveDefinitions";
 import MoveAnalysis from "./MoveAnalysis";
 import SelectedEndgameLines from "./SelectedEndgameLines";
 import HighCeilingSetups from "./HighCeilingSetups";
+import NextBingoDraws from "./NextBingoDraws";
 import PremiumLookaheadDetails from "./PremiumLookaheadDetails";
 import EmptyMoveTiles from "./EmptyMoveTiles";
 import MoveWord, { BingoBadge, MoveLetters } from "./MoveWord";
@@ -574,6 +575,9 @@ export default function Results({
   const replyMove =
     selectingCandidates ? undefined : histogramSelection ?? preview ?? replyInspection?.move;
   const replyDetail = replyMove && replies?.[replyMove.id];
+  const nextBingoDraws = replyMove && (bingoStyle === "bingo-hunter" || bingoStyle === "tactician")
+    ? hunterResult?.nextBingoDraws?.[replyMove.id]
+    : undefined;
   const requestedHistogram = replyMove &&
     replyAnalysis.detail?.key === `reply-histogram:${replyMove.id}`
       ? replyAnalysis.detail
@@ -2244,7 +2248,7 @@ export default function Results({
           <PremiumLookaheadDetails key={`${timingKey}:${preview.id}`} game={analysisGame} line={premiumLine} />
         </section>
       )}
-      {analysisGame && !premiumLine && replyMove && (replyLine || replyDetail || requestedHistogram) && (
+      {analysisGame && !premiumLine && replyMove && (replyLine || replyDetail || requestedHistogram || nextBingoDraws) && (
         <section
           className={`inline-reply${compact && replyDetail?.kind === "distribution" ? " compact-reply" : ""}`}
           aria-label={`Reply after ${replyMove.word}`}
@@ -2277,7 +2281,8 @@ export default function Results({
               analysis={replyAnalysis}
               onHeatmap={() => openHeatmap(replyMove)}
             />
-          ) : <ReplyHistogramStatus detail={requestedHistogram} size={size} />}
+          ) : requestedHistogram && <ReplyHistogramStatus detail={requestedHistogram} size={size} />}
+          {nextBingoDraws && <NextBingoDraws details={nextBingoDraws} leave={replyMove.leave} />}
         </section>
       )}
       {scoreTooltip.popup}

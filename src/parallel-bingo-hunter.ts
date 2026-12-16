@@ -25,6 +25,7 @@ import type { BingoCeilingResult } from "../shared/bingo-ceilings";
 import type { Lexicon } from "../shared/lexicon";
 import type { Move } from "../shared/model";
 import { randomGenerator } from "../shared/move-analysis";
+import { summarizeNextBingoDraws, type NextBingoDraws } from "../shared/next-bingo-draws";
 import { profileWordHash } from "../shared/player-profiles";
 import { rackComposition } from "../shared/rack-entry";
 import type { StyleExplanation } from "../shared/style-explanation";
@@ -47,6 +48,7 @@ export type HunterSummary = {
   finalistsRefined?: boolean;
   ceilingPass?: boolean;
   ceilings?: BingoCeilingResult[];
+  nextBingoDraws?: Record<string, NextBingoDraws>;
 };
 
 type BingoSimulationStyle = Exclude<SimulatedStyle, "master" | "premium-lookahead" | SoloSimulatedStyle>;
@@ -81,6 +83,7 @@ export function createBingoHunterSession(
   odds: RackOdds | undefined,
   workerLimit: number,
   style: BingoSimulationStyle = "bingo-hunter",
+  captureBingoDraws = false,
 ) {
   const { pool, opponentSize } = hunterPool(position);
   const { template, bagSize } = position;
@@ -260,14 +263,24 @@ export function createBingoHunterSession(
         best.utility.close ||= item.utility.close;
       }
     }
+    const published = ranked.slice(0, HUNTER_CANDIDATES);
+    const nextBingoDraws = captureBingoDraws && published.length
+      ? Object.fromEntries(published.map(({ move, utility }) => [
+          move.id,
+          summarizeNextBingoDraws(
+            lexicon, position, move, scores.get(move)!.slice(0, utility.samples), deals, utility.exact,
+          ),
+        ]))
+      : undefined;
     return {
-      ranked: ranked.slice(0, HUNTER_CANDIDATES),
+      ranked: published,
       summary: {
         checked: ranked.length,
         limited,
         canContinue: phase !== "done",
         ceilingPass: phase === "ceilings",
         ceilings: ceilingSearch?.results(),
+        ...(nextBingoDraws && { nextBingoDraws }),
         finalistsRefined:
           refinedTactics || (finalistCount > count && finalists.length < comparable.length),
       } satisfies HunterSummary,
@@ -312,6 +325,7 @@ export function createBingoHunterSession(
               position,
               move,
               beforeReply: label === "screen",
+              captureBingos: captureBingoDraws && label !== "screen",
               deals: deals.slice(offset, target),
               tactics: tactician ? {
                 followUp,

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   chooseHunterCandidates,
   chooseHunterFinalists,
+  createBingoEvaluator,
   createHunterEvaluator,
   exactHunterDeals,
   hunterScreen,
@@ -11,7 +12,8 @@ import {
 } from "../shared/bingo-hunter";
 import { Lexicon } from "../shared/lexicon";
 import { emptyBoard, isBingo, type Move } from "../shared/model";
-import { randomGenerator } from "../shared/move-analysis";
+import { placeTiles, randomGenerator } from "../shared/move-analysis";
+import { summarizeNextBingoDraws } from "../shared/next-bingo-draws";
 import { PRESETS } from "../shared/presets";
 import { TILE_SYMBOLS } from "../shared/tile-pool";
 import { prepareSolver } from "../shared/solver";
@@ -97,6 +99,13 @@ test("best bingo scoring agrees with full move generation for blanks and differe
           `${template.id} ${anchor} ${rack}`,
         );
         assert.equal(solver.bestBingo(rack)?.score ?? 0, expected);
+        const placement = solver.bestBingoPlacement(rack);
+        assert.equal(placement?.score ?? 0, expected);
+        if (placement)
+          assert.ok(solver.solve(rack).some(({ word, row, col, direction, tiles }) =>
+            word === placement.word && row === placement.row && col === placement.col &&
+            direction === placement.direction && JSON.stringify(tiles) === JSON.stringify(placement.tiles),
+          ));
       }
     }
   }
@@ -134,6 +143,9 @@ test("the same refill can bingo after a reply opens an anchor", () => {
     "READINGS",
     "TEARING",
     "TEARINGS",
+    "DRAINERS",
+    "SARDINES",
+    "READIEST",
   ]);
   const move = prepareSolver(dictionary, board, template)
     .solve(rack)
@@ -155,6 +167,32 @@ test("the same refill can bingo after a reply opens an anchor", () => {
     move,
   );
   assert.equal(atEnd({ ...deal, opponent: "S" }, false, Infinity), 0);
+
+  const capture = createBingoEvaluator(dictionary, position, move, false, false, true);
+  const sardines = { ...deal, bag: "NS" };
+  const hit = capture(sardines, false, Infinity);
+  assert.ok(hit.bingoHit);
+  const afterReply = placeTiles(placeTiles(board, move), { tiles: hit.bingoHit.replyTiles });
+  const alternatives = prepareSolver(dictionary, afterReply, template).solve(move.leave + "NS");
+  const other = alternatives.find(({ row, tiles }) => row !== hit.bingoHit!.placement.row && isBingo(template, tiles.length));
+  assert.ok(other);
+  const scoredDifferently = { ...hit, bingo: other.score, bingoHit: { ...hit.bingoHit, placement: other } };
+  const miss = { ...sardines, opponent: "DLMOUVY", weight: 4 };
+  const remaining = [
+    miss, { ...deal, weight: 2 }, { ...deal, bag: "NR", weight: 5 }, { ...deal, bag: "ET" },
+  ];
+  const details = summarizeNextBingoDraws(
+    dictionary, position, move,
+    [hit, scoredDifferently, ...remaining.map((deal) => capture(deal, false, Infinity))],
+    [{ ...sardines, bag: "NSX", weight: 3 }, { ...sardines, bag: "SNX" }, ...remaining], true,
+  );
+  assert.equal(details.samples, 6);
+  assert.equal(details.exact, true);
+  assert.equal(details.bingoChance, 12 / 16);
+  assert.deepEqual(details.draws.map(({ draw, chance }) => [draw, chance]), [
+    ["NR", 5 / 16], ["NS", 4 / 16], ["GN", 2 / 16],
+  ]);
+  assert.equal(details.draws[1].notation, "SARDINE(S)");
 });
 
 test("an exhausted bag weights ordinary plays and gives full credit to bingos", async () => {
@@ -245,6 +283,38 @@ test("both bingo styles enumerate deals with up to two bag tiles and sample with
       assert.equal(phases[0], exact ? "exact" : "sample", label);
       assert.equal(ranked[0]?.utility.exact, exact, label);
     }
+  }
+});
+
+test("both live bingo styles report ranked draws from their completed deals", async () => {
+  const rack = "ATREADI";
+  const tiles = rack + "SLMOUVYGNS";
+  const template = {
+    ...PRESETS[0],
+    tileCounts: Object.fromEntries(TILE_SYMBOLS.map((letter) => [
+      letter, [...tiles].filter((tile) => tile === letter).length,
+    ])),
+  };
+  const board = emptyBoard(template.size);
+  const lexicon = new Lexicon(["AT", "AS", "SAT", "ST", "READINGS", "TEARINGS"]);
+  const move = prepareSolver(lexicon, board, template).solve(rack)
+    .find((play) => play.word === "AT" && play.direction === "across" &&
+      play.col + 1 === template.start % template.size)!;
+  const position = { template, rack, board, bagSize: 3, scorelessTurns: 0 };
+  for (const style of ["bingo-hunter", "tactician"] as const) {
+    const signal = new AbortController().signal;
+    const scored = await createBingoHunterSession(lexicon, position, [move], undefined, 1, style)
+      .run(signal, () => {});
+    const captured = await createBingoHunterSession(lexicon, position, [move], undefined, 1, style, true)
+      .run(signal, () => {});
+    assert.deepEqual(scored.ranked, captured.ranked);
+    assert.equal(scored.summary.nextBingoDraws, undefined);
+    const details = captured.summary.nextBingoDraws?.[move.id];
+    assert.ok(details?.draws.length);
+    assert.equal(details.samples, captured.ranked[0].utility.samples);
+    assert.equal(details.bingoChance, captured.ranked[0].utility.bingoChance);
+    assert.equal(details.draws[0].draw, "GN");
+    assert.match(details.draws[0].notation, /\(S\)/);
   }
 });
 
