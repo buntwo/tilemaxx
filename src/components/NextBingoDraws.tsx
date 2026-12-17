@@ -14,35 +14,45 @@ export default function NextBingoDraws({ details, leave }: {
   leave: string;
 }) {
   const heading = useId();
-  const { draws, bingoChance, exact, samples } = details;
+  const { patterns, bingoChance, exact, samples } = details;
   return (
     <section className="next-bingo-draws" aria-labelledby={heading}>
       <div className="next-bingo-draws-heading">
         <h4 id={heading}>Next-turn bingo draws</h4>
         <span>Any bingo <strong>{percent(bingoChance)}</strong></span>
       </div>
-      {draws.length ? (
+      {patterns.length ? (
         <>
           {leave && <p>Leave <strong>{leave}</strong></p>}
           <table aria-labelledby={heading}>
             <thead>
               <tr>
-                <th scope="col">Draw</th>
-                <th scope="col">Bingo</th>
-                <th scope="col">Placement</th>
-                <th scope="col" aria-sort="descending">{exact ? "Chance" : "Est. chance"}</th>
+                <th scope="col">Draw pattern</th>
+                <th scope="col" aria-sort="descending">Draw &amp; bingo</th>
+                <th scope="col">Bingo if drawn</th>
               </tr>
             </thead>
             <tbody>
-              {draws.map(({ draw, chance, word, notation, location, direction }) => (
-                <tr key={draw}>
-                  <td>{draw ? <MiniTiles tiles={draw} /> : "No draw"}</td>
-                  <td><MoveWord word={word} notation={notation} bingo /></td>
+              {patterns.map(({ tiles, anyTiles, drawAndBingoChance, bingoIfDrawn, wordCount, examples }) => (
+                <tr key={tiles}>
                   <td>
-                    <strong>{location}</strong>{" "}
-                    <span className="next-bingo-direction">{direction === "across" ? "Across" : "Down"}</span>
+                    {tiles ? <MiniTiles tiles={tiles} /> : "No draw"}
+                    {anyTiles > 0 && <> + {anyTiles} any</>}
+                    <details className="next-bingo-examples">
+                      <summary>{wordCount} bingo {wordCount === 1 ? "word" : "words"} found</summary>
+                      <ul aria-label="Example bingo plays">
+                        {examples.map(({ draw, word, notation, location, direction }) => (
+                          <li key={word}>
+                            {draw && <div>Draw <MiniTiles tiles={draw} /></div>}
+                            <MoveWord word={word} notation={notation} bingo />
+                            {" "}<span className="next-bingo-location">{location} {direction === "across" ? "Across" : "Down"}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
                   </td>
-                  <td>{percent(chance)}</td>
+                  <td>{percent(drawAndBingoChance)}</td>
+                  <td>{percent(bingoIfDrawn)}</td>
                 </tr>
               ))}
             </tbody>
@@ -51,6 +61,7 @@ export default function NextBingoDraws({ details, leave }: {
       ) : <p>{exact ? "No legal bingo after the modeled reply." : "No bingo found in the sampled deals."}</p>}
       <p className="next-bingo-draws-sample">
         {samples.toLocaleString()} {exact ? "exact" : "sampled"} {samples === 1 ? "deal" : "deals"} · Includes the opponent’s reply
+        {patterns.length > 1 && patterns[0].anyTiles > 0 && " · Patterns can overlap"}
       </p>
     </section>
   );

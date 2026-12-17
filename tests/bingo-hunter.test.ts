@@ -182,17 +182,30 @@ test("the same refill can bingo after a reply opens an anchor", () => {
     miss, { ...deal, weight: 2 }, { ...deal, bag: "NR", weight: 5 }, { ...deal, bag: "ET" },
   ];
   const details = summarizeNextBingoDraws(
-    dictionary, position, move,
+    position, move,
     [hit, scoredDifferently, ...remaining.map((deal) => capture(deal, false, Infinity))],
     [{ ...sardines, bag: "NSX", weight: 3 }, { ...sardines, bag: "SNX" }, ...remaining], true,
   );
   assert.equal(details.samples, 6);
   assert.equal(details.exact, true);
   assert.equal(details.bingoChance, 12 / 16);
-  assert.deepEqual(details.draws.map(({ draw, chance }) => [draw, chance]), [
-    ["NR", 5 / 16], ["NS", 4 / 16], ["GN", 2 / 16],
+  assert.deepEqual(details.patterns.map(({ tiles, anyTiles, drawAndBingoChance, bingoIfDrawn, wordCount }) =>
+    [tiles, anyTiles, drawAndBingoChance, bingoIfDrawn, wordCount]), [
+    ["N", 1, 11 / 16, 11 / 15, 3], ["E", 1, 1 / 16, 1, 1],
   ]);
-  assert.equal(details.draws[1].notation, "SARDINE(S)");
+  assert.equal(details.patterns[0].examples[1].notation, "SARDINE(S)");
+
+  // These four-tile refills contain the same playable racks with two fewer tiles
+  // left after our play. The repeated A in the missed draw matches AD only once.
+  const paired = summarizeNextBingoDraws(
+    position, { ...move, leave: "REI" },
+    [capture({ ...deal, bag: "ET" }, false, Infinity), capture(deal, false, Infinity), 0],
+    [{ ...deal, bag: "DEAT", weight: 2 }, { ...deal, bag: "DAGN" }, { ...miss, bag: "AADG" }],
+    false,
+  );
+  assert.deepEqual(paired.patterns.map(({ tiles, anyTiles, drawAndBingoChance, bingoIfDrawn, wordCount }) =>
+    [tiles, anyTiles, drawAndBingoChance, bingoIfDrawn, wordCount]), [["AD", 2, 3 / 7, 3 / 7, 2]]);
+  assert.deepEqual(paired.patterns[0].examples.map(({ draw }) => draw), ["ADET", "ADGN"]);
 });
 
 test("an exhausted bag weights ordinary plays and gives full credit to bingos", async () => {
@@ -310,11 +323,14 @@ test("both live bingo styles report ranked draws from their completed deals", as
     assert.deepEqual(scored.ranked, captured.ranked);
     assert.equal(scored.summary.nextBingoDraws, undefined);
     const details = captured.summary.nextBingoDraws?.[move.id];
-    assert.ok(details?.draws.length);
+    assert.ok(details);
+    assert.equal(details.patterns.length, 1);
     assert.equal(details.samples, captured.ranked[0].utility.samples);
     assert.equal(details.bingoChance, captured.ranked[0].utility.bingoChance);
-    assert.equal(details.draws[0].draw, "GN");
-    assert.match(details.draws[0].notation, /\(S\)/);
+    assert.ok("GN".includes(details.patterns[0].tiles));
+    assert.equal(details.patterns[0].anyTiles, 1);
+    assert.equal(details.patterns[0].examples[0].draw, "GN");
+    assert.match(details.patterns[0].examples[0].notation, /\(S\)/);
   }
 });
 

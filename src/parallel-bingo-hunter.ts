@@ -268,7 +268,7 @@ export function createBingoHunterSession(
       ? Object.fromEntries(published.map(({ move, utility }) => [
           move.id,
           summarizeNextBingoDraws(
-            lexicon, position, move, scores.get(move)!.slice(0, utility.samples), deals, utility.exact,
+            position, move, scores.get(move)!.slice(0, utility.samples), deals, utility.exact,
           ),
         ]))
       : undefined;

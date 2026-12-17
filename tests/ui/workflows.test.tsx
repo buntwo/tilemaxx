@@ -902,8 +902,9 @@ test("Bingo styles run manually while Master starts on selection and reuses its 
         checked: 1, limited: false, canContinue: style === "tactician" && !request.resumeFrom,
         nextBingoDraws: { [move.id]: {
           samples: 80, exact: false, bingoChance: .3,
-          draws: [{
-            draw: "NT", chance: .125, word: "TRAINERS", notation: "TRAINE(R)S", location: "10D", direction: "across",
+          patterns: [{
+            tiles: "N", anyTiles: 1, drawAndBingoChance: .125, bingoIfDrawn: .25, wordCount: 2,
+            examples: [{ draw: "NT", word: "TRAINERS", notation: "TRAINE(R)S", location: "10D", direction: "across" }],
           }],
         } },
       } } });
@@ -932,12 +933,14 @@ test("Bingo styles run manually while Master starts on selection and reuses its 
     const table = await screen.findByRole("table", { name: "Next-turn bingo draws" });
     const reply = screen.getByRole("region", { name: /^Reply after / });
     expect(reply.contains(table)).toBe(true);
-    const row = within(table).getByRole("row", { name: /TRAINE\(R\)S/ });
+    const row = within(table).getByRole("row", { name: /2 bingo words found/ });
+    expect(within(row).getByText("+ 1 any")).toBeTruthy();
+    expect(within(row).getByRole("cell", { name: "12.5%" })).toBeTruthy();
+    expect(within(row).getByRole("cell", { name: "25.0%" })).toBeTruthy();
+    await user.click(within(row).getByText("2 bingo words found"));
     expect(within(row).getByText("TRAINE(R)S").classList.contains("move-notation")).toBe(true);
     expect(within(row).getByRole("img", { name: "Bingo" })).toBeTruthy();
-    expect(within(row).getByRole("cell", { name: "N T" })).toBeTruthy();
-    expect(within(row).getByRole("cell", { name: "10D Across" })).toBeTruthy();
-    expect(within(row).getByRole("cell", { name: "12.5%" })).toBeTruthy();
+    expect(within(row).getByText("10D Across")).toBeTruthy();
   };
   const tactics = await openUtility();
   expect(tactics.getByText("Bingo Tactician · Rank 1")).toBeTruthy();
